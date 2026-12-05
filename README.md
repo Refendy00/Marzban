@@ -7,7 +7,7 @@
   </a>
 </p>
 
-<h1 align="center"/>Marzban</h1>
+<h1 align="center"/>Bvpn</h1>
 
 <p align="center">
     Unified GUI Censorship Resistant Solution Powered by <a href="https://github.com/XTLS/Xray-core">Xray</a>
@@ -62,7 +62,7 @@
 ## Table of Contents
 
 - [Overview](#overview)
-  - [Why using Marzban?](#why-using-marzban)
+  - [Why using Bvpn?](#why-using-bvpn)
     - [Features](#features)
 - [Installation guide](#installation-guide)
 - [Configuration](#configuration)
@@ -79,18 +79,18 @@
 
 # Overview
 
-Marzban (the Persian word for "border guard" - pronounced /mærz'ban/) is a proxy management tool that provides a simple and easy-to-use user interface for managing hundreds of proxy accounts powered by [Xray-core](https://github.com/XTLS/Xray-core) and built using Python and Reactjs.
+Bvpn is a proxy management tool that provides a simple and easy-to-use user interface for managing hundreds of proxy accounts powered by [Xray-core](https://github.com/XTLS/Xray-core) and built using Python and Reactjs. It is a fork of [Marzban](https://github.com/gozargah/marzban) (the Persian word for "border guard" - pronounced /mærz'ban/) with added SSH / SSH-WS account support (see `ssh-server/`).
 
-## Why using Marzban?
+## Why using Bvpn?
 
-Marzban is user-friendly, feature-rich and reliable. It lets you to create different proxies for your users without any complicated configuration. Using its built-in web UI, you are able to monitor, modify and limit users.
+Bvpn is user-friendly, feature-rich and reliable. It lets you to create different proxies for your users without any complicated configuration. Using its built-in web UI, you are able to monitor, modify and limit users.
 
 ### Features
 
 - Built-in **Web UI**
 - Fully **REST API** backend
 - [**Multiple Nodes**](#marzban-node) support (for infrastructure distribution & scalability)
-- Supports protocols **Vmess**, **VLESS**, **Trojan** and **Shadowsocks**
+- Supports protocols **Vmess**, **VLESS**, **Trojan**, **Shadowsocks** and **SSH / SSH-WS** (via the `bvpn-ssh` sidecar service in `ssh-server/`)
 - **Multi-protocol** for a single user
 - **Multi-user** on a single inbound
 - **Multi-inbound** on a **single port** (fallbacks support)

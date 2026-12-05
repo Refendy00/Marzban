@@ -1,4 +1,4 @@
-# Dashboard UI for marzban
+# Dashboard UI for Bvpn
 
 ## Requirements
 
