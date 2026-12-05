@@ -147,7 +147,6 @@ const RadioCard: FC<
   ...props
 }) => {
   const form = useFormContext();
-  const { inbounds } = useDashboard();
   const { getCheckboxProps, getInputProps, getLabelProps, htmlProps } =
     useCheckbox(props);
 
@@ -173,15 +172,16 @@ const RadioCard: FC<
     },
   });
 
+  const protocolInbounds =
+    (useDashboard.getState().inbounds.get(title as ProtocolType) as InboundType[]) || [];
   const isPartialSelected =
     inBoundDefaultValue &&
     isSelected &&
-    (useDashboard.getState().inbounds.get(title as ProtocolType) || [])
-      .length !== inBoundDefaultValue.length;
+    protocolInbounds.length !== inBoundDefaultValue.length;
 
-  const protocolHasInbound =
-    (useDashboard.getState().inbounds.get(title as ProtocolType) || []).length >
-    0;
+  // SSH has no Xray inbounds (the Go sidecar serves it), but its card
+  // must still expand so the password / max devices can be edited.
+  const protocolHasInbound = title === "ssh" || protocolInbounds.length > 0;
 
   const shouldBeDisabled = !isSelected && !protocolHasInbound;
 
@@ -320,28 +320,64 @@ const RadioCard: FC<
           pt={1.5}
           _dark={{ bg: "gray.700" }}
         >
-          <VStack alignItems="flex-start" w="full">
-            <Text fontSize="sm">{t("inbound")}</Text>
-            <SimpleGrid
-              gap={2}
-              alignItems="flex-start"
-              w="full"
-              columns={1}
-              spacing={1}
-            >
-              {(
-                (inbounds.get(title as ProtocolType) as InboundType[]) || []
-              ).map((inbound) => {
-                return (
-                  <InboundCard
-                    key={inbound.tag}
-                    {...getInboundCheckboxProps({ value: inbound.tag })}
-                    inbound={inbound}
-                  />
-                );
-              })}
-            </SimpleGrid>
-          </VStack>
+          {protocolInbounds.length > 0 && (
+            <VStack alignItems="flex-start" w="full">
+              <Text fontSize="sm">{t("inbound")}</Text>
+              <SimpleGrid
+                gap={2}
+                alignItems="flex-start"
+                w="full"
+                columns={1}
+                spacing={1}
+              >
+                {protocolInbounds.map((inbound) => {
+                  return (
+                    <InboundCard
+                      key={inbound.tag}
+                      {...getInboundCheckboxProps({ value: inbound.tag })}
+                      inbound={inbound}
+                    />
+                  );
+                })}
+              </SimpleGrid>
+            </VStack>
+          )}
+          {title === "ssh" && isSelected && (
+            <VStack alignItems="flex-start" w="full">
+              <FormControl height="66px">
+                <Text fontSize="sm" pb={1}>
+                  {t("userDialog.sshPassword")}
+                </Text>
+                <Input
+                  fontSize="xs"
+                  size="sm"
+                  type="password"
+                  borderRadius="6px"
+                  pl={2}
+                  pr={2}
+                  placeholder={t("userDialog.sshKeepPassword")}
+                  {...form.register("proxies.ssh.password")}
+                />
+              </FormControl>
+              <FormControl height="66px">
+                <Text fontSize="sm" pb={1}>
+                  {t("userDialog.sshMaxIp")}
+                </Text>
+                <Input
+                  fontSize="xs"
+                  size="sm"
+                  type="number"
+                  borderRadius="6px"
+                  pl={2}
+                  pr={2}
+                  min={1}
+                  {...form.register("proxies.ssh.max_ip", {
+                    valueAsNumber: true,
+                  })}
+                />
+              </FormControl>
+            </VStack>
+          )}
           {title === "vmess" && isSelected && (
             <VStack alignItems="flex-start" w="full">
               <FormControl height="66px">
@@ -482,13 +518,15 @@ export const RadioGroup = forwardRef<any, RadioGroupProps>(
         // active all inbounds when a proxy selected
         const selectedItem = value.filter((el) => !props.value.includes(el));
         if (selectedItem[0]) {
-          form.setValue(
-            `inbounds.${selectedItem[0]}`,
-            useDashboard
-              .getState()
-              .inbounds.get(selectedItem[0] as ProtocolType)
-              ?.map((i) => i.tag)
-          );
+          // SSH has no Xray inbounds: leave inbounds.ssh unset instead
+          // of writing undefined.
+          const tags = useDashboard
+            .getState()
+            .inbounds.get(selectedItem[0] as ProtocolType)
+            ?.map((i) => i.tag);
+          if (tags !== undefined) {
+            form.setValue(`inbounds.${selectedItem[0]}`, tags);
+          }
         }
 
         setExpandedAccordions(

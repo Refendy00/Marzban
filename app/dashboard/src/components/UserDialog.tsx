@@ -90,7 +90,7 @@ export type FormType = Pick<UserCreate, keyof UserCreate> & {
 };
 
 const formatUser = (user: User): FormType => {
-  return {
+  const formatted: FormType = {
     ...user,
     data_limit: user.data_limit
       ? Number((user.data_limit / 1073741824).toFixed(5))
@@ -100,6 +100,15 @@ const formatUser = (user: User): FormType => {
       : user.on_hold_expire_duration,
     selected_proxies: Object.keys(user.proxies) as ProxyKeys,
   };
+  if (formatted.proxies.ssh) {
+    // Never put the stored bcrypt hash in the password field: an empty
+    // field means "keep the current password" on save.
+    formatted.proxies = {
+      ...formatted.proxies,
+      ssh: { ...formatted.proxies.ssh, password: "" },
+    };
+  }
+  return formatted;
 };
 const getDefaultValues = (): FormType => {
   const defaultInbounds = Object.fromEntries(useDashboard.getState().inbounds);
@@ -122,6 +131,7 @@ const getDefaultValues = (): FormType => {
       vmess: { id: "" },
       trojan: { password: "" },
       shadowsocks: { password: "", method: "chacha20-ietf-poly1305" },
+      ssh: { password: "", max_ip: 2 },
     },
   };
 };
@@ -162,6 +172,9 @@ const baseSchema = {
       deleteIfEmpty(ins.trojan, "password");
       deleteIfEmpty(ins.shadowsocks, "password");
       deleteIfEmpty(ins.shadowsocks, "method");
+      // An empty SSH password means "keep the current password" on
+      // edit; on create the submit handler rejects it first.
+      deleteIfEmpty(ins.ssh, "password");
       return ins;
     }),
   data_limit: z
@@ -291,6 +304,16 @@ export const UserDialog: FC<UserDialogProps> = () => {
     setError(null);
 
     const { selected_proxies, ...rest } = values;
+
+    if (
+      selected_proxies.includes("ssh") &&
+      !isEditing &&
+      !values.proxies.ssh?.password
+    ) {
+      setError(t("userDialog.sshPasswordRequired"));
+      setLoading(false);
+      return;
+    }
 
     let body: UserCreate = {
       ...rest,
@@ -744,6 +767,10 @@ export const UserDialog: FC<UserDialogProps> = () => {
                               {
                                 title: "shadowsocks",
                                 description: t("userDialog.shadowsocksDesc"),
+                              },
+                              {
+                                title: "ssh",
+                                description: t("userDialog.sshDesc"),
                               },
                             ]}
                             disabled={disabled}
