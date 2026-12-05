@@ -29,6 +29,7 @@ class ProxyTypes(str, Enum):
     VLESS = "vless"
     Trojan = "trojan"
     Shadowsocks = "shadowsocks"
+    SSH = "ssh"
 
     @property
     def account_model(self):
@@ -40,6 +41,10 @@ class ProxyTypes(str, Enum):
             return TrojanAccount
         if self == self.Shadowsocks:
             return ShadowsocksAccount
+        # SSH is not an Xray protocol: it has no Xray inbound account.
+        # The Go SSH sidecar (ssh-server/) authenticates it instead.
+        if self == self.SSH:
+            return None
 
     @property
     def settings_model(self):
@@ -51,6 +56,8 @@ class ProxyTypes(str, Enum):
             return TrojanSettings
         if self == self.Shadowsocks:
             return ShadowsocksSettings
+        if self == self.SSH:
+            return SSHSettings
 
 
 class ProxySettings(BaseModel, use_enum_values=True):
@@ -90,6 +97,25 @@ class TrojanSettings(ProxySettings):
 class ShadowsocksSettings(ProxySettings):
     password: str = Field(default_factory=random_password)
     method: ShadowsocksMethods = ShadowsocksMethods.CHACHA20_POLY1305
+
+    def revoke(self):
+        self.password = random_password()
+
+
+class SSHSettings(ProxySettings):
+    """Settings for the SSH / SSH-WS proxy (type='ssh').
+
+    SSH is NOT an Xray protocol: it has no Xray inbound and no
+    subscription link. The Go sidecar in ssh-server/ authenticates
+    users against the proxies table using these settings.
+
+    `password` holds a bcrypt hash (rounds=12), NEVER plaintext.
+    The panel hashes a new plaintext password in app/db/crud.py
+    before storing; an empty password on update keeps the stored hash.
+    """
+
+    password: str = ""
+    max_ip: int = 2
 
     def revoke(self):
         self.password = random_password()

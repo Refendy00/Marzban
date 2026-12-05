@@ -43,6 +43,7 @@ from app.models.user import (
 )
 from app.models.user_template import UserTemplateCreate, UserTemplateModify
 from app.utils.helpers import calculate_expiration_days, calculate_usage_percent
+from app.utils.ssh_service import has_ssh_proxy, kick_ssh_user, prepare_ssh_settings
 from config import NOTIFY_DAYS_LEFT, NOTIFY_REACHED_USAGE_PERCENT, USERS_AUTODELETE_DAYS
 
 
@@ -368,6 +369,13 @@ def create_user(db: Session, user: UserCreate, admin: Admin = None) -> User:
     """
     excluded_inbounds_tags = user.excluded_inbounds
     proxies = []
+    if ProxyTypes.SSH in user.proxies:
+        # SSH is enabled for this user: a password is required, and it is
+        # stored only as a bcrypt hash (never plaintext).
+        ssh_settings = user.proxies[ProxyTypes.SSH]
+        if not (ssh_settings.password or "").strip():
+            raise ValueError("SSH password is required when SSH is enabled")
+        prepare_ssh_settings(ssh_settings)
     for proxy_type, settings in user.proxies.items():
         excluded_inbounds = [
             get_or_create_inbound(db, tag) for tag in excluded_inbounds_tags[proxy_type]
@@ -414,8 +422,10 @@ def remove_user(db: Session, dbuser: User) -> User:
     Returns:
         User: The removed user object.
     """
+    username = dbuser.username
     db.delete(dbuser)
     db.commit()
+    kick_ssh_user(username)
     return dbuser
 
 
@@ -427,9 +437,12 @@ def remove_users(db: Session, dbusers: List[User]):
         db (Session): Database session.
         dbusers (List[User]): List of user objects to be removed.
     """
+    usernames = [dbuser.username for dbuser in dbusers]
     for dbuser in dbusers:
         db.delete(dbuser)
     db.commit()
+    for username in usernames:
+        kick_ssh_user(username)
     return
 
 
@@ -446,8 +459,26 @@ def update_user(db: Session, dbuser: User, modify: UserModify) -> User:
         User: The updated user object.
     """
     added_proxies: Dict[ProxyTypes, Proxy] = {}
+    # SSH state before the change, for the kick decision below.
+    old_status = dbuser.status
+    old_ssh_hash = ""
+    for proxy in dbuser.proxies:
+        if proxy.type == ProxyTypes.SSH and isinstance(proxy.settings, dict):
+            old_ssh_hash = proxy.settings.get("password", "") or ""
+            break
+    ssh_password_changed = False
+    ssh_removed = False
     if modify.proxies:
+        if old_ssh_hash and ProxyTypes.SSH not in modify.proxies:
+            ssh_removed = True
         for proxy_type, settings in modify.proxies.items():
+            if proxy_type == ProxyTypes.SSH:
+                # New plaintext password -> bcrypt hash; empty password
+                # keeps the stored hash; an already-hashed value passes
+                # through untouched.
+                ssh_password_changed = prepare_ssh_settings(
+                    settings, existing_hash=old_ssh_hash
+                )
             dbproxy = db.query(Proxy) \
                 .where(Proxy.user == dbuser, Proxy.type == proxy_type) \
                 .first()
@@ -529,6 +560,20 @@ def update_user(db: Session, dbuser: User, modify: UserModify) -> User:
 
     db.commit()
     db.refresh(dbuser)
+
+    # Kick live SSH sessions when the account can no longer connect via
+    # SSH, SSH was removed, or the SSH password changed. Best-effort:
+    # kick_ssh_user only logs a warning when the Go service is down.
+    if (
+        (
+            dbuser.status in (UserStatus.disabled, UserStatus.limited, UserStatus.expired)
+            and dbuser.status != old_status
+        )
+        or ssh_removed
+        or ssh_password_changed
+    ):
+        kick_ssh_user(dbuser.username)
+
     return dbuser
 
 
@@ -821,6 +866,10 @@ def update_user_status(db: Session, dbuser: User, status: UserStatus) -> User:
     dbuser.last_status_change = datetime.utcnow()
     db.commit()
     db.refresh(dbuser)
+    # Status flips outside update_user (e.g. the review job expiring or
+    # limiting a user) must also drop live SSH sessions.
+    if status != UserStatus.active and has_ssh_proxy(dbuser.proxies):
+        kick_ssh_user(dbuser.username)
     return dbuser
 
 

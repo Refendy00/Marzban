@@ -8,6 +8,7 @@ from app import logger, xray
 from app.db import Session, crud, get_db
 from app.dependencies import get_expired_users_list, get_validated_user, validate_dates
 from app.models.admin import Admin
+from app.models.proxy import ProxyTypes
 from app.models.user import (
     UserCreate,
     UserModify,
@@ -48,7 +49,9 @@ def add_user(
     # TODO expire should be datetime instead of timestamp
 
     for proxy_type in new_user.proxies:
-        if not xray.config.inbounds_by_protocol.get(proxy_type):
+        # SSH is not an Xray protocol: it has no Xray inbound, the Go
+        # SSH sidecar serves it instead.
+        if proxy_type != ProxyTypes.SSH and not xray.config.inbounds_by_protocol.get(proxy_type):
             raise HTTPException(
                 status_code=400,
                 detail=f"Protocol {proxy_type} is disabled on your server",
@@ -61,6 +64,9 @@ def add_user(
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="User already exists")
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
 
     bg.add_task(xray.operations.add_user, dbuser=dbuser)
     user = UserResponse.model_validate(dbuser)
@@ -102,14 +108,20 @@ def modify_user(
     """
 
     for proxy_type in modified_user.proxies:
-        if not xray.config.inbounds_by_protocol.get(proxy_type):
+        # SSH is not an Xray protocol: it has no Xray inbound, the Go
+        # SSH sidecar serves it instead.
+        if proxy_type != ProxyTypes.SSH and not xray.config.inbounds_by_protocol.get(proxy_type):
             raise HTTPException(
                 status_code=400,
                 detail=f"Protocol {proxy_type} is disabled on your server",
             )
 
     old_status = dbuser.status
-    dbuser = crud.update_user(db, dbuser, modified_user)
+    try:
+        dbuser = crud.update_user(db, dbuser, modified_user)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
     user = UserResponse.model_validate(dbuser)
 
     if user.status in [UserStatus.active, UserStatus.on_hold]:

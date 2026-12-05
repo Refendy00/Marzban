@@ -146,3 +146,11 @@ JOB_RECORD_NODE_USAGES_INTERVAL = config("JOB_RECORD_NODE_USAGES_INTERVAL", cast
 JOB_RECORD_USER_USAGES_INTERVAL = config("JOB_RECORD_USER_USAGES_INTERVAL", cast=int, default=10)
 JOB_REVIEW_USERS_INTERVAL = config("JOB_REVIEW_USERS_INTERVAL", cast=int, default=10)
 JOB_SEND_NOTIFICATIONS_INTERVAL = config("JOB_SEND_NOTIFICATIONS_INTERVAL", cast=int, default=30)
+JOB_RECORD_SSH_USAGES_INTERVAL = config("JOB_RECORD_SSH_USAGES_INTERVAL", cast=int, default=30)
+
+# SSH / SSH-WS sidecar (Go service in ssh-server/): internal API used for
+# kicking sessions and pulling per-user byte counters. The secret must
+# match SSH_SERVICE_SECRET of the Go service; when empty, SSH calls are
+# disabled (a warning is logged) and the panel keeps working.
+SSH_SERVICE_API_URL = config("SSH_SERVICE_API_URL", default="http://127.0.0.1:8881")
+SSH_SERVICE_SECRET = config("SSH_SERVICE_SECRET", default="")
