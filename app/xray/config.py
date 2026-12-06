@@ -11,7 +11,7 @@ from sqlalchemy import func
 
 from app.db import GetDB
 from app.db import models as db_models
-from app.models.proxy import ProxyTypes
+from app.models.proxy import ProxyTypes, SSH_INBOUND_TAG
 from app.models.user import UserStatus
 from app.utils.crypto import get_cert_SANs
 from config import DEBUG, XRAY_EXCLUDE_INBOUND_TAGS, XRAY_FALLBACKS_INBOUND_TAG
@@ -342,6 +342,34 @@ class XRayConfig(dict):
             except KeyError:
                 self.inbounds_by_protocol[inbound['protocol']] = [settings]
 
+        self._add_ssh_pseudo_inbound()
+
+    def _add_ssh_pseudo_inbound(self):
+        """Expose SSH as a pseudo-inbound (Python level only).
+
+        SSH is not an Xray protocol, so it has no entry in the Xray JSON
+        config. Exposing it here lets the panel configure its host/port
+        in Host Settings (/api/hosts, /api/inbounds), lets users carry
+        the "SSH" inbound tag, and lets subscription links include an
+        ssh:// URL. It must NEVER reach the Xray config JSON or the
+        Xray API; the write paths guard against it (see
+        include_db_users and app/xray/operations.py).
+        """
+        settings = {
+            "tag": SSH_INBOUND_TAG,
+            "protocol": ProxyTypes.SSH.value,
+            "port": 8880,
+            "network": "tcp",
+            "tls": "none",
+            "sni": [],
+            "host": [],
+            "path": "",
+            "header_type": "",
+            "is_fallback": False,
+        }
+        self.inbounds_by_tag[SSH_INBOUND_TAG] = settings
+        self.inbounds_by_protocol.setdefault(ProxyTypes.SSH.value, []).append(settings)
+
     def get_inbound(self, tag) -> dict:
         for inbound in self['inbounds']:
             if inbound['tag'] == tag:
@@ -394,6 +422,11 @@ class XRayConfig(dict):
                 ))
 
             for proxy_type, rows in grouped_data.items():
+
+                # SSH is not an Xray protocol: its users are served by the
+                # Go sidecar, never injected into the Xray config.
+                if proxy_type == ProxyTypes.SSH.value:
+                    continue
 
                 inbounds = self.inbounds_by_protocol.get(proxy_type)
                 if not inbounds:

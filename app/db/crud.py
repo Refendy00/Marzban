@@ -371,7 +371,7 @@ def create_user(db: Session, user: UserCreate, admin: Admin = None) -> User:
     proxies = []
     if ProxyTypes.SSH in user.proxies:
         # SSH is enabled for this user: a password is required, and it is
-        # stored only as a bcrypt hash (never plaintext).
+        # stored in plaintext (no bcrypt) so the panel can show/copy it.
         ssh_settings = user.proxies[ProxyTypes.SSH]
         if not (ssh_settings.password or "").strip():
             raise ValueError("SSH password is required when SSH is enabled")
@@ -461,23 +461,23 @@ def update_user(db: Session, dbuser: User, modify: UserModify) -> User:
     added_proxies: Dict[ProxyTypes, Proxy] = {}
     # SSH state before the change, for the kick decision below.
     old_status = dbuser.status
-    old_ssh_hash = ""
+    old_ssh_password = ""
     for proxy in dbuser.proxies:
         if proxy.type == ProxyTypes.SSH and isinstance(proxy.settings, dict):
-            old_ssh_hash = proxy.settings.get("password", "") or ""
+            old_ssh_password = proxy.settings.get("password", "") or ""
             break
     ssh_password_changed = False
     ssh_removed = False
     if modify.proxies:
-        if old_ssh_hash and ProxyTypes.SSH not in modify.proxies:
+        if old_ssh_password and ProxyTypes.SSH not in modify.proxies:
             ssh_removed = True
         for proxy_type, settings in modify.proxies.items():
             if proxy_type == ProxyTypes.SSH:
-                # New plaintext password -> bcrypt hash; empty password
-                # keeps the stored hash; an already-hashed value passes
+                # New password -> stored as-is (plaintext); empty password
+                # keeps the stored value; a legacy bcrypt hash passes
                 # through untouched.
                 ssh_password_changed = prepare_ssh_settings(
-                    settings, existing_hash=old_ssh_hash
+                    settings, existing_password=old_ssh_password
                 )
             dbproxy = db.query(Proxy) \
                 .where(Proxy.user == dbuser, Proxy.type == proxy_type) \

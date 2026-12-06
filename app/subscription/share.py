@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, List, Literal, Union
 from jdatetime import date as jd
 
 from app import xray
+from app.models.proxy import ProxyTypes
 from app.utils.system import get_public_ip, get_public_ipv6, readable_size
 
 from . import *
@@ -265,6 +266,43 @@ def process_inbounds_and_tags(
 
             format_variables.update({"TRANSPORT": inbound["network"]})
             host_inbound = inbound.copy()
+
+            # SSH is not an Xray protocol: it has no Xray share-link.
+            # Only the v2ray share-link format carries it, as an ssh://
+            # URL (username/password/host/port). Other subscription
+            # formats (clash, sing-box, outline, v2ray-json) skip it.
+            if protocol == ProxyTypes.SSH:
+                if isinstance(conf, V2rayShareLink):
+                    username = format_variables["USERNAME"]
+                    password = getattr(settings, "password", "") or ""
+                    ssh_hosts = xray.hosts.get(tag, [])
+                    if not ssh_hosts:
+                        # No SSH host configured in Host Settings: fall
+                        # back to the server's public IP and the default
+                        # SSH-WS port.
+                        conf.add_link(V2rayShareLink.ssh(
+                            remark=f"{username} SSH",
+                            address=SERVER_IP,
+                            port=inbound.get("port", 8880),
+                            username=username,
+                            password=password,
+                        ))
+                    else:
+                        for host in ssh_hosts:
+                            address = ""
+                            address_list = host["address"]
+                            if host["address"]:
+                                salt = secrets.token_hex(8)
+                                address = random.choice(address_list).replace("*", salt)
+                            conf.add_link(V2rayShareLink.ssh(
+                                remark=host["remark"].format_map(format_variables),
+                                address=address.format_map(format_variables),
+                                port=host["port"] or inbound["port"],
+                                username=username,
+                                password=password,
+                            ))
+                continue
+
             for host in xray.hosts.get(tag, []):
                 sni = ""
                 sni_list = host["sni"] or inbound["sni"]

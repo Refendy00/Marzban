@@ -109,9 +109,11 @@ class SSHSettings(ProxySettings):
     subscription link. The Go sidecar in ssh-server/ authenticates
     users against the proxies table using these settings.
 
-    `password` holds a bcrypt hash (rounds=12), NEVER plaintext.
-    The panel hashes a new plaintext password in app/db/crud.py
-    before storing; an empty password on update keeps the stored hash.
+    `password` is stored in PLAINTEXT (no bcrypt) so the panel can show
+    and copy it in Host Settings / copy config (operator's choice).
+    The Go sidecar accepts both plaintext and legacy bcrypt hashes
+    ($2b$/$2a$, from accounts created before plaintext storage).
+    An empty password on update keeps the stored value.
     """
 
     password: str = ""
@@ -231,3 +233,9 @@ class ProxyInbound(BaseModel):
     network: str
     tls: str
     port: Union[int, str]
+
+
+# Tag of the SSH pseudo-inbound. SSH is not an Xray inbound; this tag is
+# used so SSH appears in Host Settings (/api/hosts, /api/inbounds) and in
+# user inbounds / subscription links, backed by the Go sidecar.
+SSH_INBOUND_TAG = "SSH"

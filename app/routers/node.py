@@ -18,7 +18,7 @@ from app.models.node import (
     NodeStatus,
     NodesUsageResponse,
 )
-from app.models.proxy import ProxyHost
+from app.models.proxy import ProxyHost, SSH_INBOUND_TAG
 from app.utils import responses
 
 router = APIRouter(
@@ -34,6 +34,10 @@ def add_host_if_needed(new_node: NodeCreate, db: Session):
             address=new_node.address,
         )
         for inbound_tag in xray.config.inbounds_by_tag:
+            # SSH is served by the Go sidecar on the main server, not by
+            # a node, so a node address must not become an SSH host.
+            if inbound_tag == SSH_INBOUND_TAG:
+                continue
             crud.add_host(db, inbound_tag, host)
         xray.hosts.update()
 

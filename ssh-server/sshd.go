@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/subtle"
 	"crypto/x509"
 	"database/sql"
 	"encoding/json"
@@ -29,13 +30,31 @@ type SSHUser struct {
 }
 
 // sshSettings mirrors a Marzban proxies row of type 'ssh':
-// settings JSON = {"password": "$2b$12$...", "max_ip": 2}.
-// The panel NEVER stores a plaintext password in this JSON — it stores
-// the bcrypt hash produced by the panel (bcrypt, rounds=12). Presence
-// of the proxies row means SSH is enabled for the user.
+// settings JSON = {"password": "...", "max_ip": 2}.
+// The panel stores the password in PLAINTEXT (operator's choice, so it
+// can be shown/copied); older accounts store a bcrypt hash ($2b$/$2a$).
+// Presence of the proxies row means SSH is enabled for the user.
 type sshSettings struct {
-	PasswordHash string `json:"password"`
-	MaxIP        int    `json:"max_ip"`
+	Password string `json:"password"`
+	MaxIP    int    `json:"max_ip"`
+}
+
+// isBcryptHash reports whether s looks like a bcrypt hash ($2b$/$2a$).
+func isBcryptHash(s string) bool {
+	return strings.HasPrefix(s, "$2b$") || strings.HasPrefix(s, "$2a$")
+}
+
+// verifySSHPassword checks the supplied password against the stored
+// value. A legacy bcrypt hash is verified with bcrypt; a plaintext
+// value is compared in constant time. Both paths are constant-time.
+func verifySSHPassword(stored string, password []byte) bool {
+	if isBcryptHash(stored) {
+		return bcrypt.CompareHashAndPassword([]byte(stored), password) == nil
+	}
+	if len(stored) != len(password) {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(stored), password) == 1
 }
 
 // ---------------------------------------------------------------------------
@@ -309,7 +328,7 @@ func authenticate(db *sql.DB, username string, password []byte) (*SSHUser, error
 	if err := json.Unmarshal(settingsJSON, &ssh); err != nil || ssh == nil {
 		return nil, errors.New("ssh tidak aktif untuk user ini")
 	}
-	if ssh.PasswordHash == "" {
+	if ssh.Password == "" {
 		return nil, errors.New("ssh tidak aktif untuk user ini")
 	}
 	// Only "active" may connect. That deliberately includes on_hold,
@@ -325,9 +344,10 @@ func authenticate(db *sql.DB, username string, password []byte) (*SSHUser, error
 	if dataLimit.Valid && dataLimit.Int64 > 0 && usedTraffic >= dataLimit.Int64 {
 		return nil, errors.New("kuota habis")
 	}
-	// bcrypt.CompareHashAndPassword is constant-time; hashes are $2b$
-	// from Python bcrypt 4.0 (also accepts $2a$).
-	if err := bcrypt.CompareHashAndPassword([]byte(ssh.PasswordHash), password); err != nil {
+	// Stored value is either a legacy bcrypt hash ($2b$/$2a$) or a
+	// plaintext password (panel stores SSH passwords in plaintext so
+	// they can be shown/copied); verify accordingly.
+	if !verifySSHPassword(ssh.Password, password) {
 		return nil, errors.New("password salah")
 	}
 	maxIP := ssh.MaxIP

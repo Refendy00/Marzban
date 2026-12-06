@@ -484,6 +484,20 @@ class V2rayShareLink(str):
             + f"@{address}:{port}#{urlparse.quote(remark)}"
         )
 
+    @classmethod
+    def ssh(cls, remark: str, address: str, port: int, username: str, password: str):
+        """ssh:// link for the SSH / SSH-WS proxy (Go sidecar).
+
+        The password is the plaintext SSH password (the panel stores SSH
+        passwords in plaintext so they can be shown/copied). Username and
+        password are URL-quoted because they sit in the userinfo part.
+        """
+        return (
+            "ssh://"
+            + f"{urlparse.quote(username, safe='')}:{urlparse.quote(password, safe='')}"
+            + f"@{address}:{port}#{urlparse.quote(remark)}"
+        )
+
 
 class V2rayJsonConfig(str):
 

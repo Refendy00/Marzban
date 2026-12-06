@@ -13,9 +13,12 @@ import (
 // insertUserWritable inserts via a writable connection (the service DB
 // handle is read-only, so tests populate through this one).
 // Marzban schema: users row + a proxies row of type 'ssh' whose
-// settings JSON is {"password": "<bcrypt hash>", "max_ip": 2}.
+// settings JSON is {"password": "<stored>", "max_ip": 2}.
+// pwMode controls how the password is stored: "hash" = bcrypt hash,
+// "plain" = plaintext (panel stores SSH passwords in plaintext),
+// "empty" = empty string.
 // withSSH=false means the user has no SSH proxy row at all.
-func insertUserWritable(t *testing.T, path, username, password, status string, dataLimit *int64, used int64, expireUnix *int64, withSSH bool, withHash bool, maxIP int, ptype string) {
+func insertUserWritable(t *testing.T, path, username, password, status string, dataLimit *int64, used int64, expireUnix *int64, withSSH bool, pwMode string, maxIP int, ptype string) {
 	t.Helper()
 	db, err := sql.Open("sqlite", "file:"+path+"?cache=shared&_busy_timeout=5000")
 	if err != nil {
@@ -39,13 +42,16 @@ func insertUserWritable(t *testing.T, path, username, password, status string, d
 		t.Fatalf("last insert id: %v", err)
 	}
 	settings := map[string]any{"max_ip": maxIP}
-	if withHash {
+	switch pwMode {
+	case "hash":
 		hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
 		if err != nil {
 			t.Fatalf("hash password: %v", err)
 		}
 		settings["password"] = string(hash)
-	} else {
+	case "plain":
+		settings["password"] = password
+	default: // "empty"
 		settings["password"] = ""
 	}
 	settingsJSON, _ := json.Marshal(settings)
@@ -77,16 +83,17 @@ func TestAuthenticate(t *testing.T) {
 	_ = wdb.Close()
 
 	// Seed users. Marzban stores expire as an INTEGER Unix timestamp.
-	insertUserWritable(t, path, "alice", "correct-horse", "active", int64ptr(1000000), 0, nil, true, true, 2, "SSH")
-	insertUserWritable(t, path, "bob", "correct-horse", "disabled", nil, 0, nil, true, true, 2, "SSH")
-	insertUserWritable(t, path, "carol", "correct-horse", "on_hold", nil, 0, nil, true, true, 2, "SSH")
-	insertUserWritable(t, path, "dave", "correct-horse", "active", nil, 0, int64ptr(1577836800), true, true, 2, "SSH")
-	insertUserWritable(t, path, "erin", "correct-horse", "active", int64ptr(1000), 1000, nil, true, true, 2, "SSH")
-	insertUserWritable(t, path, "frank", "correct-horse", "active", nil, 0, nil, false, true, 2, "SSH")
-	insertUserWritable(t, path, "grace", "correct-horse", "active", nil, 0, nil, true, false, 2, "SSH")
-	insertUserWritable(t, path, "heidi", "correct-horse", "active", nil, 0, int64ptr(4102444800), true, true, 2, "SSH")
-	insertUserWritable(t, path, "ivan", "pw5", "active", nil, 0, nil, true, true, 5, "SSH")
-	insertUserWritable(t, path, "julia", "correct-horse", "active", nil, 0, nil, true, true, 2, "ssh")
+	insertUserWritable(t, path, "alice", "correct-horse", "active", int64ptr(1000000), 0, nil, true, "hash", 2, "SSH")
+	insertUserWritable(t, path, "bob", "correct-horse", "disabled", nil, 0, nil, true, "hash", 2, "SSH")
+	insertUserWritable(t, path, "carol", "correct-horse", "on_hold", nil, 0, nil, true, "hash", 2, "SSH")
+	insertUserWritable(t, path, "dave", "correct-horse", "active", nil, 0, int64ptr(1577836800), true, "hash", 2, "SSH")
+	insertUserWritable(t, path, "erin", "correct-horse", "active", int64ptr(1000), 1000, nil, true, "hash", 2, "SSH")
+	insertUserWritable(t, path, "frank", "correct-horse", "active", nil, 0, nil, false, "hash", 2, "SSH")
+	insertUserWritable(t, path, "grace", "correct-horse", "active", nil, 0, nil, true, "empty", 2, "SSH")
+	insertUserWritable(t, path, "heidi", "correct-horse", "active", nil, 0, int64ptr(4102444800), true, "hash", 2, "SSH")
+	insertUserWritable(t, path, "ivan", "pw5", "active", nil, 0, nil, true, "hash", 5, "SSH")
+	insertUserWritable(t, path, "julia", "correct-horse", "active", nil, 0, nil, true, "hash", 2, "ssh")
+	insertUserWritable(t, path, "karl", "plain-pass", "active", nil, 0, nil, true, "plain", 2, "SSH")
 
 	db, err := openDB(path)
 	if err != nil {
@@ -111,6 +118,8 @@ func TestAuthenticate(t *testing.T) {
 		{"hash kosong", "grace", "correct-horse", "ssh tidak aktif"},
 		{"expire masa depan ok", "heidi", "correct-horse", ""},
 		{"tipe proxy lowercase juga cocok", "julia", "correct-horse", ""},
+		{"plaintext sukses", "karl", "plain-pass", ""},
+		{"plaintext password salah", "karl", "wrong-pass", "password salah"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app import logger, xray
 from app.db import GetDB, crud
 from app.models.node import NodeStatus
+from app.models.proxy import ProxyTypes, SSH_INBOUND_TAG
 from app.models.user import UserResponse
 from app.utils.concurrency import threaded_function
 from app.xray.node import XRayNode
@@ -61,6 +62,10 @@ def add_user(dbuser: "DBUser"):
     email = f"{dbuser.id}.{dbuser.username}"
 
     for proxy_type, inbound_tags in user.inbounds.items():
+        # SSH is not an Xray protocol: it has no Xray account, the Go
+        # SSH sidecar serves it instead.
+        if proxy_type == ProxyTypes.SSH:
+            continue
         for inbound_tag in inbound_tags:
             inbound = xray.config.inbounds_by_tag.get(inbound_tag, {})
 
@@ -94,6 +99,10 @@ def remove_user(dbuser: "DBUser"):
     email = f"{dbuser.id}.{dbuser.username}"
 
     for inbound_tag in xray.config.inbounds_by_tag:
+        # SSH is not a real Xray inbound; there is nothing to remove
+        # from the Xray API for it.
+        if inbound_tag == SSH_INBOUND_TAG:
+            continue
         _remove_user_from_inbound(xray.api, inbound_tag, email)
         for node in list(xray.nodes.values()):
             if node.connected and node.started:
@@ -106,6 +115,10 @@ def update_user(dbuser: "DBUser"):
 
     active_inbounds = []
     for proxy_type, inbound_tags in user.inbounds.items():
+        # SSH is not an Xray protocol: it has no Xray account, the Go
+        # SSH sidecar serves it instead.
+        if proxy_type == ProxyTypes.SSH:
+            continue
         for inbound_tag in inbound_tags:
             active_inbounds.append(inbound_tag)
             inbound = xray.config.inbounds_by_tag.get(inbound_tag, {})
@@ -137,6 +150,10 @@ def update_user(dbuser: "DBUser"):
 
     for inbound_tag in xray.config.inbounds_by_tag:
         if inbound_tag in active_inbounds:
+            continue
+        # SSH is not a real Xray inbound; there is nothing to remove
+        # from the Xray API for it.
+        if inbound_tag == SSH_INBOUND_TAG:
             continue
         # remove disabled inbounds
         _remove_user_from_inbound(xray.api, inbound_tag, email)

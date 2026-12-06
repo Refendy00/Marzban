@@ -9,14 +9,15 @@ Two responsibilities:
    dies on its next authentication anyway; the kick only makes it
    immediate.
 
-2. SSH password handling: plaintext is never stored. A new password
-   is hashed with bcrypt (rounds=12) before it reaches the database;
-   a value that is already a bcrypt hash (starts with "$2b$" or
-   "$2a$") is passed through untouched, so an update that does not
-   change the password keeps the stored hash.
+2. SSH password handling: passwords are stored in PLAINTEXT (no bcrypt)
+   so the panel can show and copy them in Host Settings / copy config
+   (operator's choice). A value that is already a bcrypt hash (starts
+   with "$2b$" or "$2a$", from an account created before plaintext
+   storage) is passed through untouched, so an update that does not
+   change the password keeps the stored value; the Go sidecar verifies
+   both plaintext and bcrypt hashes.
 """
 
-import bcrypt
 import requests
 
 from app import logger
@@ -42,36 +43,29 @@ def _check_secret() -> bool:
     return False
 
 
-def is_bcrypt_hash(value: str) -> bool:
-    """True when the value already is a bcrypt hash, not a plaintext password."""
-    return isinstance(value, str) and (value.startswith("$2b$") or value.startswith("$2a$"))
-
-
-def hash_ssh_password(plaintext: str) -> str:
-    """Hash a new SSH password with bcrypt (rounds=12)."""
-    return bcrypt.hashpw(plaintext.encode(), bcrypt.gensalt(rounds=12)).decode()
-
-
-def prepare_ssh_settings(settings: SSHSettings, existing_hash: str = "") -> bool:
+def prepare_ssh_settings(settings: SSHSettings, existing_password: str = "") -> bool:
     """Normalize SSH settings before they are stored in the proxies table.
 
-    - New plaintext password (non-empty, not a hash) -> bcrypt hash.
-    - Empty password -> keep `existing_hash` (edit without password change).
-    - Value that already is a bcrypt hash -> keep as-is (e.g. a settings
-      object that round-tripped through the API/Telegram flows).
+    Passwords are stored in PLAINTEXT (no bcrypt) so the panel can show
+    and copy them in Host Settings / copy config (operator's choice).
+
+    - New password (non-empty) -> stored as-is (plaintext).
+    - Empty password -> keep `existing_password` (edit without password change).
+    - Value that already is a bcrypt hash ($2b$/$2a$, legacy account
+      created before plaintext storage) -> kept as-is; the Go sidecar
+      still verifies it with bcrypt.
     - Whitespace-only password -> ValueError (caller turns it into a 400).
 
-    Returns True when the password changed (a new hash was produced),
-    False when the stored hash was kept.
+    Returns True when the stored password value changed, False when the
+    stored value was kept.
     """
     password = settings.password or ""
     if password and not password.strip():
         raise ValueError("SSH password cannot be empty or whitespace only")
-    if password and not is_bcrypt_hash(password):
-        settings.password = hash_ssh_password(password)
-        return True
-    if not password and existing_hash:
-        settings.password = existing_hash
+    if password:
+        return password != existing_password
+    if existing_password:
+        settings.password = existing_password
     return False
 
 
