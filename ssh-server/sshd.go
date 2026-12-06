@@ -409,9 +409,10 @@ func handleDirectTCPIP(username string, ch ssh.NewChannel, trackers *TrackerRegi
 	}
 	go ssh.DiscardRequests(reqs)
 
-	target, err := net.DialTimeout("tcp",
-		net.JoinHostPort(p.DestAddr, strconv.Itoa(int(p.DestPort))), 10*time.Second)
+	target, err := guardedDialer(10*time.Second).Dial("tcp",
+		net.JoinHostPort(p.DestAddr, strconv.Itoa(int(p.DestPort))))
 	if err != nil {
+		log.Printf("direct-tcpip denied/failed: user=%s dest=%s:%d: %v", username, p.DestAddr, p.DestPort, err)
 		_ = channel.Close()
 		return
 	}

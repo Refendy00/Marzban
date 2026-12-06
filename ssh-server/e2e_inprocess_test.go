@@ -62,6 +62,8 @@ func TestE2ERealSSH(t *testing.T) {
 	}
 
 	// Echo target.
+	allowPrivateDest = true
+	defer func() { allowPrivateDest = false }()
 	echoLn, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
