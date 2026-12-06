@@ -498,6 +498,40 @@ class V2rayShareLink(str):
             + f"@{address}:{port}#{urlparse.quote(remark)}"
         )
 
+    @classmethod
+    def ssh_block(cls, username: str, password: str, address: str, ports: list, expire: str):
+        """Autoscript-style SSH account block for the dashboard copy output.
+
+        A single multi-line text block (NOT a URL) aggregating every
+        configured SSH host/port, e.g.:
+
+            ━━━━━━━━━━━━━━━━━━━━━━
+                  SSH ACCOUNT
+            ━━━━━━━━━━━━━━━━━━━━━━
+            Username : testssh2
+            Password : TestPass1234
+            Host     : testssh.bvpn.my.id
+            Port TLS : 443
+            Port NTLS: 80
+            Port WS  : 8880
+            Expired  : 2027-01-05
+            ━━━━━━━━━━━━━━━━━━━━━━
+
+        `ports` is a list of (label, port) tuples, already ordered and
+        deduped by the caller. This is only used for the copy output
+        (user.links); the v2ray subscription keeps the ssh:// URLs.
+        """
+        border = "━" * 22
+        lines = [border, "      SSH ACCOUNT", border]
+        lines.append(f"{'Username':<9}: {username}")
+        lines.append(f"{'Password':<9}: {password}")
+        lines.append(f"{'Host':<9}: {address}")
+        for label, port in ports:
+            lines.append(f"{label:<9}: {port}")
+        lines.append(f"{'Expired':<9}: {expire}")
+        lines.append(border)
+        return "\n".join(lines)
+
 
 class V2rayJsonConfig(str):
 

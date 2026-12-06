@@ -2,6 +2,7 @@ import base64
 import random
 import secrets
 from collections import defaultdict
+from datetime import date
 from datetime import datetime as dt
 from datetime import timedelta
 from typing import TYPE_CHECKING, List, Literal, Union
@@ -45,10 +46,10 @@ STATUS_TEXTS = {
 }
 
 
-def generate_v2ray_links(proxies: dict, inbounds: dict, extra_data: dict, reverse: bool) -> list:
+def generate_v2ray_links(proxies: dict, inbounds: dict, extra_data: dict, reverse: bool, ssh_as_block: bool = False) -> list:
     format_variables = setup_format_variables(extra_data)
     conf = V2rayShareLink()
-    return process_inbounds_and_tags(inbounds, proxies, format_variables, conf=conf, reverse=reverse)
+    return process_inbounds_and_tags(inbounds, proxies, format_variables, conf=conf, reverse=reverse, ssh_as_block=ssh_as_block)
 
 
 def generate_clash_subscription(
@@ -230,6 +231,62 @@ def setup_format_variables(extra_data: dict) -> dict:
     return format_variables
 
 
+def build_ssh_account_block(username: str, password: str, ssh_hosts: list, inbound: dict, format_variables: dict) -> str:
+    """Build the single autoscript-style SSH account block for the copy output.
+
+    Aggregates every configured SSH host into one block: the address of
+    the first host that has one, and one `Port ...` line per host,
+    ordered TLS, NTLS, WS. The port label comes from the host's TLS
+    setting (xray.hosts exposes it as `tls`: "tls" / "none" / None for
+    inbound_default, i.e. the direct WS port). No port line is hardcoded:
+    a host that is not configured simply has no line. With no SSH host
+    configured at all, falls back to the server IP and the default
+    SSH-WS port. The expire date comes from format_variables
+    (EXPIRE_DATE); without one, "-" is shown.
+    """
+    address = ""
+    for host in ssh_hosts:
+        address_list = host["address"]
+        if address_list:
+            salt = secrets.token_hex(8)
+            address = random.choice(address_list).replace("*", salt)
+            address = address.format_map(format_variables)
+            break
+    if not address:
+        address = SERVER_IP
+
+    label_order = {"Port TLS": 0, "Port NTLS": 1, "Port WS": 2}
+    ports = []
+    for host in ssh_hosts:
+        port = host["port"] or inbound["port"]
+        tls = host.get("tls")
+        if tls == "tls":
+            label = "Port TLS"
+        elif tls == "none":
+            label = "Port NTLS"
+        else:  # inbound_default (tls is None): direct WS port
+            label = "Port WS"
+        if (label, port) not in ports:
+            ports.append((label, port))
+    if not ports:
+        ports = [("Port WS", inbound.get("port", 8880))]
+    ports.sort(key=lambda p: label_order.get(p[0], 99))
+
+    expire_date = format_variables.get("EXPIRE_DATE", "-")
+    if isinstance(expire_date, date):
+        expire = expire_date.strftime("%Y-%m-%d")
+    else:
+        expire = "-"
+
+    return V2rayShareLink.ssh_block(
+        username=username,
+        password=password,
+        address=address,
+        ports=ports,
+        expire=expire,
+    )
+
+
 def process_inbounds_and_tags(
         inbounds: dict,
         proxies: dict,
@@ -243,6 +300,7 @@ def process_inbounds_and_tags(
             OutlineConfiguration
         ],
         reverse=False,
+        ssh_as_block=False,
 ) -> Union[List, str]:
     _inbounds = []
     for protocol, tags in inbounds.items():
@@ -268,15 +326,26 @@ def process_inbounds_and_tags(
             host_inbound = inbound.copy()
 
             # SSH is not an Xray protocol: it has no Xray share-link.
-            # Only the v2ray share-link format carries it, as an ssh://
-            # URL (username/password/host/port). Other subscription
-            # formats (clash, sing-box, outline, v2ray-json) skip it.
+            # Only the v2ray share-link format carries it. In the
+            # subscription it stays an ssh:// URL (one per host);
+            # for the dashboard copy (user.links, ssh_as_block) it is
+            # a single autoscript-style account block aggregating all
+            # configured SSH hosts. Other subscription formats (clash,
+            # sing-box, outline, v2ray-json) skip it.
             if protocol == ProxyTypes.SSH:
                 if isinstance(conf, V2rayShareLink):
                     username = format_variables["USERNAME"]
                     password = getattr(settings, "password", "") or ""
                     ssh_hosts = xray.hosts.get(tag, [])
-                    if not ssh_hosts:
+                    if ssh_as_block:
+                        conf.add_link(build_ssh_account_block(
+                            username=username,
+                            password=password,
+                            ssh_hosts=ssh_hosts,
+                            inbound=inbound,
+                            format_variables=format_variables,
+                        ))
+                    elif not ssh_hosts:
                         # No SSH host configured in Host Settings: fall
                         # back to the server's public IP and the default
                         # SSH-WS port.

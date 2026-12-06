@@ -298,6 +298,11 @@ class UserResponse(User):
         if not self.links:
             self.links = generate_v2ray_links(
                 self.proxies, self.inbounds, extra_data=self.model_dump(), reverse=False,
+                # Dashboard copy: SSH as one autoscript-style block.
+                # The subscription keeps the ssh:// URLs (see
+                # generate_subscription), so v2ray clients still get
+                # one link per line.
+                ssh_as_block=True,
             )
         return self
 
