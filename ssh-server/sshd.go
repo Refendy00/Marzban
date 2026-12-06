@@ -212,8 +212,11 @@ func newServerConfig(db *sql.DB, trackers *TrackerRegistry, limiter *AuthRateLim
 	if err != nil {
 		return nil, err
 	}
+	bannerFile := env("SSH_BANNER_FILE", filepath.Join(filepath.Dir(hostKeyPath), "banner.txt"))
 	cfg := &ssh.ServerConfig{
 		MaxAuthTries: 3,
+		// Pre-auth banner, re-read per connection (see banner.go).
+		BannerCallback: func(ssh.ConnMetadata) string { return readBanner(bannerFile) },
 		// PasswordCallback runs inside this process, so the username is
 		// known directly from ssh.ConnMetadata — no PAM/localAddr
 		// binding (the fatal flaw of blueprint v1).
