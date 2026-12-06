@@ -429,6 +429,19 @@ func handleDirectTCPIP(username string, ch ssh.NewChannel, trackers *TrackerRegi
 	}
 	go ssh.DiscardRequests(reqs)
 
+	// Built-in BadVPN UDPGW (e.g. 127.0.0.1:7300 used by HTTP Custom /
+	// tun2socks for UDP & DNS diagnostics). Handled in-process so no
+	// external badvpn-udpgw daemon is needed and per-packet destination
+	// checks + byte accounting still apply.
+	if isUDPGWTarget(p.DestAddr, p.DestPort) {
+		if debugAccounting {
+			log.Printf("DEBUG udpgw: user=%s dest=%s:%d", username, p.DestAddr, p.DestPort)
+		}
+		serveUDPGW(channel, username, trackers)
+		_ = channel.Close()
+		return
+	}
+
 	target, err := guardedDialer(10*time.Second).Dial("tcp",
 		net.JoinHostPort(p.DestAddr, strconv.Itoa(int(p.DestPort))))
 	if err != nil {
