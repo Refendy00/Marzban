@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -96,5 +97,20 @@ func TestAuthRateLimiter(t *testing.T) {
 	l.RecordSuccess(ip)
 	if !l.Allow(ip) {
 		t.Fatal("success must clear the block")
+	}
+}
+
+func TestAuthRateLimiterSweep(t *testing.T) {
+	l := NewAuthRateLimiter()
+	old := time.Now().Add(-2 * time.Hour)
+	for i := 0; i < limiterSweepThreshold+10; i++ {
+		l.attempts[fmt.Sprintf("10.0.%d.%d", i/250, i%250)] = &authAttempt{failures: 1, windowStart: old}
+	}
+	l.RecordFailure("203.0.113.9")
+	if n := len(l.attempts); n > 5 {
+		t.Fatalf("stale entries not swept: %d left", n)
+	}
+	if l.Allow("203.0.113.9") != true {
+		t.Fatal("fresh IP must still be allowed")
 	}
 }

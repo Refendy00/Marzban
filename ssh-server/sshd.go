@@ -63,7 +63,8 @@ func verifySSHPassword(stored string, password []byte) bool {
 
 const (
 	maxFailedAuthPerMinute = 5
-	authBlockDuration      = time.Minute
+	authBlockDuration      = 10 * time.Minute
+	limiterSweepThreshold  = 1024 // sweep stale entries once the map grows past this
 )
 
 // AuthRateLimiter counts failed password attempts per source IP.
@@ -114,6 +115,9 @@ func (l *AuthRateLimiter) RecordFailure(ip string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
+	if len(l.attempts) > limiterSweepThreshold {
+		l.sweepLocked(now)
+	}
 	a, ok := l.attempts[ip]
 	if !ok || now.Sub(a.windowStart) >= time.Minute {
 		a = &authAttempt{failures: 0, windowStart: now}
@@ -125,6 +129,19 @@ func (l *AuthRateLimiter) RecordFailure(ip string) bool {
 		return true
 	}
 	return false
+}
+
+// sweepLocked drops entries whose window and block have both expired, so
+// internet scanners cannot grow the map without bound. Caller holds l.mu.
+func (l *AuthRateLimiter) sweepLocked(now time.Time) {
+	for ip, a := range l.attempts {
+		if now.Before(a.blockedUntil) {
+			continue
+		}
+		if now.Sub(a.windowStart) >= time.Minute {
+			delete(l.attempts, ip)
+		}
+	}
 }
 
 // RecordSuccess clears the failure record for ip.
@@ -331,8 +348,8 @@ func authenticate(db *sql.DB, username string, password []byte) (*SSHUser, error
 	if ssh.Password == "" {
 		return nil, errors.New("ssh tidak aktif untuk user ini")
 	}
-	// Only "active" may connect. That deliberately includes on_hold,
-	// disabled, limited and expired (BLUEPRINT §3.4).
+	// Only "active" may connect. on_hold, disabled, limited and expired
+	// are all refused (BLUEPRINT §3.4).
 	if status != "active" {
 		return nil, fmt.Errorf("akun berstatus %s", status)
 	}
