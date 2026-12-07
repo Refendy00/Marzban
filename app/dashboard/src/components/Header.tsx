@@ -226,6 +226,15 @@ export const Header: FC<HeaderProps> = () => {
             tabIndex={0}
             aria-label="Open menu"
             position="relative"
+            sx={{
+              "& > span": {
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: "100%",
+                height: "100%",
+              },
+            }}
             {...headerIconButtonProps}
           >
             <Flex alignItems="center" justifyContent="center">

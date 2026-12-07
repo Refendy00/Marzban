@@ -1,5 +1,6 @@
 import {
   Box,
+  Flex,
   Menu,
   MenuButton,
   MenuItem,
@@ -32,6 +33,7 @@ export const Language: FC<HeaderProps> = () => {
         justifyContent="center"
         w="36px"
         h="36px"
+        p={0}
         borderRadius="8px"
         cursor="pointer"
         bg="#FFFFFF"
@@ -45,10 +47,19 @@ export const Language: FC<HeaderProps> = () => {
           color: "#C6C5D7",
           _hover: { bg: "#262A35", color: "#DFE2F1" },
         }}
+        sx={{
+          "& > span": {
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: "100%",
+            height: "100%",
+          },
+        }}
       >
-        <FlexCenter>
+        <Flex alignItems="center" justifyContent="center" w="full" h="full">
           <MaterialIcon name="translate" size={18} />
-        </FlexCenter>
+        </Flex>
       </MenuButton>
       <MenuList minW="130px" zIndex={9999}>
         <MenuItem onClick={() => changeLanguage("en")}>English</MenuItem>
@@ -59,9 +70,3 @@ export const Language: FC<HeaderProps> = () => {
     </Menu>
   );
 };
-
-const FlexCenter: FC<{ children: ReactNode }> = ({ children }) => (
-  <Box display="inline-flex" alignItems="center" justifyContent="center">
-    {children}
-  </Box>
-);

@@ -153,28 +153,44 @@ const ModeBadges: FC<{ user: User; compact?: boolean }> = ({
   const keys = Object.keys(user.proxies || {});
   const hasSSH = keys.includes("ssh");
   const hasXray = keys.some((k) => k !== "ssh");
+  const dualCompact = compact && hasXray && hasSSH;
+
+  const pillProps = {
+    as: "span" as const,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    h: compact ? "22px" : "24px",
+    minW: dualCompact
+      ? { base: "28px", sm: "68px" }
+      : compact
+      ? "68px"
+      : "76px",
+    px: compact ? 2 : 2.5,
+    borderRadius: "full",
+  };
 
   return (
-    <HStack spacing={1.5} flexWrap="nowrap">
+    <HStack spacing={1.5} flexWrap="nowrap" justifyContent="center">
       {hasXray && (
         <HStack
-          as="span"
-          display="inline-flex"
-          alignItems="center"
-          spacing={1}
-          px={compact ? 2 : 2.5}
-          py={0.5}
-          borderRadius="full"
-          bg="#E5E8FF"
+          spacing={1.5}
+          bg="#E8EBFF"
           color="#343D9B"
-          _dark={{ bg: "#3F447D", color: "#AEB4F4" }}
+          border="1px solid #C7CEFF"
+          _dark={{
+            bg: "#282E5C",
+            color: "#BEC2FF",
+            borderColor: "#464F96",
+          }}
+          {...pillProps}
         >
           <MaterialIcon name="hub" size={compact ? 13 : 14} />
           <Text
             as="span"
-            display={compact && hasXray && hasSSH ? { base: "none", sm: "inline" } : "inline"}
+            display={dualCompact ? { base: "none", sm: "inline" } : "inline"}
             fontSize={compact ? "11px" : "12px"}
-            lineHeight="16px"
+            lineHeight="1"
             fontWeight="600"
             letterSpacing="0.3px"
           >
@@ -184,28 +200,23 @@ const ModeBadges: FC<{ user: User; compact?: boolean }> = ({
       )}
       {hasSSH && (
         <HStack
-          as="span"
-          display="inline-flex"
-          alignItems="center"
-          spacing={1}
-          px={compact ? 2 : 2.5}
-          py={0.5}
-          borderRadius="full"
+          spacing={1.5}
           bg="#EEF1F8"
           color="#141824"
           border="1px solid #D5DAE6"
           _dark={{
-            bg: "#262A35",
+            bg: "#232836",
             color: "#DFE2F1",
-            borderColor: "#32384A",
+            borderColor: "#3A4258",
           }}
+          {...pillProps}
         >
           <MaterialIcon name="terminal" size={compact ? 13 : 14} />
           <Text
             as="span"
-            display={compact && hasXray && hasSSH ? { base: "none", sm: "inline" } : "inline"}
+            display={dualCompact ? { base: "none", sm: "inline" } : "inline"}
             fontSize={compact ? "11px" : "12px"}
-            lineHeight="16px"
+            lineHeight="1"
             fontWeight="600"
             letterSpacing="0.3px"
           >
@@ -383,11 +394,11 @@ export const UsersTable: FC<UsersTableProps> = () => {
                 </HStack>
               </Box>
 
-              <Box {...thBaseProps} px={2}>
+              <Box {...thBaseProps} px={2} textAlign="center">
                 <span>{t("mode", { defaultValue: "Mode" })}</span>
               </Box>
 
-              <Box {...thBaseProps} px={2}>
+              <Box {...thBaseProps} px={2} textAlign="center">
                 {StatusFilterMenu}
               </Box>
 
@@ -450,11 +461,11 @@ export const UsersTable: FC<UsersTableProps> = () => {
                       </HStack>
                     </Box>
 
-                    <Box as="td" px={2} py={3.5} whiteSpace="nowrap">
+                    <Box as="td" px={2} py={3.5} whiteSpace="nowrap" textAlign="center">
                       <ModeBadges user={user} compact />
                     </Box>
 
-                    <Box as="td" px={2} py={3.5} whiteSpace="nowrap">
+                    <Box as="td" px={2} py={3.5} whiteSpace="nowrap" textAlign="center">
                       <StatusBadge
                         compact
                         showDetail={false}
@@ -604,7 +615,7 @@ export const UsersTable: FC<UsersTableProps> = () => {
                 </HStack>
               </Box>
 
-              <Box {...thBaseProps} px={5}>
+              <Box {...thBaseProps} px={5} textAlign="center">
                 <span>{t("mode", { defaultValue: "Mode" })}</span>
               </Box>
 
@@ -680,7 +691,7 @@ export const UsersTable: FC<UsersTableProps> = () => {
                   </HStack>
                 </Box>
 
-                <Box as="td" px={5} py={4} whiteSpace="nowrap">
+                <Box as="td" px={5} py={4} whiteSpace="nowrap" textAlign="center">
                   <ModeBadges user={user} />
                 </Box>
 
