@@ -2,6 +2,7 @@ import {
   Box,
   Button,
   chakra,
+  Collapse,
   Flex,
   HStack,
   Menu,
@@ -11,12 +12,13 @@ import {
   TableProps,
   Text,
   Tooltip,
+  VStack,
 } from "@chakra-ui/react";
 import { ReactComponent as AddFileIcon } from "assets/add_file.svg";
 import { resetStrategy } from "constants/UserSettings";
 import { useDashboard } from "contexts/DashboardContext";
 import { t as i18nT } from "i18next";
-import { FC, useEffect, useState } from "react";
+import { FC, Fragment, useEffect, useState } from "react";
 import CopyToClipboard from "react-copy-to-clipboard";
 import { useTranslation } from "react-i18next";
 import { User } from "types/User";
@@ -46,6 +48,33 @@ type UsageBarProps = {
   totalUsedTraffic: number;
 };
 
+const UsageCompactText: FC<{ used: number; total: number | null }> = ({
+  used,
+  total,
+}) => {
+  const isUnlimited = total === 0 || total === null;
+  return (
+    <Text
+      fontSize="12px"
+      lineHeight="16px"
+      fontWeight="500"
+      color="#4A5065"
+      _dark={{ color: "#C6C5D7" }}
+      className="tabular-nums"
+      whiteSpace="nowrap"
+    >
+      {formatBytes(used)} /{" "}
+      {isUnlimited ? (
+        <Text as="span" fontFamily="system-ui">
+          ∞
+        </Text>
+      ) : (
+        formatBytes(total)
+      )}
+    </Text>
+  );
+};
+
 const UsageBar: FC<UsageBarProps> = ({
   used,
   total,
@@ -62,7 +91,7 @@ const UsageBar: FC<UsageBarProps> = ({
   const isReached = !isUnlimited && pct >= 100;
 
   return (
-    <Flex direction="column" gap={1.5} maxW="320px" w="full">
+    <Flex direction="column" gap={1.5} maxW={{ base: "full", lg: "320px" }} w="full">
       <Box
         w="full"
         h="6px"
@@ -117,33 +146,37 @@ const UsageBar: FC<UsageBarProps> = ({
   );
 };
 
-const ModeBadges: FC<{ user: User }> = ({ user }) => {
+const ModeBadges: FC<{ user: User; compact?: boolean }> = ({
+  user,
+  compact = false,
+}) => {
   const keys = Object.keys(user.proxies || {});
   const hasSSH = keys.includes("ssh");
   const hasXray = keys.some((k) => k !== "ssh");
 
   return (
-    <HStack spacing={1.5}>
+    <HStack spacing={1.5} flexWrap="nowrap">
       {hasXray && (
         <HStack
           as="span"
           display="inline-flex"
           alignItems="center"
-          spacing={1.5}
-          px={2.5}
+          spacing={1}
+          px={compact ? 2 : 2.5}
           py={0.5}
           borderRadius="full"
           bg="#E5E8FF"
           color="#343D9B"
           _dark={{ bg: "#3F447D", color: "#AEB4F4" }}
         >
-          <MaterialIcon name="hub" size={14} />
+          <MaterialIcon name="hub" size={compact ? 13 : 14} />
           <Text
             as="span"
-            fontSize="12px"
+            display={compact && hasXray && hasSSH ? { base: "none", sm: "inline" } : "inline"}
+            fontSize={compact ? "11px" : "12px"}
             lineHeight="16px"
             fontWeight="600"
-            letterSpacing="0.4px"
+            letterSpacing="0.3px"
           >
             Xray
           </Text>
@@ -154,8 +187,8 @@ const ModeBadges: FC<{ user: User }> = ({ user }) => {
           as="span"
           display="inline-flex"
           alignItems="center"
-          spacing={1.5}
-          px={2.5}
+          spacing={1}
+          px={compact ? 2 : 2.5}
           py={0.5}
           borderRadius="full"
           bg="#EEF1F8"
@@ -164,16 +197,17 @@ const ModeBadges: FC<{ user: User }> = ({ user }) => {
           _dark={{
             bg: "#262A35",
             color: "#DFE2F1",
-            borderColor: "#454655",
+            borderColor: "#32384A",
           }}
         >
-          <MaterialIcon name="terminal" size={14} />
+          <MaterialIcon name="terminal" size={compact ? 13 : 14} />
           <Text
             as="span"
-            fontSize="12px"
+            display={compact && hasXray && hasSSH ? { base: "none", sm: "inline" } : "inline"}
+            fontSize={compact ? "11px" : "12px"}
             lineHeight="16px"
             fontWeight="600"
-            letterSpacing="0.4px"
+            letterSpacing="0.3px"
           >
             SSH
           </Text>
@@ -207,7 +241,6 @@ type UsersTableProps = {} & TableProps;
 
 const thBaseProps = {
   as: "th" as const,
-  px: 5,
   py: 3,
   textTransform: "uppercase" as const,
   fontSize: "11px",
@@ -220,6 +253,8 @@ const thBaseProps = {
   userSelect: "none" as const,
 };
 
+type FilterStatus = "active" | "disabled" | "limited" | "expired" | "on_hold";
+
 export const UsersTable: FC<UsersTableProps> = () => {
   const {
     filters,
@@ -228,6 +263,7 @@ export const UsersTable: FC<UsersTableProps> = () => {
     onFilterChange,
   } = useDashboard();
   const { t } = useTranslation();
+  const [expandedUser, setExpandedUser] = useState<string | null>(null);
 
   const isFiltered =
     Boolean(filters.search && filters.search.length > 0) ||
@@ -251,13 +287,54 @@ export const UsersTable: FC<UsersTableProps> = () => {
     });
   };
 
-  const setStatusFilter = (status?: "active" | "disabled" | "limited" | "expired" | "on_hold") => {
+  const setStatusFilter = (status?: FilterStatus) => {
     onFilterChange({
       ...filters,
       offset: 0,
       status,
     });
   };
+
+  const StatusFilterMenu = (
+    <Menu placement="bottom-start">
+      <MenuButton
+        as={Box}
+        role="button"
+        tabIndex={0}
+        cursor="pointer"
+        display="inline-flex"
+        alignItems="center"
+        _hover={{ color: "#BEC2FF" }}
+      >
+        <HStack spacing={1}>
+          <span>
+            {t("usersTable.status")}
+            {filters.status ? `: ${filters.status}` : ""}
+          </span>
+        </HStack>
+      </MenuButton>
+      <MenuList minW="140px" textTransform="none" zIndex={9999}>
+        <MenuItem onClick={() => setStatusFilter(undefined)}>
+          {t("allStatuses", { defaultValue: "All Statuses" })}
+        </MenuItem>
+        <MenuItem onClick={() => setStatusFilter("active")}>
+          {t("status.active")}
+        </MenuItem>
+        <MenuItem onClick={() => setStatusFilter("on_hold")}>
+          {t("status.on_hold")}
+        </MenuItem>
+        <MenuItem onClick={() => setStatusFilter("disabled")}>
+          {t("status.disabled")}
+        </MenuItem>
+        <MenuItem onClick={() => setStatusFilter("limited")}>
+          {t("status.limited")}
+        </MenuItem>
+        <MenuItem onClick={() => setStatusFilter("expired")}>
+          {t("status.expired")}
+        </MenuItem>
+      </MenuList>
+    </Menu>
+  );
 
   return (
     <Flex
@@ -268,13 +345,239 @@ export const UsersTable: FC<UsersTableProps> = () => {
       gap={4}
       w="full"
     >
+      {/* ================================================================
+          1. COMPACT COLLAPSIBLE TABLE (< lg: mobile & split-screen)
+             Zero horizontal scrollbar — matches Marzban Ori ergonomics!
+         ================================================================ */}
       <Box
+        display={{ base: "block", lg: "none" }}
         w="full"
         bg="#FFFFFF"
         border="1px solid #D5DAE6"
-        _dark={{ bg: "#1B1F2A", borderColor: "#454655" }}
+        _dark={{ bg: "#1B1F2A", borderColor: "#32384A" }}
         borderRadius="12px"
-        overflowX="auto"
+        overflow="hidden"
+      >
+        <Box
+          as="table"
+          w="full"
+          textAlign="left"
+          style={{ borderCollapse: "collapse", tableLayout: "auto" }}
+        >
+          <Box
+            as="thead"
+            bg="#F4F6FB"
+            borderBottom="1px solid #D5DAE6"
+            _dark={{ bg: "#171B26", borderColor: "#32384A" }}
+          >
+            <Box as="tr">
+              <Box
+                {...thBaseProps}
+                px={3.5}
+                cursor="pointer"
+                onClick={() => handleSort("username")}
+              >
+                <HStack spacing={1}>
+                  <span>{t("users")}</span>
+                  <Sort sort={filters.sort} column="username" />
+                </HStack>
+              </Box>
+
+              <Box {...thBaseProps} px={2}>
+                <span>{t("mode", { defaultValue: "Mode" })}</span>
+              </Box>
+
+              <Box {...thBaseProps} px={2}>
+                {StatusFilterMenu}
+              </Box>
+
+              <Box
+                {...thBaseProps}
+                px={2}
+                textAlign="right"
+                cursor="pointer"
+                onClick={() => handleSort("used_traffic")}
+              >
+                <HStack spacing={1} justifyContent="flex-end">
+                  <span>{t("usersTable.dataUsage")}</span>
+                  <Sort sort={filters.sort} column="used_traffic" />
+                </HStack>
+              </Box>
+
+              <Box {...thBaseProps} w="32px" px={2} />
+            </Box>
+          </Box>
+
+          <Box as="tbody">
+            {users?.map((user, idx) => {
+              const isOpen = expandedUser === user.username;
+              return (
+                <Fragment key={user.username}>
+                  <Box
+                    as="tr"
+                    onClick={() =>
+                      setExpandedUser(isOpen ? null : user.username)
+                    }
+                    cursor="pointer"
+                    borderTop={idx === 0 ? "none" : "1px solid #D5DAE6"}
+                    bg={isOpen ? "#F4F6FB" : "transparent"}
+                    transition="background-color 120ms ease-out"
+                    _hover={{ bg: "#EEF1F8" }}
+                    _dark={{
+                      borderColor: "#282D3E",
+                      bg: isOpen ? "#202534" : "transparent",
+                      _hover: { bg: "#232836" },
+                    }}
+                  >
+                    <Box
+                      as="td"
+                      px={3.5}
+                      py={3.5}
+                      maxW={{ base: "110px", sm: "180px" }}
+                    >
+                      <HStack spacing={2.5}>
+                        <OnlineBadge lastOnline={user.online_at} />
+                        <Text
+                          as="span"
+                          fontSize="14px"
+                          fontWeight="500"
+                          color="#141824"
+                          _dark={{ color: "#DFE2F1" }}
+                          isTruncated
+                        >
+                          {user.username}
+                        </Text>
+                      </HStack>
+                    </Box>
+
+                    <Box as="td" px={2} py={3.5} whiteSpace="nowrap">
+                      <ModeBadges user={user} compact />
+                    </Box>
+
+                    <Box as="td" px={2} py={3.5} whiteSpace="nowrap">
+                      <StatusBadge
+                        compact
+                        showDetail={false}
+                        expiryDate={user.expire}
+                        status={user.status}
+                      />
+                    </Box>
+
+                    <Box as="td" px={2} py={3.5} whiteSpace="nowrap" textAlign="right">
+                      <UsageCompactText
+                        used={user.used_traffic}
+                        total={user.data_limit}
+                      />
+                    </Box>
+
+                    <Box
+                      as="td"
+                      px={2}
+                      py={3.5}
+                      textAlign="right"
+                      color="#6E748A"
+                      _dark={{ color: "#8F8FA0" }}
+                    >
+                      <Box
+                        as="span"
+                        display="inline-flex"
+                        transition="transform 180ms ease-out"
+                        transform={isOpen ? "rotate(180deg)" : "rotate(0deg)"}
+                      >
+                        <MaterialIcon name="expand_more" size={18} />
+                      </Box>
+                    </Box>
+                  </Box>
+
+                  <Box as="tr">
+                    <Box as="td" colSpan={5} p={0} border="none">
+                      <Collapse in={isOpen} animateOpacity>
+                        <Box
+                          px={4}
+                          pt={2}
+                          pb={4}
+                          bg="#F4F6FB"
+                          borderTop="1px dashed #D5DAE6"
+                          _dark={{
+                            bg: "#171B26",
+                            borderColor: "#313540",
+                          }}
+                        >
+                          <VStack align="stretch" spacing={3}>
+                            <UsageBar
+                              used={user.used_traffic}
+                              total={user.data_limit}
+                              dataLimitResetStrategy={
+                                user.data_limit_reset_strategy
+                              }
+                              totalUsedTraffic={user.lifetime_used_traffic}
+                            />
+                            <Flex
+                              alignItems="center"
+                              justifyContent="space-between"
+                              flexWrap="wrap"
+                              gap={2}
+                            >
+                              <HStack spacing={2} flexWrap="wrap">
+                                <StatusBadge
+                                  compact
+                                  expiryDate={user.expire}
+                                  status={user.status}
+                                />
+                                <OnlineStatus lastOnline={user.online_at} />
+                              </HStack>
+
+                              <HStack spacing={1} ml="auto">
+                                <ActionButtons user={user} />
+                                <Tooltip
+                                  label={t("userDialog.editUser")}
+                                  placement="top"
+                                >
+                                  <Box
+                                    aria-label={`Edit ${user.username}`}
+                                    onClick={(e: React.MouseEvent) => {
+                                      e.stopPropagation();
+                                      onEditingUser(user);
+                                    }}
+                                    {...actionBtnProps}
+                                  >
+                                    <MaterialIcon name="edit" size={18} />
+                                  </Box>
+                                </Tooltip>
+                              </HStack>
+                            </Flex>
+                          </VStack>
+                        </Box>
+                      </Collapse>
+                    </Box>
+                  </Box>
+                </Fragment>
+              );
+            })}
+
+            {users.length === 0 && (
+              <Box as="tr">
+                <Box as="td" colSpan={5}>
+                  <EmptySection isFiltered={isFiltered} />
+                </Box>
+              </Box>
+            )}
+          </Box>
+        </Box>
+      </Box>
+
+      {/* ================================================================
+          2. FULL DESKTOP TABLE (>= lg: >= 992px)
+             Matches the 5-column desktop mockup 1:1
+         ================================================================ */}
+      <Box
+        display={{ base: "none", lg: "block" }}
+        w="full"
+        bg="#FFFFFF"
+        border="1px solid #D5DAE6"
+        _dark={{ bg: "#1B1F2A", borderColor: "#32384A" }}
+        borderRadius="12px"
+        overflow="hidden"
       >
         <Box
           as="table"
@@ -284,12 +587,14 @@ export const UsersTable: FC<UsersTableProps> = () => {
         >
           <Box
             as="thead"
+            bg="#F4F6FB"
             borderBottom="1px solid #D5DAE6"
-            _dark={{ borderColor: "#454655" }}
+            _dark={{ bg: "#171B26", borderColor: "#32384A" }}
           >
             <Box as="tr">
               <Box
                 {...thBaseProps}
+                px={5}
                 cursor="pointer"
                 onClick={() => handleSort("username")}
               >
@@ -299,55 +604,16 @@ export const UsersTable: FC<UsersTableProps> = () => {
                 </HStack>
               </Box>
 
-              <Box {...thBaseProps}>
+              <Box {...thBaseProps} px={5}>
                 <span>{t("mode", { defaultValue: "Mode" })}</span>
               </Box>
 
-              <Box {...thBaseProps}>
+              <Box {...thBaseProps} px={5}>
                 <HStack spacing={1.5}>
-                  <Menu placement="bottom-start">
-                    <MenuButton
-                      as={Box}
-                      role="button"
-                      tabIndex={0}
-                      cursor="pointer"
-                      display="inline-flex"
-                      alignItems="center"
-                      _hover={{ color: "#BEC2FF" }}
-                    >
-                      <HStack spacing={1}>
-                        <span>
-                          {t("usersTable.status")}
-                          {filters.status ? `: ${filters.status}` : ""}
-                        </span>
-                      </HStack>
-                    </MenuButton>
-                    <MenuList minW="140px" textTransform="none" zIndex={9999}>
-                      <MenuItem onClick={() => setStatusFilter(undefined)}>
-                        {t("allStatuses", { defaultValue: "All Statuses" })}
-                      </MenuItem>
-                      <MenuItem onClick={() => setStatusFilter("active")}>
-                        {t("status.active")}
-                      </MenuItem>
-                      <MenuItem onClick={() => setStatusFilter("on_hold")}>
-                        {t("status.on_hold")}
-                      </MenuItem>
-                      <MenuItem onClick={() => setStatusFilter("disabled")}>
-                        {t("status.disabled")}
-                      </MenuItem>
-                      <MenuItem onClick={() => setStatusFilter("limited")}>
-                        {t("status.limited")}
-                      </MenuItem>
-                      <MenuItem onClick={() => setStatusFilter("expired")}>
-                        {t("status.expired")}
-                      </MenuItem>
-                    </MenuList>
-                  </Menu>
-
+                  {StatusFilterMenu}
                   <Text as="span" opacity={0.6}>
                     /
                   </Text>
-
                   <HStack
                     spacing={1}
                     cursor="pointer"
@@ -364,6 +630,7 @@ export const UsersTable: FC<UsersTableProps> = () => {
 
               <Box
                 {...thBaseProps}
+                px={5}
                 cursor="pointer"
                 onClick={() => handleSort("used_traffic")}
               >
@@ -373,7 +640,7 @@ export const UsersTable: FC<UsersTableProps> = () => {
                 </HStack>
               </Box>
 
-              <Box {...thBaseProps} textAlign="right">
+              <Box {...thBaseProps} px={5} textAlign="right">
                 <Text as="span" srOnly>
                   Actions
                 </Text>
@@ -392,8 +659,8 @@ export const UsersTable: FC<UsersTableProps> = () => {
                 transition="background-color 120ms ease-out"
                 _hover={{ bg: "#EEF1F8" }}
                 _dark={{
-                  borderColor: "#454655",
-                  _hover: { bg: "#262A35" },
+                  borderColor: "#282D3E",
+                  _hover: { bg: "#232836" },
                 }}
               >
                 <Box as="td" px={5} py={4} whiteSpace="nowrap">
@@ -424,7 +691,7 @@ export const UsersTable: FC<UsersTableProps> = () => {
                   />
                 </Box>
 
-                <Box as="td" px={5} py={4} minW="256px">
+                <Box as="td" px={5} py={4} minW="240px">
                   <UsageBar
                     used={user.used_traffic}
                     total={user.data_limit}

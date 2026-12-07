@@ -79,7 +79,7 @@ const statusStyleMap: Record<
     lightColor: "#4A5065",
     darkBg: "#262A35",
     darkColor: "#C6C5D7",
-    darkBorder: "1px solid #454655",
+    darkBorder: "1px solid #32384A",
   },
 };
 
@@ -95,15 +95,16 @@ export const StatusBadge: FC<UserStatusProps> = ({
   const style = statusStyleMap[userStatus] || statusStyleMap.disabled;
 
   return (
-    <HStack spacing={2.5} display="inline-flex" flexWrap="wrap">
+    <HStack spacing={2.5} display="inline-flex" flexWrap="nowrap">
       <HStack
         as="span"
         role="status"
         display="inline-flex"
         alignItems="center"
+        justifyContent="center"
         spacing={1.5}
-        px={2.5}
-        py={0.5}
+        px={showDetail ? 2.5 : 2.5}
+        py={showDetail ? 0.5 : 1}
         borderRadius="full"
         bg={style.lightBg}
         color={style.lightColor}
@@ -113,7 +114,7 @@ export const StatusBadge: FC<UserStatusProps> = ({
           border: style.darkBorder,
         }}
       >
-        <MaterialIcon name={style.icon} size={compact ? 12 : 14} />
+        <MaterialIcon name={style.icon} size={compact && showDetail ? 13 : 14} />
         {showDetail && (
           <Text
             as="span"

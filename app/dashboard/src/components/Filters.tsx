@@ -61,14 +61,17 @@ export const Filters: FC<FilterProps> = ({ ...props }) => {
       as="section"
       id="filters"
       aria-label="User filters and actions"
-      flexWrap="wrap"
-      alignItems="center"
+      direction={{ base: "column", md: "row" }}
+      alignItems={{ base: "stretch", md: "center" }}
       justifyContent="space-between"
       gap={3}
       w="full"
       {...props}
     >
-      <InputGroup w={{ base: "full", sm: "320px" }}>
+      <InputGroup
+        w={{ base: "full", md: "320px" }}
+        order={{ base: 2, md: 1 }}
+      >
         <InputLeftElement pointerEvents="none" h="38px" pl={1}>
           <Box color="#6E748A" _dark={{ color: "#8F8FA0" }} display="inline-flex">
             <MaterialIcon name="search" size={18} />
@@ -94,7 +97,7 @@ export const Filters: FC<FilterProps> = ({ ...props }) => {
           }}
           _dark={{
             bg: "#1B1F2A",
-            borderColor: "#454655",
+            borderColor: "#32384A",
             color: "#DFE2F1",
             _placeholder: { color: "#8F8FA0" },
             _focusVisible: {
@@ -126,7 +129,11 @@ export const Filters: FC<FilterProps> = ({ ...props }) => {
         </InputRightElement>
       </InputGroup>
 
-      <HStack spacing={2.5} ml={{ base: "auto", sm: 0 }}>
+      <HStack
+        spacing={2.5}
+        justifyContent="flex-end"
+        order={{ base: 1, md: 2 }}
+      >
         <Box
           as="button"
           type="button"
@@ -136,8 +143,8 @@ export const Filters: FC<FilterProps> = ({ ...props }) => {
           display="inline-flex"
           alignItems="center"
           justifyContent="center"
-          w="36px"
-          h="36px"
+          w="38px"
+          h="38px"
           borderRadius="8px"
           bg="#FFFFFF"
           border="1px solid #D5DAE6"
@@ -146,7 +153,7 @@ export const Filters: FC<FilterProps> = ({ ...props }) => {
           _hover={{ bg: "#EEF1F8", color: "#141824" }}
           _dark={{
             bg: "#1B1F2A",
-            borderColor: "#454655",
+            borderColor: "#32384A",
             color: "#C6C5D7",
             _hover: { bg: "#262A35", color: "#DFE2F1" },
           }}
@@ -161,8 +168,8 @@ export const Filters: FC<FilterProps> = ({ ...props }) => {
         <Button
           type="button"
           onClick={() => onCreateUser(true)}
-          h="36px"
-          px={4}
+          h="38px"
+          px={5}
           borderRadius="8px"
           bg="#5865F2"
           color="#FFFDFF"

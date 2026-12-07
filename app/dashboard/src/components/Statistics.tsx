@@ -1,4 +1,4 @@
-import { Box, BoxProps, Flex, SimpleGrid, Text } from "@chakra-ui/react";
+import { Box, BoxProps, Flex, Grid, GridItem, Text } from "@chakra-ui/react";
 import { useDashboard } from "contexts/DashboardContext";
 import { FC, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,12 +18,13 @@ const StatisticCard: FC<StatisticCardProps> = ({ title, content, iconName }) => 
     <Flex
       as="article"
       h="full"
+      w="full"
       bg="#FFFFFF"
       border="1px solid #D5DAE6"
-      _dark={{ bg: "#1B1F2A", borderColor: "#454655" }}
+      _dark={{ bg: "#1B1F2A", borderColor: "#32384A" }}
       borderRadius="12px"
       px="14px"
-      py="10px"
+      py="11px"
       alignItems="center"
       gap={3}
     >
@@ -55,12 +56,13 @@ const StatisticCard: FC<StatisticCardProps> = ({ title, content, iconName }) => 
         </Text>
         <Box
           fontFamily="heading"
-          fontSize="18px"
+          fontSize={{ base: "16px", sm: "18px" }}
           lineHeight="24px"
           fontWeight="600"
           color="#141824"
           _dark={{ color: "#DFE2F1" }}
           className="tabular-nums"
+          whiteSpace="nowrap"
         >
           {content}
         </Box>
@@ -95,94 +97,113 @@ export const Statistics: FC<BoxProps> = (props) => {
   };
 
   return (
-    <SimpleGrid
+    <Grid
       as="section"
       aria-label="System and user overview"
-      columns={{ base: 1, sm: 2, lg: 5 }}
-      spacing={3}
-      alignItems="stretch"
+      templateColumns={{
+        base: "repeat(2, minmax(0, 1fr))",
+        sm: "repeat(6, minmax(0, 1fr))",
+        lg: "repeat(5, minmax(0, 1fr))",
+      }}
+      gap={3}
+      w="full"
       {...props}
     >
-      <StatisticCard
-        title={t("activeUsers")}
-        iconName="group"
-        content={
-          systemData ? (
-            <>
-              {numberWithCommas(systemData.users_active)}{" "}
-              <Text {...mutedSpanProps}>
-                / {numberWithCommas(systemData.total_user)}
-              </Text>
-            </>
-          ) : (
-            "—"
-          )
-        }
-      />
+      {/* 1. Active Users */}
+      <GridItem colSpan={{ base: 2, sm: 2, lg: 1 }} order={{ base: 1, sm: 1, lg: 1 }}>
+        <StatisticCard
+          title={t("activeUsers")}
+          iconName="group"
+          content={
+            systemData ? (
+              <>
+                {numberWithCommas(systemData.users_active)}{" "}
+                <Text {...mutedSpanProps}>
+                  / {numberWithCommas(systemData.total_user)}
+                </Text>
+              </>
+            ) : (
+              "—"
+            )
+          }
+        />
+      </GridItem>
 
-      <StatisticCard
-        title={t("dataUsage")}
-        iconName="bar_chart"
-        content={
-          systemData
-            ? formatBytes(
-                systemData.incoming_bandwidth + systemData.outgoing_bandwidth
-              )
-            : "—"
-        }
-      />
+      {/* 2. Data Usage */}
+      <GridItem colSpan={{ base: 1, sm: 3, lg: 1 }} order={{ base: 4, sm: 4, lg: 2 }}>
+        <StatisticCard
+          title={t("dataUsage")}
+          iconName="bar_chart"
+          content={
+            systemData
+              ? formatBytes(
+                  systemData.incoming_bandwidth + systemData.outgoing_bandwidth
+                )
+              : "—"
+          }
+        />
+      </GridItem>
 
-      <StatisticCard
-        title={t("memoryUsage")}
-        iconName="pie_chart"
-        content={
-          systemData ? (
-            <>
-              {formatBytes(systemData.mem_used, 1, true)[0]}{" "}
-              <Text {...mutedSpanProps}>
-                {formatBytes(systemData.mem_used, 1, true)[1]} /{" "}
-                {formatBytes(systemData.mem_total, 1)}
-              </Text>
-            </>
-          ) : (
-            "—"
-          )
-        }
-      />
+      {/* 3. Memory Usage */}
+      <GridItem colSpan={{ base: 1, sm: 3, lg: 1 }} order={{ base: 5, sm: 5, lg: 3 }}>
+        <StatisticCard
+          title={t("memoryUsage")}
+          iconName="pie_chart"
+          content={
+            systemData ? (
+              <>
+                {formatBytes(systemData.mem_used, 1, true)[0]}{" "}
+                <Text {...mutedSpanProps}>
+                  {formatBytes(systemData.mem_used, 1, true)[1]} /{" "}
+                  {formatBytes(systemData.mem_total, 1)}
+                </Text>
+              </>
+            ) : (
+              "—"
+            )
+          }
+        />
+      </GridItem>
 
-      <StatisticCard
-        title={t("xrayUsers", { defaultValue: "Xray User" })}
-        iconName="hub"
-        content={
-          systemData ? (
-            <>
-              {numberWithCommas(systemData.users_xray ?? 0)}{" "}
-              <Text {...mutedSpanProps}>
-                / {numberWithCommas(systemData.total_user)}
-              </Text>
-            </>
-          ) : (
-            "—"
-          )
-        }
-      />
+      {/* 4. Xray User */}
+      <GridItem colSpan={{ base: 1, sm: 2, lg: 1 }} order={{ base: 2, sm: 2, lg: 4 }}>
+        <StatisticCard
+          title={t("xrayUsers", { defaultValue: "Xray User" })}
+          iconName="hub"
+          content={
+            systemData ? (
+              <>
+                {numberWithCommas(systemData.users_xray ?? 0)}{" "}
+                <Text {...mutedSpanProps}>
+                  / {numberWithCommas(systemData.total_user)}
+                </Text>
+              </>
+            ) : (
+              "—"
+            )
+          }
+        />
+      </GridItem>
 
-      <StatisticCard
-        title={t("sshUsers", { defaultValue: "SSH User" })}
-        iconName="terminal"
-        content={
-          systemData ? (
-            <>
-              {numberWithCommas(systemData.users_ssh ?? 0)}{" "}
-              <Text {...mutedSpanProps}>
-                / {numberWithCommas(systemData.total_user)}
-              </Text>
-            </>
-          ) : (
-            "—"
-          )
-        }
-      />
-    </SimpleGrid>
+      {/* 5. SSH User */}
+      <GridItem colSpan={{ base: 1, sm: 2, lg: 1 }} order={{ base: 3, sm: 3, lg: 5 }}>
+        <StatisticCard
+          title={t("sshUsers", { defaultValue: "SSH User" })}
+          iconName="terminal"
+          content={
+            systemData ? (
+              <>
+                {numberWithCommas(systemData.users_ssh ?? 0)}{" "}
+                <Text {...mutedSpanProps}>
+                  / {numberWithCommas(systemData.total_user)}
+                </Text>
+              </>
+            ) : (
+              "—"
+            )
+          }
+        />
+      </GridItem>
+    </Grid>
   );
 };

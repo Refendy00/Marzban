@@ -82,18 +82,20 @@ export const Pagination: FC = () => {
 
   return (
     <Flex
-      flexWrap="wrap"
+      direction={{ base: "column", md: "row" }}
       alignItems="center"
       justifyContent="space-between"
-      gap={4}
+      gap={3.5}
       w="full"
+      pt={1}
     >
-      <HStack spacing={2.5}>
+      <HStack spacing={2.5} order={{ base: 2, md: 1 }}>
         <Select
           aria-label="Items per page"
           w="74px"
-          h="32px"
+          h="34px"
           fontSize="12px"
+          fontWeight="500"
           borderRadius="8px"
           value={currentPerPage}
           onChange={handlePageSizeChange}
@@ -101,7 +103,7 @@ export const Pagination: FC = () => {
           borderColor="#D5DAE6"
           _dark={{
             bg: "#1B1F2A",
-            borderColor: "#454655",
+            borderColor: "#32384A",
             color: "#DFE2F1",
           }}
         >
@@ -125,11 +127,13 @@ export const Pagination: FC = () => {
       <HStack
         as="nav"
         aria-label="Pagination"
+        order={{ base: 1, md: 2 }}
         spacing={0}
+        h="34px"
         borderRadius="8px"
         border="1px solid #D5DAE6"
         bg="#FFFFFF"
-        _dark={{ borderColor: "#454655", bg: "#1B1F2A" }}
+        _dark={{ borderColor: "#32384A", bg: "#1B1F2A" }}
         overflow="hidden"
       >
         <Box
@@ -139,14 +143,14 @@ export const Pagination: FC = () => {
           onClick={() => changePage(page - 1)}
           display="inline-flex"
           alignItems="center"
+          h="full"
           gap={1}
           px={3}
-          py={1.5}
           fontSize="12px"
           fontWeight="600"
-          letterSpacing="0.4px"
+          letterSpacing="0.3px"
           color="#4A5065"
-          opacity={prevDisabled ? 0.5 : 1}
+          opacity={prevDisabled ? 0.45 : 1}
           cursor={prevDisabled ? "not-allowed" : "pointer"}
           transition="all 120ms ease-out"
           _hover={prevDisabled ? undefined : { bg: "#EEF1F8", color: "#141824" }}
@@ -164,18 +168,19 @@ export const Pagination: FC = () => {
         {pages.map((pageIndex) => {
           if (typeof pageIndex === "string") {
             return (
-              <Box
+              <Flex
                 key={pageIndex}
+                alignItems="center"
+                h="full"
                 px={3}
-                py={1.5}
                 fontSize="12px"
                 fontWeight="600"
                 borderLeft="1px solid #D5DAE6"
                 color="#4A5065"
-                _dark={{ borderColor: "#454655", color: "#8F8FA0" }}
+                _dark={{ borderColor: "#32384A", color: "#8F8FA0" }}
               >
                 …
-              </Box>
+              </Flex>
             );
           }
           const isActive = pageIndex === page;
@@ -186,18 +191,20 @@ export const Pagination: FC = () => {
               key={pageIndex}
               aria-current={isActive ? "page" : undefined}
               onClick={() => changePage(pageIndex)}
-              px={3}
-              py={1.5}
+              display="inline-flex"
+              alignItems="center"
+              h="full"
+              px={3.5}
               fontSize="12px"
               fontWeight="600"
-              letterSpacing="0.4px"
+              letterSpacing="0.3px"
               borderLeft="1px solid #D5DAE6"
               bg={isActive ? "#EEF1F8" : "transparent"}
               color={isActive ? "#141824" : "#4A5065"}
               transition="all 120ms ease-out"
               _hover={{ bg: "#EEF1F8", color: "#141824" }}
               _dark={{
-                borderColor: "#454655",
+                borderColor: "#32384A",
                 bg: isActive ? "#262A35" : "transparent",
                 color: isActive ? "#DFE2F1" : "#C6C5D7",
                 _hover: { bg: "#262A35", color: "#DFE2F1" },
@@ -216,20 +223,20 @@ export const Pagination: FC = () => {
           onClick={() => changePage(page + 1)}
           display="inline-flex"
           alignItems="center"
+          h="full"
           gap={1}
           px={3}
-          py={1.5}
           fontSize="12px"
           fontWeight="600"
-          letterSpacing="0.4px"
+          letterSpacing="0.3px"
           borderLeft="1px solid #D5DAE6"
           color="#4A5065"
-          opacity={nextDisabled ? 0.5 : 1}
+          opacity={nextDisabled ? 0.45 : 1}
           cursor={nextDisabled ? "not-allowed" : "pointer"}
           transition="all 120ms ease-out"
           _hover={nextDisabled ? undefined : { bg: "#EEF1F8", color: "#141824" }}
           _dark={{
-            borderColor: "#454655",
+            borderColor: "#32384A",
             color: "#C6C5D7",
             _hover: nextDisabled
               ? undefined

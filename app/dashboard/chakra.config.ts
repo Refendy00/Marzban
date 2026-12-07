@@ -36,7 +36,7 @@ export const theme = extendTheme({
       300: "#DFE2F1",
       400: "#C6C5D7",
       500: "#8F8FA0",
-      600: "#454655",
+      600: "#32384A",
       700: "#1B1F2A",
       750: "#1B1F2A",
       800: "#0F131E",
@@ -52,7 +52,7 @@ export const theme = extendTheme({
       onSurface: "#DFE2F1",
       onSurfaceVariant: "#C6C5D7",
       outline: "#8F8FA0",
-      outlineVariant: "#454655",
+      outlineVariant: "#32384A",
       primary: "#BEC2FF",
       primaryContainer: "#5865F2",
       inversePrimary: "#3F4CDA",
@@ -97,7 +97,7 @@ export const theme = extendTheme({
           borderColor: "#D5DAE6",
           _dark: {
             bg: "#1B1F2A",
-            borderColor: "#454655",
+            borderColor: "#32384A",
             color: "#DFE2F1",
           },
         },
@@ -117,7 +117,7 @@ export const theme = extendTheme({
           boxShadow: "lg",
           _dark: {
             bg: "#1B1F2A",
-            borderColor: "#454655",
+            borderColor: "#32384A",
             boxShadow: "0 12px 32px rgba(0, 0, 0, 0.45)",
           },
         },
@@ -152,7 +152,7 @@ export const theme = extendTheme({
           borderColor: "#D5DAE6",
           _dark: {
             bg: "#1B1F2A",
-            borderColor: "#454655",
+            borderColor: "#32384A",
           },
         },
       },
@@ -183,7 +183,7 @@ export const theme = extendTheme({
           borderRadius: "8px",
           _dark: {
             bg: "#1B1F2A",
-            borderColor: "#454655",
+            borderColor: "#32384A",
           },
         },
       },
@@ -206,7 +206,7 @@ export const theme = extendTheme({
         addon: {
           _dark: {
             bg: "#262A35",
-            borderColor: "#454655",
+            borderColor: "#32384A",
             _placeholder: {
               color: "#8F8FA0",
             },
@@ -220,11 +220,11 @@ export const theme = extendTheme({
           },
           _dark: {
             bg: "#171B26",
-            borderColor: "#454655",
+            borderColor: "#32384A",
             color: "#DFE2F1",
             _disabled: {
               color: "#8F8FA0",
-              borderColor: "#454655",
+              borderColor: "#32384A",
             },
             _placeholder: {
               color: "#8F8FA0",
@@ -242,7 +242,7 @@ export const theme = extendTheme({
         fontWeight: "600",
         bg: "#262A35",
         color: "#DFE2F1",
-        border: "1px solid #454655",
+        border: "1px solid #32384A",
       },
     },
   },

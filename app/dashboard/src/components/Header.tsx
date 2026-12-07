@@ -65,7 +65,7 @@ const headerIconButtonProps = {
   },
   _dark: {
     bg: "#1B1F2A",
-    borderColor: "#454655",
+    borderColor: "#32384A",
     color: "#C6C5D7",
     _hover: { bg: "#262A35", color: "#DFE2F1" },
   },
@@ -154,7 +154,7 @@ export const Header: FC<HeaderProps> = () => {
           transition="all 120ms ease-out"
           _hover={{ bg: "#EEF1F8" }}
           _dark={{
-            borderColor: "#454655",
+            borderColor: "#32384A",
             bg: "#1B1F2A",
             _hover: { bg: "#262A35" },
           }}
