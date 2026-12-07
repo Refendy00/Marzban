@@ -54,6 +54,7 @@ export type User = {
   inbounds: UserInbounds;
   note: string;
   online_at: string;
+  xray_max_ip?: number | null;
 };
 
 export type UserCreate = Pick<
@@ -67,6 +68,7 @@ export type UserCreate = Pick<
   | "username"
   | "status"
   | "note"
+  | "xray_max_ip"
 >;
 
 export type UserApi = {

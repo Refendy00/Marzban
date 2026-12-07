@@ -154,3 +154,9 @@ JOB_RECORD_SSH_USAGES_INTERVAL = config("JOB_RECORD_SSH_USAGES_INTERVAL", cast=i
 # disabled (a warning is logged) and the panel keeps working.
 SSH_SERVICE_API_URL = config("SSH_SERVICE_API_URL", default="http://127.0.0.1:8881")
 SSH_SERVICE_SECRET = config("SSH_SERVICE_SECRET", default="")
+
+# Xray "Max Devices" enforcement (distinct client IPs per user).
+# Users above their xray_max_ip are removed from Xray for the cooldown period.
+XRAY_MAX_IP_ENFORCE = config("XRAY_MAX_IP_ENFORCE", cast=bool, default=True)
+JOB_LIMIT_XRAY_IP_INTERVAL = config("JOB_LIMIT_XRAY_IP_INTERVAL", cast=int, default=10)
+XRAY_MAX_IP_COOLDOWN = config("XRAY_MAX_IP_COOLDOWN", cast=int, default=120)

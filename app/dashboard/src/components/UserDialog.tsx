@@ -108,6 +108,7 @@ const formatUser = (user: User): FormType => {
   const rawSshPass = user.proxies?.ssh?.password || "";
   const formatted: FormType = {
     ...user,
+    xray_max_ip: user.xray_max_ip ?? null,
     data_limit: user.data_limit
       ? Number((user.data_limit / 1073741824).toFixed(5))
       : user.data_limit,
@@ -152,6 +153,7 @@ const getDefaultValues = (): FormType => {
     status: "active",
     on_hold_expire_duration: null,
     note: "",
+    xray_max_ip: 2,
     inbounds,
     proxies: {
       vless: { id: "", flow: "" },
@@ -206,6 +208,13 @@ const baseSchema = {
     message: "userDialog.selectOneProtocol",
   }),
   note: z.string().nullable(),
+  xray_max_ip: z
+    .union([z.number(), z.string(), z.null(), z.undefined()])
+    .transform((v) => {
+      if (v === "" || v === null || v === undefined) return null;
+      const n = Math.floor(Number(v));
+      return Number.isFinite(n) && n > 0 ? n : null;
+    }),
   proxies: z
     .record(z.string(), z.record(z.string(), z.any()))
     .transform((ins) => {
@@ -839,6 +848,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 
     const body: UserCreate = {
       ...rest,
+      xray_max_ip: activeMode === "xray" ? (values.xray_max_ip ?? null) : null,
       data_limit: values.data_limit,
       proxies: mergeProxies(activeProxies, values.proxies),
       inbounds: buildInboundsForProxies(activeProxies, values.inbounds),
@@ -1433,115 +1443,188 @@ export const UserDialog: FC<UserDialogProps> = () => {
                     as="section"
                     role="tabpanel"
                     direction="column"
-                    gap={2.5}
+                    gap={3.5}
                   >
-                    <Flex
-                      alignItems="center"
-                      justifyContent="space-between"
-                      gap={2}
-                    >
-                      <Text {...fieldLabelProps}>
-                        {t("userDialog.protocols")}
-                      </Text>
-                      <Text
-                        fontSize="12px"
-                        color="#6E748A"
-                        _dark={{ color: "#8F8FA0" }}
+                    {/* Xray Max Devices (same style as SSH Max Devices) */}
+                    <Flex direction="column" gap={1.5}>
+                      <Flex
+                        alignItems="center"
+                        justifyContent="space-between"
+                        gap={2}
                       >
-                        Select one or more inbound protocols
-                      </Text>
+                        <Text {...fieldLabelProps}>
+                          {t("userDialog.sshMaxIp")}
+                        </Text>
+                        <Text
+                          fontSize="11px"
+                          color="#6E748A"
+                          _dark={{ color: "#8F8FA0" }}
+                        >
+                          Max simultaneous IPs (blank = unlimited)
+                        </Text>
+                      </Flex>
+                      <Flex
+                        alignItems="stretch"
+                        h="40px"
+                        borderRadius="8px"
+                        bg="#F8FAFC"
+                        border="1px solid #D5DAE6"
+                        overflow="hidden"
+                        transition="all 120ms ease-out"
+                        _focusWithin={{
+                          borderColor: "#5865F2",
+                          boxShadow: "0 0 0 1px #5865F2",
+                        }}
+                        _dark={{
+                          bg: "#171B26",
+                          borderColor: "#32384A",
+                          _focusWithin: {
+                            borderColor: "#BEC2FF",
+                            boxShadow: "0 0 0 1px #BEC2FF",
+                          },
+                        }}
+                      >
+                        <Box
+                          as="input"
+                          type="number"
+                          min={0}
+                          placeholder="Unlimited"
+                          disabled={disabled}
+                          w="full"
+                          bg="transparent"
+                          border={0}
+                          px={3}
+                          fontSize="14px"
+                          fontFamily="mono"
+                          color="#141824"
+                          _placeholder={{ color: "#6E748A" }}
+                          _focus={{ outline: "none" }}
+                          _dark={{
+                            color: "#DFE2F1",
+                            _placeholder: { color: "#8F8FA0" },
+                          }}
+                          className="tabular-nums"
+                          {...form.register("xray_max_ip")}
+                        />
+                        <Flex
+                          px={3}
+                          alignItems="center"
+                          fontSize="12px"
+                          fontWeight="600"
+                          bg="#EEF1F8"
+                          color="#4A5065"
+                          borderLeft="1px solid #D5DAE6"
+                          _dark={{
+                            bg: "#262A35",
+                            color: "#C6C5D7",
+                            borderColor: "#32384A",
+                          }}
+                        >
+                          IP
+                        </Flex>
+                      </Flex>
                     </Flex>
 
-                    <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={2.5}>
-                      {XRAY_PROTOCOLS.map((proto) => {
-                        const protoInbounds =
-                          (inboundsMap.get(proto.key) as InboundType[]) || [];
-                        const isSelected = (
-                          (selectedProxies || []) as string[]
-                        ).includes(proto.key);
-                        const isNodeDisabled =
-                          protoInbounds.length === 0 && !isSelected;
-                        const isExpanded = expandedProto === proto.key;
+                    <Flex direction="column" gap={2}>
+                      <Flex
+                        alignItems="center"
+                        justifyContent="space-between"
+                        gap={2}
+                      >
+                        <Text {...fieldLabelProps}>
+                          {t("userDialog.protocols")}
+                        </Text>
+                        <Text
+                          fontSize="12px"
+                          color="#6E748A"
+                          _dark={{ color: "#8F8FA0" }}
+                        >
+                          Select one or more inbound protocols
+                        </Text>
+                      </Flex>
 
-                        return (
-                          <Box
-                            key={proto.key}
-                            role="button"
-                            tabIndex={isNodeDisabled || disabled ? -1 : 0}
-                            aria-disabled={isNodeDisabled || disabled}
-                            aria-pressed={isSelected}
-                            onClick={() =>
-                              !isNodeDisabled &&
-                              !disabled &&
-                              toggleXrayProtocol(proto.key)
-                            }
-                            onKeyDown={(e: React.KeyboardEvent) => {
-                              if (
+                      <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={2}>
+                        {XRAY_PROTOCOLS.map((proto) => {
+                          const protoInbounds =
+                            (inboundsMap.get(proto.key) as InboundType[]) || [];
+                          const isSelected = (
+                            (selectedProxies || []) as string[]
+                          ).includes(proto.key);
+                          const isNodeDisabled =
+                            protoInbounds.length === 0 && !isSelected;
+                          const isExpanded = expandedProto === proto.key;
+
+                          return (
+                            <Box
+                              key={proto.key}
+                              role="button"
+                              tabIndex={isNodeDisabled || disabled ? -1 : 0}
+                              aria-disabled={isNodeDisabled || disabled}
+                              aria-pressed={isSelected}
+                              onClick={() =>
                                 !isNodeDisabled &&
                                 !disabled &&
-                                (e.key === "Enter" || e.key === " ")
-                              ) {
-                                e.preventDefault();
-                                toggleXrayProtocol(proto.key);
+                                toggleXrayProtocol(proto.key)
                               }
-                            }}
-                            textAlign="left"
-                            px={3.5}
-                            py={3}
-                            borderRadius="12px"
-                            display="flex"
-                            alignItems="center"
-                            justifyContent="space-between"
-                            gap={3}
-                            cursor={
-                              isNodeDisabled ? "not-allowed" : "pointer"
-                            }
-                            transition="all 120ms ease-out"
-                            bg={
-                              isSelected
-                                ? "#E5E8FF"
-                                : "#F8FAFC"
-                            }
-                            border="1px solid"
-                            borderColor={
-                              isSelected ? "#5865F2" : "#D5DAE6"
-                            }
-                            _hover={
-                              isNodeDisabled || isSelected
-                                ? undefined
-                                : { bg: "#EEF1F8" }
-                            }
-                            _dark={{
-                              bg: isSelected ? "#3F447D" : "#171B26",
-                              borderColor: isSelected ? "#BEC2FF" : "#32384A",
-                              _hover:
+                              onKeyDown={(e: React.KeyboardEvent) => {
+                                if (
+                                  !isNodeDisabled &&
+                                  !disabled &&
+                                  (e.key === "Enter" || e.key === " ")
+                                ) {
+                                  e.preventDefault();
+                                  toggleXrayProtocol(proto.key);
+                                }
+                              }}
+                              h="40px"
+                              px={3}
+                              borderRadius="8px"
+                              display="flex"
+                              alignItems="center"
+                              justifyContent="space-between"
+                              gap={2}
+                              cursor={
+                                isNodeDisabled ? "not-allowed" : "pointer"
+                              }
+                              transition="all 120ms ease-out"
+                              bg={isSelected ? "#E5E8FF" : "#F8FAFC"}
+                              border="1px solid"
+                              borderColor={isSelected ? "#5865F2" : "#D5DAE6"}
+                              _hover={
                                 isNodeDisabled || isSelected
                                   ? undefined
-                                  : { bg: "#262A35" },
-                            }}
-                          >
-                            <HStack spacing={2.5} minW={0}>
-                              <Box
-                                color={
-                                  isNodeDisabled
-                                    ? "#8F8FA0"
-                                    : isSelected
-                                    ? "#343D9B"
-                                    : "#4A5065"
-                                }
-                                _dark={{
-                                  color: isNodeDisabled
-                                    ? "#8F8FA0"
-                                    : isSelected
-                                    ? "#AEB4F4"
-                                    : "#C6C5D7",
-                                }}
-                                flexShrink={0}
-                                display="inline-flex"
-                              >
-                                <MaterialIcon name={proto.icon} size={18} />
-                              </Box>
-                              <Flex direction="column" minW={0}>
+                                  : { bg: "#EEF1F8" }
+                              }
+                              _dark={{
+                                bg: isSelected ? "#3F447D" : "#171B26",
+                                borderColor: isSelected ? "#BEC2FF" : "#32384A",
+                                _hover:
+                                  isNodeDisabled || isSelected
+                                    ? undefined
+                                    : { bg: "#262A35" },
+                              }}
+                            >
+                              <HStack spacing={2} minW={0}>
+                                <Box
+                                  color={
+                                    isNodeDisabled
+                                      ? "#8F8FA0"
+                                      : isSelected
+                                      ? "#343D9B"
+                                      : "#4A5065"
+                                  }
+                                  _dark={{
+                                    color: isNodeDisabled
+                                      ? "#8F8FA0"
+                                      : isSelected
+                                      ? "#AEB4F4"
+                                      : "#C6C5D7",
+                                  }}
+                                  flexShrink={0}
+                                  display="inline-flex"
+                                >
+                                  <MaterialIcon name={proto.icon} size={18} />
+                                </Box>
                                 <Text
                                   fontSize="14px"
                                   lineHeight="20px"
@@ -1558,93 +1641,85 @@ export const UserDialog: FC<UserDialogProps> = () => {
                                 >
                                   {proto.label}
                                 </Text>
-                                <Text
-                                  fontSize="12px"
-                                  lineHeight="16px"
+                              </HStack>
+
+                              <HStack spacing={1} flexShrink={0}>
+                                {isNodeDisabled && (
+                                  <Text
+                                    fontSize="11px"
+                                    color="#8F8FA0"
+                                    mr={0.5}
+                                  >
+                                    Disabled
+                                  </Text>
+                                )}
+                                {isSelected && !isNodeDisabled && (
+                                  <Tooltip
+                                    label={`${proto.label} options`}
+                                    placement="top"
+                                  >
+                                    <Box
+                                      as="span"
+                                      role="button"
+                                      tabIndex={0}
+                                      aria-label={`${proto.label} settings`}
+                                      onClick={(e: React.MouseEvent) => {
+                                        e.stopPropagation();
+                                        setExpandedProto(
+                                          isExpanded ? null : proto.key
+                                        );
+                                      }}
+                                      p={1}
+                                      borderRadius="6px"
+                                      color="#343D9B"
+                                      bg={
+                                        isExpanded
+                                          ? "rgba(88,101,242,0.18)"
+                                          : "transparent"
+                                      }
+                                      _hover={{ bg: "rgba(255,255,255,0.14)" }}
+                                      _dark={{ color: "#DFE2F1" }}
+                                      display="inline-flex"
+                                    >
+                                      <MaterialIcon name="tune" size={16} />
+                                    </Box>
+                                  </Tooltip>
+                                )}
+
+                                <Box
                                   color={
-                                    isNodeDisabled ? "#8F8FA0" : "#4A5065"
+                                    isNodeDisabled
+                                      ? "#8F8FA0"
+                                      : isSelected
+                                      ? "#5865F2"
+                                      : "#8F8FA0"
                                   }
                                   _dark={{
                                     color: isNodeDisabled
                                       ? "#8F8FA0"
-                                      : "#C6C5D7",
-                                  }}
-                                  noOfLines={1}
-                                >
-                                  {isNodeDisabled
-                                    ? "Disabled on node"
-                                    : proto.subtitle}
-                                </Text>
-                              </Flex>
-                            </HStack>
-
-                            <HStack spacing={1} flexShrink={0}>
-                              {isSelected && !isNodeDisabled && (
-                                <Tooltip
-                                  label={`${proto.label} options`}
-                                  placement="top"
-                                >
-                                  <Box
-                                    as="span"
-                                    role="button"
-                                    tabIndex={0}
-                                    aria-label={`${proto.label} settings`}
-                                    onClick={(e: React.MouseEvent) => {
-                                      e.stopPropagation();
-                                      setExpandedProto(
-                                        isExpanded ? null : proto.key
-                                      );
-                                    }}
-                                    p={1}
-                                    borderRadius="6px"
-                                    color="#343D9B"
-                                    bg={
-                                      isExpanded
-                                        ? "rgba(88,101,242,0.18)"
-                                        : "transparent"
-                                    }
-                                    _hover={{ bg: "rgba(255,255,255,0.14)" }}
-                                    _dark={{ color: "#DFE2F1" }}
-                                    display="inline-flex"
-                                  >
-                                    <MaterialIcon name="tune" size={16} />
-                                  </Box>
-                                </Tooltip>
-                              )}
-
-                              <Box
-                                color={
-                                  isNodeDisabled
-                                    ? "#8F8FA0"
-                                    : isSelected
-                                    ? "#5865F2"
-                                    : "#8F8FA0"
-                                }
-                                _dark={{
-                                  color: isNodeDisabled
-                                    ? "#8F8FA0"
-                                    : isSelected
-                                    ? "#BEC2FF"
-                                    : "#8F8FA0",
-                                }}
-                                display="inline-flex"
-                              >
-                                <MaterialIcon
-                                  name={
-                                    isNodeDisabled
-                                      ? "block"
                                       : isSelected
-                                      ? "check_circle"
-                                      : "radio_button_unchecked"
-                                  }
-                                  size={18}
-                                />
-                              </Box>
-                            </HStack>
-                          </Box>
-                        );
-                      })}
-                    </SimpleGrid>
+                                      ? "#BEC2FF"
+                                      : "#8F8FA0",
+                                  }}
+                                  display="inline-flex"
+                                >
+                                  <MaterialIcon
+                                    name={
+                                      isNodeDisabled
+                                        ? "block"
+                                        : isSelected
+                                        ? "check_circle"
+                                        : "radio_button_unchecked"
+                                    }
+                                    size={18}
+                                  />
+                                </Box>
+                              </HStack>
+                            </Box>
+                          );
+                        })}
+                      </SimpleGrid>
+                    </Flex>
 
                     {/* Optional per-protocol advanced settings drawer */}
                     <Collapse in={Boolean(expandedProto)} animateOpacity>
@@ -1996,44 +2071,44 @@ export const UserDialog: FC<UserDialogProps> = () => {
                       </Flex>
 
                       <Flex
-                        px={4}
-                        py={3.5}
-                        borderRadius="12px"
+                        h="40px"
+                        px={3}
+                        borderRadius="8px"
                         bg="#E5E8FF"
                         border="1px solid #5865F2"
                         _dark={{ bg: "#3F447D", borderColor: "#BEC2FF" }}
                         alignItems="center"
                         justifyContent="space-between"
-                        gap={3}
+                        gap={2}
                       >
-                        <HStack spacing={3} minW={0}>
+                        <HStack spacing={2} minW={0}>
                           <Box
                             color="#343D9B"
                             _dark={{ color: "#AEB4F4" }}
                             display="inline-flex"
                             flexShrink={0}
                           >
-                            <MaterialIcon name="terminal" size={20} />
+                            <MaterialIcon name="terminal" size={18} />
                           </Box>
-                          <Flex direction="column" minW={0}>
-                            <Text
-                              fontSize="14px"
-                              lineHeight="20px"
-                              fontWeight="600"
-                              color="#141824"
-                              _dark={{ color: "#DFE2F1" }}
-                            >
-                              SSH Over WebSocket
-                            </Text>
-                            <Text
-                              fontSize="12px"
-                              lineHeight="16px"
-                              color="#4A5065"
-                              _dark={{ color: "#C6C5D7" }}
-                            >
-                              HTTP Custom / DarkTunnel compatible (UDPGW 7300)
-                            </Text>
-                          </Flex>
+                          <Text
+                            fontSize="14px"
+                            lineHeight="20px"
+                            fontWeight="600"
+                            color="#141824"
+                            _dark={{ color: "#DFE2F1" }}
+                            noOfLines={1}
+                          >
+                            SSH Over WebSocket
+                          </Text>
+                          <Text
+                            fontSize="11px"
+                            color="#4A5065"
+                            _dark={{ color: "#C6C5D7" }}
+                            display={{ base: "none", sm: "inline" }}
+                            noOfLines={1}
+                          >
+                            · HTTP Custom / UDPGW 7300
+                          </Text>
                         </HStack>
                         <Box
                           color="#5865F2"
@@ -2041,7 +2116,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
                           display="inline-flex"
                           flexShrink={0}
                         >
-                          <MaterialIcon name="check_circle" size={20} />
+                          <MaterialIcon name="check_circle" size={18} />
                         </Box>
                       </Flex>
                     </Flex>

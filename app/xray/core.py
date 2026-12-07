@@ -25,6 +25,7 @@ class XRayCore:
         self._temp_log_buffers = {}
         self._on_start_funcs = []
         self._on_stop_funcs = []
+        self._log_observers = []
         self._env = {
             "XRAY_LOCATION_ASSET": assets_path
         }
@@ -60,6 +61,11 @@ class XRayCore:
                     self._logs_buffer.append(output)
                     for buf in list(self._temp_log_buffers.values()):
                         buf.append(output)
+                    for observer in list(self._log_observers):
+                        try:
+                            observer(output)
+                        except Exception:
+                            pass
                     logger.debug(output)
 
                 elif not self.process or self.process.poll() is not None:
@@ -73,6 +79,11 @@ class XRayCore:
                     self._logs_buffer.append(output)
                     for buf in list(self._temp_log_buffers.values()):
                         buf.append(output)
+                    for observer in list(self._log_observers):
+                        try:
+                            observer(output)
+                        except Exception:
+                            pass
 
                 elif not self.process or self.process.poll() is not None:
                     break
@@ -165,4 +176,8 @@ class XRayCore:
 
     def on_stop(self, func: callable):
         self._on_stop_funcs.append(func)
+        return func
+
+    def on_log_line(self, func: callable):
+        self._log_observers.append(func)
         return func

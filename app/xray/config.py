@@ -57,6 +57,7 @@ class XRayConfig(dict):
         self.inbounds_by_protocol = {}
         self.inbounds_by_tag = {}
         self._fallbacks_inbound = self.get_inbound(XRAY_FALLBACKS_INBOUND_TAG)
+        self._apply_trusted_xff()
         self._resolve_inbounds()
 
         self._apply_api()
@@ -82,7 +83,8 @@ class XRayConfig(dict):
             "levels": {
                 "0": {
                     "statsUserUplink": True,
-                    "statsUserDownlink": True
+                    "statsUserDownlink": True,
+                    "statsUserOnline": True
                 }
             },
             "system": {
@@ -123,6 +125,21 @@ class XRayConfig(dict):
         except KeyError:
             self["routing"] = {"rules": []}
             self["routing"]["rules"].insert(0, rule)
+
+    def _apply_trusted_xff(self):
+        """Trust X-Forwarded-For from local reverse proxies (Caddy/Nginx) on loopback inbounds."""
+        for inbound in self.get("inbounds", []):
+            listen = inbound.get("listen")
+            if listen not in ("127.0.0.1", "::1", "localhost"):
+                continue
+            stream = inbound.get("streamSettings")
+            if not isinstance(stream, dict):
+                continue
+            if stream.get("network") not in ("ws", "xhttp", "httpupgrade", "grpc", "http"):
+                continue
+            sockopt = stream.setdefault("sockopt", {})
+            if "trustedXForwardedFor" not in sockopt:
+                sockopt["trustedXForwardedFor"] = ["127.0.0.1", "::1"]
 
     def _validate(self):
         if not self.get("inbounds"):

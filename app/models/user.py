@@ -74,6 +74,7 @@ class User(BaseModel):
     on_hold_timeout: Optional[Union[datetime, None]] = Field(None, nullable=True)
 
     auto_delete_in_days: Optional[int] = Field(None, nullable=True)
+    xray_max_ip: Optional[int] = Field(None, ge=0, nullable=True)
 
     next_plan: Optional[NextPlanModel] = Field(None, nullable=True)
 
