@@ -189,5 +189,10 @@
   "usersTable.noUserMatched": "没有找到您搜索的用户",
   "usersTable.status": "状态",
   "usersTable.sortByExpire": "按过期时间排序",
-  "usersTable.total": "总共"
+  "usersTable.total": "总共",
+  "xrayUsers": "Xray 用户",
+  "sshUsers": "SSH 用户",
+  "mode": "模式",
+  "sortByExpire": "按到期排序",
+  "allStatuses": "全部状态"
 }

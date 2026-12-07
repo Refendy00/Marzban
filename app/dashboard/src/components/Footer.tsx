@@ -1,4 +1,4 @@
-import { BoxProps, HStack, Link, Text } from "@chakra-ui/react";
+import { Box, BoxProps, Link, Text } from "@chakra-ui/react";
 import { ORGANIZATION_URL, REPO_URL } from "constants/Project";
 import { useDashboard } from "contexts/DashboardContext";
 import { FC } from "react";
@@ -6,23 +6,44 @@ import { FC } from "react";
 export const Footer: FC<BoxProps> = (props) => {
   const { version } = useDashboard();
   return (
-    <HStack w="full" py="0" position="relative" {...props}>
+    <Box as="footer" w="full" pt={6} pb={2} textAlign="center" {...props}>
       <Text
-        display="inline-block"
-        flexGrow={1}
-        textAlign="center"
-        color="gray.500"
-        fontSize="xs"
+        fontSize="12px"
+        lineHeight="16px"
+        letterSpacing="0.1px"
+        color="#6E748A"
+        _dark={{ color: "#8F8FA0" }}
       >
-        <Link color="blue.400" href={REPO_URL}>
+        <Link
+          href={REPO_URL}
+          isExternal
+          color="#5865F2"
+          _dark={{ color: "#BEC2FF" }}
+          fontWeight="500"
+        >
           Bvpn
         </Link>
         {version ? ` (v${version}), ` : ", "}
-        Made with ❤️ in{" "}
-        <Link color="blue.400" href={ORGANIZATION_URL}>
+        Made with{" "}
+        <Text
+          as="span"
+          color="#E53E3E"
+          _dark={{ color: "#FFB4AB" }}
+          aria-hidden="true"
+        >
+          ♥
+        </Text>{" "}
+        in{" "}
+        <Link
+          href={ORGANIZATION_URL}
+          isExternal
+          color="#5865F2"
+          _dark={{ color: "#BEC2FF" }}
+          fontWeight="500"
+        >
           Gozargah
         </Link>
       </Text>
-    </HStack>
+    </Box>
   );
 };

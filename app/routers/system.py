@@ -41,6 +41,9 @@ def get_system_stats(
         db, status=UserStatus.limited, admin=dbadmin if not admin.is_sudo else None
     )
     online_users = crud.count_online_users(db, 24)
+    users_xray, users_ssh = crud.get_users_count_by_mode(
+        db, admin=dbadmin if not admin.is_sudo else None
+    )
     realtime_bandwidth_stats = realtime_bandwidth()
 
     return SystemStats(
@@ -56,6 +59,8 @@ def get_system_stats(
         users_expired=users_expired,
         users_limited=users_limited,
         users_on_hold=users_on_hold,
+        users_xray=users_xray,
+        users_ssh=users_ssh,
         incoming_bandwidth=system.uplink,
         outgoing_bandwidth=system.downlink,
         incoming_bandwidth_speed=realtime_bandwidth_stats.incoming_bytes,

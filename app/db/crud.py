@@ -335,6 +335,20 @@ def get_user_usages(db: Session, dbuser: User, start: datetime, end: datetime) -
     return list(usages.values())
 
 
+def get_users_count_by_mode(db: Session, admin: Admin = None) -> tuple[int, int]:
+    """Return (xray_users_count, ssh_users_count) based on configured user proxies."""
+    xray_q = db.query(func.count(func.distinct(User.id))).join(Proxy, Proxy.user_id == User.id).filter(
+        Proxy.type != ProxyTypes.SSH
+    )
+    ssh_q = db.query(func.count(func.distinct(User.id))).join(Proxy, Proxy.user_id == User.id).filter(
+        Proxy.type == ProxyTypes.SSH
+    )
+    if admin:
+        xray_q = xray_q.filter(User.admin == admin)
+        ssh_q = ssh_q.filter(User.admin == admin)
+    return (xray_q.scalar() or 0), (ssh_q.scalar() or 0)
+
+
 def get_users_count(db: Session, status: UserStatus = None, admin: Admin = None) -> int:
     """
     Retrieves the count of users based on status and admin filters.

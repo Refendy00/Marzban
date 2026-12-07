@@ -1,4 +1,4 @@
-import { ChakraProvider, localStorageManager } from "@chakra-ui/react";
+import { ChakraProvider, ColorModeScript, localStorageManager } from "@chakra-ui/react";
 import dayjs from "dayjs";
 import Duration from "dayjs/plugin/duration";
 import LocalizedFormat from "dayjs/plugin/localizedFormat";
@@ -21,10 +21,14 @@ dayjs.extend(utc);
 dayjs.extend(RelativeTime);
 dayjs.extend(Duration);
 
-updateThemeColor(localStorageManager.get() || "light");
+if (!localStorage.getItem("chakra-ui-color-mode")) {
+  localStorage.setItem("chakra-ui-color-mode", "dark");
+}
+updateThemeColor(localStorageManager.get() || "dark");
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
+    <ColorModeScript initialColorMode={theme.config.initialColorMode} />
     <ChakraProvider theme={theme}>
       <QueryClientProvider client={queryClient}>
         <App />

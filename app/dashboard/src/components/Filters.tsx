@@ -1,40 +1,33 @@
 import {
+  Box,
   BoxProps,
   Button,
   chakra,
-  Grid,
-  GridItem,
+  Flex,
   HStack,
-  IconButton,
   Input,
   InputGroup,
   InputLeftElement,
   InputRightElement,
   Spinner,
 } from "@chakra-ui/react";
-import {
-  ArrowPathIcon,
-  MagnifyingGlassIcon,
-  XMarkIcon,
-} from "@heroicons/react/24/outline";
+import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import classNames from "classnames";
 import { useDashboard } from "contexts/DashboardContext";
 import debounce from "lodash.debounce";
 import React, { FC, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MaterialIcon } from "./MaterialIcon";
 
-const iconProps = {
+export const ReloadIcon = chakra(ArrowPathIcon, {
   baseStyle: {
     w: 4,
     h: 4,
   },
-};
-
-const SearchIcon = chakra(MagnifyingGlassIcon, iconProps);
-const ClearIcon = chakra(XMarkIcon, iconProps);
-export const ReloadIcon = chakra(ArrowPathIcon, iconProps);
+});
 
 export type FilterProps = {} & BoxProps;
+
 const setSearchField = debounce((search: string) => {
   useDashboard.getState().onFilterChange({
     ...useDashboard.getState().filters,
@@ -47,11 +40,13 @@ export const Filters: FC<FilterProps> = ({ ...props }) => {
   const { loading, filters, onFilterChange, refetchUsers, onCreateUser } =
     useDashboard();
   const { t } = useTranslation();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(filters.search || "");
+
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
     setSearchField(e.target.value);
   };
+
   const clear = () => {
     setSearch("");
     onFilterChange({
@@ -60,78 +55,126 @@ export const Filters: FC<FilterProps> = ({ ...props }) => {
       search: "",
     });
   };
+
   return (
-    <Grid
+    <Flex
+      as="section"
       id="filters"
-      templateColumns={{
-        lg: "repeat(3, 1fr)",
-        md: "repeat(4, 1fr)",
-        base: "repeat(1, 1fr)",
-      }}
-      position="sticky"
-      top={0}
-      mx="-6"
-      px="6"
-      rowGap={4}
-      gap={{
-        lg: 4,
-        base: 0,
-      }}
-      bg="var(--chakra-colors-chakra-body-bg)"
-      py={4}
-      zIndex="docked"
+      aria-label="User filters and actions"
+      flexWrap="wrap"
+      alignItems="center"
+      justifyContent="space-between"
+      gap={3}
+      w="full"
       {...props}
     >
-      <GridItem colSpan={{ base: 1, md: 2, lg: 1 }} order={{ base: 2, md: 1 }}>
-        <InputGroup>
-          <InputLeftElement pointerEvents="none" children={<SearchIcon />} />
-          <Input
-            placeholder={t("search")}
-            value={search}
-            borderColor="light-border"
-            onChange={onChange}
-          />
+      <InputGroup w={{ base: "full", sm: "320px" }}>
+        <InputLeftElement pointerEvents="none" h="38px" pl={1}>
+          <Box color="#6E748A" _dark={{ color: "#8F8FA0" }} display="inline-flex">
+            <MaterialIcon name="search" size={18} />
+          </Box>
+        </InputLeftElement>
+        <Input
+          id="user-search"
+          type="search"
+          placeholder={t("search")}
+          value={search}
+          onChange={onChange}
+          h="38px"
+          pl="36px"
+          pr="36px"
+          fontSize="14px"
+          borderRadius="8px"
+          bg="#FFFFFF"
+          borderColor="#D5DAE6"
+          _placeholder={{ color: "#6E748A" }}
+          _focusVisible={{
+            borderColor: "#5865F2",
+            boxShadow: "0 0 0 1px #5865F2",
+          }}
+          _dark={{
+            bg: "#1B1F2A",
+            borderColor: "#454655",
+            color: "#DFE2F1",
+            _placeholder: { color: "#8F8FA0" },
+            _focusVisible: {
+              borderColor: "#BEC2FF",
+              boxShadow: "0 0 0 1px #BEC2FF",
+            },
+          }}
+        />
+        <InputRightElement h="38px" pr={1}>
+          {loading ? (
+            <Spinner size="xs" color="#BEC2FF" />
+          ) : filters.search && filters.search.length > 0 ? (
+            <Box
+              as="button"
+              type="button"
+              onClick={clear}
+              aria-label="Clear search"
+              display="inline-flex"
+              alignItems="center"
+              justifyContent="center"
+              p={1}
+              borderRadius="4px"
+              color="#8F8FA0"
+              _hover={{ color: "#DFE2F1" }}
+            >
+              <MaterialIcon name="close" size={16} />
+            </Box>
+          ) : null}
+        </InputRightElement>
+      </InputGroup>
 
-          <InputRightElement>
-            {loading && <Spinner size="xs" />}
-            {filters.search && filters.search.length > 0 && (
-              <IconButton
-                onClick={clear}
-                aria-label="clear"
-                size="xs"
-                variant="ghost"
-              >
-                <ClearIcon />
-              </IconButton>
-            )}
-          </InputRightElement>
-        </InputGroup>
-      </GridItem>
-      <GridItem colSpan={2} order={{ base: 1, md: 2 }}>
-        <HStack justifyContent="flex-end" alignItems="center" h="full">
-          <IconButton
-            aria-label="refresh users"
-            disabled={loading}
-            onClick={refetchUsers}
-            size="sm"
-            variant="outline"
-          >
-            <ReloadIcon
-              className={classNames({
-                "animate-spin": loading,
-              })}
-            />
-          </IconButton>
-          <Button
-            colorScheme="primary"
-            size="sm"
-            onClick={() => onCreateUser(true)}
-            px={5}
-          >
-            {t("createUser")}
-          </Button>
-        </HStack>
-      </GridItem>
-    </Grid>
+      <HStack spacing={2.5} ml={{ base: "auto", sm: 0 }}>
+        <Box
+          as="button"
+          type="button"
+          aria-label="Refresh users"
+          disabled={loading}
+          onClick={refetchUsers}
+          display="inline-flex"
+          alignItems="center"
+          justifyContent="center"
+          w="36px"
+          h="36px"
+          borderRadius="8px"
+          bg="#FFFFFF"
+          border="1px solid #D5DAE6"
+          color="#4A5065"
+          transition="all 120ms ease-out"
+          _hover={{ bg: "#EEF1F8", color: "#141824" }}
+          _dark={{
+            bg: "#1B1F2A",
+            borderColor: "#454655",
+            color: "#C6C5D7",
+            _hover: { bg: "#262A35", color: "#DFE2F1" },
+          }}
+        >
+          <MaterialIcon
+            name="refresh"
+            size={18}
+            className={classNames({ "animate-spin": loading })}
+          />
+        </Box>
+
+        <Button
+          type="button"
+          onClick={() => onCreateUser(true)}
+          h="36px"
+          px={4}
+          borderRadius="8px"
+          bg="#5865F2"
+          color="#FFFDFF"
+          fontSize="14px"
+          fontWeight="600"
+          letterSpacing="0.1px"
+          _hover={{ bg: "#3F4CDA" }}
+          _active={{ bg: "#313CB8" }}
+        >
+          {t("createUser")}
+        </Button>
+      </HStack>
+    </Flex>
   );
 };

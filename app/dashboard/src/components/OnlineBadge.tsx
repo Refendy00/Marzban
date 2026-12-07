@@ -7,8 +7,9 @@ type UserStatusProps = {
 
 const convertDateFormat = (lastOnline?: string | null): number | null => {
   if (!lastOnline) return null;
-
-  const date = new Date(`${lastOnline}Z`);
+  const date = new Date(
+    lastOnline.endsWith("Z") ? lastOnline : `${lastOnline}Z`
+  );
   return Math.floor(date.getTime() / 1000);
 };
 
@@ -16,28 +17,25 @@ export const OnlineBadge: FC<UserStatusProps> = ({ lastOnline }) => {
   const currentTimeInSeconds = Math.floor(Date.now() / 1000);
   const unixTime = convertDateFormat(lastOnline);
 
-  if (!lastOnline || unixTime === null) {
+  if (unixTime !== null && currentTimeInSeconds - unixTime <= 60) {
     return (
       <Box
-        border="1px solid"
-        borderColor="gray.400"
-        _dark={{ borderColor: "gray.600" }}
-        className="circle"
-      />
-    );
-  }
-
-  const timeDifferenceInSeconds = currentTimeInSeconds - unixTime;
-
-  if (timeDifferenceInSeconds <= 60) {
-    return (
-      <Box
-        bg="green.300"
-        _dark={{ bg: "green.500" }}
+        role="status"
+        aria-label="Online"
+        bg="#10B981"
+        _dark={{ bg: "#4EDEA3" }}
         className="circle pulse green"
       />
     );
   }
 
-  return <Box bg="gray.400" _dark={{ bg: "gray.600" }} className="circle" />;
+  return (
+    <Box
+      role="status"
+      aria-label="Offline"
+      bg="#9CA3AF"
+      _dark={{ bg: "#8F8FA0" }}
+      className="circle"
+    />
+  );
 };

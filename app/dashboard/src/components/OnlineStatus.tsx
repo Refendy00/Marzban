@@ -1,43 +1,48 @@
-import {FC} from "react";
-import {Text} from "@chakra-ui/react";
-import {relativeExpiryDate} from "utils/dateFormatter";
+import { Text } from "@chakra-ui/react";
+import { FC } from "react";
+import { relativeExpiryDate } from "utils/dateFormatter";
 
 type UserStatusProps = {
-    lastOnline: string | null;
+  lastOnline: string | null;
 };
 
 const convertDateFormat = (lastOnline: string | null): number | null => {
-    if (!lastOnline) {
-        return null;
-    }
-
-    const date = new Date(lastOnline + "Z");
-    return Math.floor(date.getTime() / 1000);
+  if (!lastOnline) return null;
+  const date = new Date(
+    lastOnline.endsWith("Z") ? lastOnline : `${lastOnline}Z`
+  );
+  return Math.floor(date.getTime() / 1000);
 };
 
-export const OnlineStatus: FC<UserStatusProps> = ({lastOnline}) => {
-    const currentTimeInSeconds = Math.floor(Date.now() / 1000);
-    const unixTime = convertDateFormat(lastOnline);
+export const OnlineStatus: FC<UserStatusProps> = ({ lastOnline }) => {
+  const currentTimeInSeconds = Math.floor(Date.now() / 1000);
+  const unixTime = convertDateFormat(lastOnline);
+  const timeDifferenceInSeconds = unixTime
+    ? currentTimeInSeconds - unixTime
+    : null;
+  const dateInfo = unixTime
+    ? relativeExpiryDate(unixTime)
+    : { status: "", time: "" };
 
-    const timeDifferenceInSeconds = unixTime ? currentTimeInSeconds - unixTime : null;
-    const dateInfo = unixTime ? relativeExpiryDate(unixTime) : {status: "", time: "Not Connected Yet"};
+  if (!unixTime) {
+    return null;
+  }
 
-    return (
-        <Text
-            display="inline-block"
-            fontSize="xs"
-            fontWeight="medium"
-            ml="2"
-            color="gray.600"
-            _dark={{
-                color: "gray.400",
-            }}
-        >
-            {timeDifferenceInSeconds && timeDifferenceInSeconds <= 60
-                ? "Online"
-                : timeDifferenceInSeconds
-                    ? `${dateInfo.time} ago`
-                    : dateInfo.time}
-        </Text>
-    );
+  const isOnline =
+    timeDifferenceInSeconds !== null && timeDifferenceInSeconds <= 60;
+
+  return (
+    <Text
+      as="span"
+      fontSize="12px"
+      lineHeight="16px"
+      letterSpacing="0.1px"
+      fontWeight="400"
+      color={isOnline ? "#059669" : "#6E748A"}
+      _dark={{ color: isOnline ? "#4EDEA3" : "#8F8FA0" }}
+      whiteSpace="nowrap"
+    >
+      {isOnline ? "Online" : `${dateInfo.time} ago`}
+    </Text>
+  );
 };

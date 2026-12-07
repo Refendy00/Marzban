@@ -1,122 +1,76 @@
-import { Box, BoxProps, Card, chakra, HStack, Text } from "@chakra-ui/react";
-import {
-  ChartBarIcon,
-  ChartPieIcon,
-  UsersIcon,
-} from "@heroicons/react/24/outline";
+import { Box, BoxProps, Flex, SimpleGrid, Text } from "@chakra-ui/react";
 import { useDashboard } from "contexts/DashboardContext";
-import { FC, PropsWithChildren, ReactElement, ReactNode } from "react";
+import { FC, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "react-query";
 import { fetch } from "service/http";
 import { formatBytes, numberWithCommas } from "utils/formatByte";
-
-const TotalUsersIcon = chakra(UsersIcon, {
-  baseStyle: {
-    w: 5,
-    h: 5,
-    position: "relative",
-    zIndex: "2",
-  },
-});
-
-const NetworkIcon = chakra(ChartBarIcon, {
-  baseStyle: {
-    w: 5,
-    h: 5,
-    position: "relative",
-    zIndex: "2",
-  },
-});
-
-const MemoryIcon = chakra(ChartPieIcon, {
-  baseStyle: {
-    w: 5,
-    h: 5,
-    position: "relative",
-    zIndex: "2",
-  },
-});
+import { MaterialIcon } from "./MaterialIcon";
 
 type StatisticCardProps = {
   title: string;
   content: ReactNode;
-  icon: ReactElement;
+  iconName: string;
 };
 
-const StatisticCard: FC<PropsWithChildren<StatisticCardProps>> = ({
-  title,
-  content,
-  icon,
-}) => {
+const StatisticCard: FC<StatisticCardProps> = ({ title, content, iconName }) => {
   return (
-    <Card
-      p={6}
-      borderWidth="1px"
-      borderColor="light-border"
-      bg="#F9FAFB"
-      _dark={{ borderColor: "gray.600", bg: "gray.750" }}
-      borderStyle="solid"
-      boxShadow="none"
+    <Flex
+      as="article"
+      h="full"
+      bg="#FFFFFF"
+      border="1px solid #D5DAE6"
+      _dark={{ bg: "#1B1F2A", borderColor: "#454655" }}
       borderRadius="12px"
-      width="full"
-      display="flex"
-      justifyContent="space-between"
-      flexDirection="row"
+      px="14px"
+      py="10px"
+      alignItems="center"
+      gap={3}
     >
-      <HStack alignItems="center" columnGap="4">
-        <Box
-          p="2"
-          position="relative"
-          color="white"
-          _before={{
-            content: `""`,
-            position: "absolute",
-            top: 0,
-            left: 0,
-            bg: "primary.400",
-            display: "block",
-            w: "full",
-            h: "full",
-            borderRadius: "5px",
-            opacity: ".5",
-            z: "1",
-          }}
-          _after={{
-            content: `""`,
-            position: "absolute",
-            top: "-5px",
-            left: "-5px",
-            bg: "primary.400",
-            display: "block",
-            w: "calc(100% + 10px)",
-            h: "calc(100% + 10px)",
-            borderRadius: "8px",
-            opacity: ".4",
-            z: "1",
-          }}
-        >
-          {icon}
-        </Box>
+      <Flex
+        w="36px"
+        h="36px"
+        borderRadius="8px"
+        bg="#E5E8FF"
+        color="#343D9B"
+        _dark={{ bg: "#3F447D", color: "#AEB4F4" }}
+        alignItems="center"
+        justifyContent="center"
+        flexShrink={0}
+      >
+        <MaterialIcon name={iconName} size={18} />
+      </Flex>
+      <Flex direction="column" minW={0}>
         <Text
-          color="gray.600"
-          _dark={{
-            color: "gray.300",
-          }}
-          fontWeight="medium"
+          as="h2"
+          fontSize="12px"
+          lineHeight="16px"
+          letterSpacing="0.1px"
+          color="#4A5065"
+          _dark={{ color: "#C6C5D7" }}
           textTransform="capitalize"
-          fontSize="sm"
+          noOfLines={1}
         >
           {title}
         </Text>
-      </HStack>
-      <Box fontSize="3xl" fontWeight="semibold" mt="2">
-        {content}
-      </Box>
-    </Card>
+        <Box
+          fontFamily="heading"
+          fontSize="18px"
+          lineHeight="24px"
+          fontWeight="600"
+          color="#141824"
+          _dark={{ color: "#DFE2F1" }}
+          className="tabular-nums"
+        >
+          {content}
+        </Box>
+      </Flex>
+    </Flex>
   );
 };
+
 export const StatisticsQueryKey = "statistics-query-key";
+
 export const Statistics: FC<BoxProps> = (props) => {
   const { version } = useDashboard();
   const { data: systemData } = useQuery({
@@ -129,67 +83,106 @@ export const Statistics: FC<BoxProps> = (props) => {
     },
   });
   const { t } = useTranslation();
+
+  const mutedSpanProps = {
+    as: "span" as const,
+    fontFamily: "body",
+    fontSize: "12px",
+    lineHeight: "16px",
+    fontWeight: "400",
+    color: "#4A5065",
+    _dark: { color: "#C6C5D7" },
+  };
+
   return (
-    <HStack
-      justifyContent="space-between"
-      gap={0}
-      columnGap={{ lg: 4, md: 0 }}
-      rowGap={{ lg: 0, base: 4 }}
-      display="flex"
-      flexDirection={{ lg: "row", base: "column" }}
+    <SimpleGrid
+      as="section"
+      aria-label="System and user overview"
+      columns={{ base: 1, sm: 2, lg: 5 }}
+      spacing={3}
+      alignItems="stretch"
       {...props}
     >
       <StatisticCard
         title={t("activeUsers")}
+        iconName="group"
         content={
-          systemData && (
-            <HStack alignItems="flex-end">
-              <Text>{numberWithCommas(systemData.users_active)}</Text>
-              <Text
-                fontWeight="normal"
-                fontSize="lg"
-                as="span"
-                display="inline-block"
-                pb="5px"
-              >
+          systemData ? (
+            <>
+              {numberWithCommas(systemData.users_active)}{" "}
+              <Text {...mutedSpanProps}>
                 / {numberWithCommas(systemData.total_user)}
               </Text>
-            </HStack>
+            </>
+          ) : (
+            "—"
           )
         }
-        icon={<TotalUsersIcon />}
       />
+
       <StatisticCard
         title={t("dataUsage")}
+        iconName="bar_chart"
         content={
-          systemData &&
-          formatBytes(
-            systemData.incoming_bandwidth + systemData.outgoing_bandwidth
-          )
+          systemData
+            ? formatBytes(
+                systemData.incoming_bandwidth + systemData.outgoing_bandwidth
+              )
+            : "—"
         }
-        icon={<NetworkIcon />}
       />
+
       <StatisticCard
         title={t("memoryUsage")}
+        iconName="pie_chart"
         content={
-          systemData && (
-            <HStack alignItems="flex-end">
-              <Text>{formatBytes(systemData.mem_used, 1, true)[0]}</Text>
-              <Text
-                fontWeight="normal"
-                fontSize="lg"
-                as="span"
-                display="inline-block"
-                pb="5px"
-              >
+          systemData ? (
+            <>
+              {formatBytes(systemData.mem_used, 1, true)[0]}{" "}
+              <Text {...mutedSpanProps}>
                 {formatBytes(systemData.mem_used, 1, true)[1]} /{" "}
                 {formatBytes(systemData.mem_total, 1)}
               </Text>
-            </HStack>
+            </>
+          ) : (
+            "—"
           )
         }
-        icon={<MemoryIcon />}
       />
-    </HStack>
+
+      <StatisticCard
+        title={t("xrayUsers", { defaultValue: "Xray User" })}
+        iconName="hub"
+        content={
+          systemData ? (
+            <>
+              {numberWithCommas(systemData.users_xray ?? 0)}{" "}
+              <Text {...mutedSpanProps}>
+                / {numberWithCommas(systemData.total_user)}
+              </Text>
+            </>
+          ) : (
+            "—"
+          )
+        }
+      />
+
+      <StatisticCard
+        title={t("sshUsers", { defaultValue: "SSH User" })}
+        iconName="terminal"
+        content={
+          systemData ? (
+            <>
+              {numberWithCommas(systemData.users_ssh ?? 0)}{" "}
+              <Text {...mutedSpanProps}>
+                / {numberWithCommas(systemData.total_user)}
+              </Text>
+            </>
+          ) : (
+            "—"
+          )
+        }
+      />
+    </SimpleGrid>
   );
 };

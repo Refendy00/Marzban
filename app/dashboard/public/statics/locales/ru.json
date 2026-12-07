@@ -188,5 +188,10 @@
   "usersTable.noUser": "В системе нет созданных пользователей",
   "usersTable.noUserMatched": "Похоже, нет пользователя, соответствующего вашему запросу",
   "usersTable.status": "Статус",
-  "usersTable.total": "Всего"
+  "usersTable.total": "Всего",
+  "xrayUsers": "Xray польз.",
+  "sshUsers": "SSH польз.",
+  "mode": "Режим",
+  "sortByExpire": "По сроку",
+  "allStatuses": "Все статусы"
 }

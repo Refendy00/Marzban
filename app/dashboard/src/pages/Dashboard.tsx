@@ -1,4 +1,4 @@
-import { Box, VStack } from "@chakra-ui/react";
+import { Box, Flex } from "@chakra-ui/react";
 import { CoreSettingsModal } from "components/CoreSettingsModal";
 import { DeleteUserModal } from "components/DeleteUserModal";
 import { Filters } from "components/Filters";
@@ -22,26 +22,35 @@ export const Dashboard: FC = () => {
     useDashboard.getState().refetchUsers();
     fetchInbounds();
   }, []);
+
   return (
-    <VStack justifyContent="space-between" minH="100vh" p="6" rowGap={4}>
-      <Box w="full">
-        <Header />
-        <Statistics mt="4" />
+    <Flex
+      direction="column"
+      minH="100vh"
+      maxW="1280px"
+      mx="auto"
+      px={{ base: 4, md: 6 }}
+      py={6}
+      gap={6}
+    >
+      <Header />
+      <Flex as="main" flex="1" direction="column" gap={5}>
+        <Statistics />
         <Filters />
         <UsersTable />
-        <UserDialog />
-        <DeleteUserModal />
-        <QRCodeDialog />
-        <HostsDialog />
-        <ResetUserUsageModal />
-        <RevokeSubscriptionModal />
-        <NodesDialog />
-        <NodesUsage />
-        <ResetAllUsageModal />
-        <CoreSettingsModal />
-      </Box>
+      </Flex>
+      <UserDialog />
+      <DeleteUserModal />
+      <QRCodeDialog />
+      <HostsDialog />
+      <ResetUserUsageModal />
+      <RevokeSubscriptionModal />
+      <NodesDialog />
+      <NodesUsage />
+      <ResetAllUsageModal />
+      <CoreSettingsModal />
       <Footer />
-    </VStack>
+    </Flex>
   );
 };
 

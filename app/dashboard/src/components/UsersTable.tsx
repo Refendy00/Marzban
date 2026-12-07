@@ -1,49 +1,27 @@
 import {
-  Accordion,
-  AccordionButton,
-  AccordionItem,
-  AccordionPanel,
   Box,
   Button,
   chakra,
-  ExpandedIndex,
+  Flex,
   HStack,
-  IconButton,
-  Select,
-  Slider,
-  SliderFilledTrack,
-  SliderProps,
-  SliderTrack,
-  Table,
+  Menu,
+  MenuButton,
+  MenuItem,
+  MenuList,
   TableProps,
-  Tbody,
-  Td,
   Text,
-  Th,
-  Thead,
   Tooltip,
-  Tr,
-  useBreakpointValue,
-  VStack,
 } from "@chakra-ui/react";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ClipboardIcon,
-  LinkIcon,
-  PencilIcon,
-  QrCodeIcon,
-} from "@heroicons/react/24/outline";
 import { ReactComponent as AddFileIcon } from "assets/add_file.svg";
-import classNames from "classnames";
-import { resetStrategy, statusColors } from "constants/UserSettings";
+import { resetStrategy } from "constants/UserSettings";
 import { useDashboard } from "contexts/DashboardContext";
-import { t } from "i18next";
-import { FC, Fragment, useEffect, useState } from "react";
+import { t as i18nT } from "i18next";
+import { FC, useEffect, useState } from "react";
 import CopyToClipboard from "react-copy-to-clipboard";
 import { useTranslation } from "react-i18next";
 import { User } from "types/User";
 import { formatBytes } from "utils/formatByte";
+import { MaterialIcon } from "./MaterialIcon";
 import { OnlineBadge } from "./OnlineBadge";
 import { OnlineStatus } from "./OnlineStatus";
 import { Pagination } from "./Pagination";
@@ -51,104 +29,70 @@ import { StatusBadge } from "./StatusBadge";
 
 const EmptySectionIcon = chakra(AddFileIcon);
 
-const iconProps = {
-  baseStyle: {
-    w: {
-      base: 4,
-      md: 5,
-    },
-    h: {
-      base: 4,
-      md: 5,
-    },
-  },
-};
-const CopyIcon = chakra(ClipboardIcon, iconProps);
-const AccordionArrowIcon = chakra(ChevronDownIcon, iconProps);
-const CopiedIcon = chakra(CheckIcon, iconProps);
-const SubscriptionLinkIcon = chakra(LinkIcon, iconProps);
-const QRIcon = chakra(QrCodeIcon, iconProps);
-const EditIcon = chakra(PencilIcon, iconProps);
-const SortIcon = chakra(ChevronDownIcon, {
-  baseStyle: {
-    width: "15px",
-    height: "15px",
-  },
-});
-type UsageSliderProps = {
-  used: number;
-  total: number | null;
-  dataLimitResetStrategy: string | null;
-  totalUsedTraffic: number;
-} & SliderProps;
-
 const getResetStrategy = (strategy: string): string => {
-  for (var i = 0; i < resetStrategy.length; i++) {
+  for (let i = 0; i < resetStrategy.length; i++) {
     const entry = resetStrategy[i];
-    if (entry.value == strategy) {
+    if (entry.value === strategy) {
       return entry.title;
     }
   }
   return "No";
 };
-const UsageSliderCompact: FC<UsageSliderProps> = (props) => {
-  const { used, total, dataLimitResetStrategy, totalUsedTraffic } = props;
-  const isUnlimited = total === 0 || total === null;
-  return (
-    <HStack
-      justifyContent="space-between"
-      fontSize="xs"
-      fontWeight="medium"
-      color="gray.600"
-      _dark={{
-        color: "gray.400",
-      }}
-    >
-      <Text>
-        {formatBytes(used)} /{" "}
-        {isUnlimited ? (
-          <Text as="span" fontFamily="system-ui">
-            ∞
-          </Text>
-        ) : (
-          formatBytes(total)
-        )}
-      </Text>
-    </HStack>
-  );
+
+type UsageBarProps = {
+  used: number;
+  total: number | null;
+  dataLimitResetStrategy: string | null;
+  totalUsedTraffic: number;
 };
-const UsageSlider: FC<UsageSliderProps> = (props) => {
-  const {
-    used,
-    total,
-    dataLimitResetStrategy,
-    totalUsedTraffic,
-    ...restOfProps
-  } = props;
+
+const UsageBar: FC<UsageBarProps> = ({
+  used,
+  total,
+  dataLimitResetStrategy,
+  totalUsedTraffic,
+}) => {
+  const { t } = useTranslation();
   const isUnlimited = total === 0 || total === null;
-  const isReached = !isUnlimited && (used / total) * 100 >= 100;
+  const pct = isUnlimited
+    ? used > 0
+      ? 100
+      : 0
+    : Math.min(((used || 0) / total) * 100, 100);
+  const isReached = !isUnlimited && pct >= 100;
+
   return (
-    <>
-      <Slider
-        orientation="horizontal"
-        value={isUnlimited ? 100 : Math.min((used / total) * 100, 100)}
-        colorScheme={isReached ? "red" : "primary"}
-        {...restOfProps}
+    <Flex direction="column" gap={1.5} maxW="320px" w="full">
+      <Box
+        w="full"
+        h="6px"
+        borderRadius="full"
+        bg="#E2E7F2"
+        _dark={{ bg: "#313540" }}
+        overflow="hidden"
       >
-        <SliderTrack h="6px" borderRadius="full">
-          <SliderFilledTrack borderRadius="full" />
-        </SliderTrack>
-      </Slider>
-      <HStack
+        <Box
+          h="full"
+          borderRadius="full"
+          bg={isReached ? "#E53E3E" : "#5865F2"}
+          _dark={{ bg: isReached ? "#FFB4AB" : "#5865F2" }}
+          w={`${pct}%`}
+          minW={used > 0 && pct > 0.2 ? "6px" : undefined}
+          transition="width 200ms cubic-bezier(0.2, 0, 0, 1)"
+        />
+      </Box>
+      <Flex
+        alignItems="center"
         justifyContent="space-between"
-        fontSize="xs"
-        fontWeight="medium"
-        color="gray.600"
-        _dark={{
-          color: "gray.400",
-        }}
+        gap={4}
+        fontSize="12px"
+        lineHeight="16px"
+        letterSpacing="0.1px"
+        color="#4A5065"
+        _dark={{ color: "#C6C5D7" }}
+        className="tabular-nums"
       >
-        <Text>
+        <Text as="span" whiteSpace="nowrap">
           {formatBytes(used)} /{" "}
           {isUnlimited ? (
             <Text as="span" fontFamily="system-ui">
@@ -165,54 +109,130 @@ const UsageSlider: FC<UsageSliderProps> = (props) => {
               : "")
           )}
         </Text>
-        <Text>
+        <Text as="span" whiteSpace="nowrap">
           {t("usersTable.total")}: {formatBytes(totalUsedTraffic)}
         </Text>
-      </HStack>
-    </>
+      </Flex>
+    </Flex>
   );
 };
+
+const ModeBadges: FC<{ user: User }> = ({ user }) => {
+  const keys = Object.keys(user.proxies || {});
+  const hasSSH = keys.includes("ssh");
+  const hasXray = keys.some((k) => k !== "ssh");
+
+  return (
+    <HStack spacing={1.5}>
+      {hasXray && (
+        <HStack
+          as="span"
+          display="inline-flex"
+          alignItems="center"
+          spacing={1.5}
+          px={2.5}
+          py={0.5}
+          borderRadius="full"
+          bg="#E5E8FF"
+          color="#343D9B"
+          _dark={{ bg: "#3F447D", color: "#AEB4F4" }}
+        >
+          <MaterialIcon name="hub" size={14} />
+          <Text
+            as="span"
+            fontSize="12px"
+            lineHeight="16px"
+            fontWeight="600"
+            letterSpacing="0.4px"
+          >
+            Xray
+          </Text>
+        </HStack>
+      )}
+      {hasSSH && (
+        <HStack
+          as="span"
+          display="inline-flex"
+          alignItems="center"
+          spacing={1.5}
+          px={2.5}
+          py={0.5}
+          borderRadius="full"
+          bg="#EEF1F8"
+          color="#141824"
+          border="1px solid #D5DAE6"
+          _dark={{
+            bg: "#262A35",
+            color: "#DFE2F1",
+            borderColor: "#454655",
+          }}
+        >
+          <MaterialIcon name="terminal" size={14} />
+          <Text
+            as="span"
+            fontSize="12px"
+            lineHeight="16px"
+            fontWeight="600"
+            letterSpacing="0.4px"
+          >
+            SSH
+          </Text>
+        </HStack>
+      )}
+      {!hasXray && !hasSSH && (
+        <Text fontSize="12px" color="#8F8FA0">
+          —
+        </Text>
+      )}
+    </HStack>
+  );
+};
+
 export type SortType = {
   sort: string;
   column: string;
 };
+
 export const Sort: FC<SortType> = ({ sort, column }) => {
-  if (sort.includes(column))
-    return (
-      <SortIcon
-        transform={sort.startsWith("-") ? undefined : "rotate(180deg)"}
-      />
-    );
-  return null;
+  if (!sort.includes(column)) return null;
+  return (
+    <MaterialIcon
+      name={sort.startsWith("-") ? "arrow_downward" : "arrow_upward"}
+      size={14}
+    />
+  );
 };
+
 type UsersTableProps = {} & TableProps;
-export const UsersTable: FC<UsersTableProps> = (props) => {
+
+const thBaseProps = {
+  as: "th" as const,
+  px: 5,
+  py: 3,
+  textTransform: "uppercase" as const,
+  fontSize: "11px",
+  lineHeight: "14px",
+  letterSpacing: "0.5px",
+  fontWeight: "600",
+  color: "#4A5065",
+  _dark: { color: "#C6C5D7" },
+  whiteSpace: "nowrap" as const,
+  userSelect: "none" as const,
+};
+
+export const UsersTable: FC<UsersTableProps> = () => {
   const {
     filters,
-    users: { users },
-    users: totalUsers,
+    users: { users, total },
     onEditingUser,
     onFilterChange,
   } = useDashboard();
-
   const { t } = useTranslation();
-  const [selectedRow, setSelectedRow] = useState<ExpandedIndex | undefined>(
-    undefined
-  );
-  const marginTop = useBreakpointValue({ base: 120, lg: 72 }) || 72;
-  const [top, setTop] = useState(`${marginTop}px`);
-  const useTable = useBreakpointValue({ base: false, md: true });
 
-  useEffect(() => {
-    const calcTop = () => {
-      const el = document.querySelectorAll("#filters")[0] as HTMLElement;
-      setTop(`${el.offsetHeight}px`);
-    };
-    window.addEventListener("scroll", calcTop);
-    () => window.removeEventListener("scroll", calcTop);
-  }, []);
-
-  const isFiltered = users.length !== totalUsers.total;
+  const isFiltered =
+    Boolean(filters.search && filters.search.length > 0) ||
+    Boolean(filters.status) ||
+    users.length !== total;
 
   const handleSort = (column: string) => {
     let newSort = filters.sort;
@@ -226,409 +246,212 @@ export const UsersTable: FC<UsersTableProps> = (props) => {
       newSort = column;
     }
     onFilterChange({
+      ...filters,
       sort: newSort,
     });
   };
-  const handleStatusFilter = (e: any) => {
+
+  const setStatusFilter = (status?: "active" | "disabled" | "limited" | "expired" | "on_hold") => {
     onFilterChange({
-      status: e.target.value.length > 0 ? e.target.value : undefined,
+      ...filters,
+      offset: 0,
+      status,
     });
   };
 
-  const toggleAccordion = (index: number) => {
-    setSelectedRow(index === selectedRow ? undefined : index);
-  };
-
   return (
-    <Box id="users-table" overflowX={{ base: "unset", md: "unset" }}>
-      <Accordion
-        allowMultiple
-        display={{ base: "block", md: "none" }}
-        index={selectedRow}
+    <Flex
+      as="section"
+      id="users-table"
+      aria-label="Users list"
+      direction="column"
+      gap={4}
+      w="full"
+    >
+      <Box
+        w="full"
+        bg="#FFFFFF"
+        border="1px solid #D5DAE6"
+        _dark={{ bg: "#1B1F2A", borderColor: "#454655" }}
+        borderRadius="12px"
+        overflowX="auto"
       >
-        <Table orientation="vertical" zIndex="docked" {...props}>
-          <Thead zIndex="docked" position="relative">
-            <Tr>
-              <Th
-                position="sticky"
-                top={top}
-                minW="120px"
-                pl={4}
-                pr={4}
-                cursor={"pointer"}
-                onClick={handleSort.bind(null, "username")}
+        <Box
+          as="table"
+          w="full"
+          textAlign="left"
+          style={{ borderCollapse: "collapse" }}
+        >
+          <Box
+            as="thead"
+            borderBottom="1px solid #D5DAE6"
+            _dark={{ borderColor: "#454655" }}
+          >
+            <Box as="tr">
+              <Box
+                {...thBaseProps}
+                cursor="pointer"
+                onClick={() => handleSort("username")}
               >
-                <HStack>
-                  <span>{t("users")}</span>
+                <HStack spacing={1}>
+                  <span>{t("username")}</span>
                   <Sort sort={filters.sort} column="username" />
                 </HStack>
-              </Th>
-              <Th
-                position="sticky"
-                top={top}
-                minW="50px"
-                pl={0}
-                pr={0}
-                w="140px"
-                cursor={"pointer"}
-              >
-                <HStack spacing={0} position="relative">
-                  <Text
-                    position="absolute"
-                    _dark={{
-                      bg: "gray.750",
-                    }}
-                    _light={{
-                      bg: "#F9FAFB",
-                    }}
-                    userSelect="none"
-                    pointerEvents="none"
-                    zIndex={1}
-                    w="100%"
-                  >
-                    {t("usersTable.status")}
-                    {filters.status ? ": " + filters.status : ""}
+              </Box>
+
+              <Box {...thBaseProps}>
+                <span>{t("mode", { defaultValue: "Mode" })}</span>
+              </Box>
+
+              <Box {...thBaseProps}>
+                <HStack spacing={1.5}>
+                  <Menu placement="bottom-start">
+                    <MenuButton
+                      as={Box}
+                      role="button"
+                      tabIndex={0}
+                      cursor="pointer"
+                      display="inline-flex"
+                      alignItems="center"
+                      _hover={{ color: "#BEC2FF" }}
+                    >
+                      <HStack spacing={1}>
+                        <span>
+                          {t("usersTable.status")}
+                          {filters.status ? `: ${filters.status}` : ""}
+                        </span>
+                      </HStack>
+                    </MenuButton>
+                    <MenuList minW="140px" textTransform="none" zIndex={9999}>
+                      <MenuItem onClick={() => setStatusFilter(undefined)}>
+                        {t("allStatuses", { defaultValue: "All Statuses" })}
+                      </MenuItem>
+                      <MenuItem onClick={() => setStatusFilter("active")}>
+                        {t("status.active")}
+                      </MenuItem>
+                      <MenuItem onClick={() => setStatusFilter("on_hold")}>
+                        {t("status.on_hold")}
+                      </MenuItem>
+                      <MenuItem onClick={() => setStatusFilter("disabled")}>
+                        {t("status.disabled")}
+                      </MenuItem>
+                      <MenuItem onClick={() => setStatusFilter("limited")}>
+                        {t("status.limited")}
+                      </MenuItem>
+                      <MenuItem onClick={() => setStatusFilter("expired")}>
+                        {t("status.expired")}
+                      </MenuItem>
+                    </MenuList>
+                  </Menu>
+
+                  <Text as="span" opacity={0.6}>
+                    /
                   </Text>
-                  <Select
-                    value={filters.sort}
-                    fontSize="xs"
-                    fontWeight="extrabold"
-                    textTransform="uppercase"
+
+                  <HStack
+                    spacing={1}
                     cursor="pointer"
-                    p={0}
-                    border={0}
-                    h="auto"
-                    w="auto"
-                    icon={<></>}
-                    _focusVisible={{
-                      border: "0 !important",
-                    }}
-                    onChange={handleStatusFilter}
+                    onClick={() => handleSort("expire")}
+                    _hover={{ color: "#BEC2FF" }}
                   >
-                    <option></option>
-                    <option>active</option>
-                    <option>on_hold</option>
-                    <option>disabled</option>
-                    <option>limited</option>
-                    <option>expired</option>
-                  </Select>
+                    <span>
+                      {t("sortByExpire", { defaultValue: "Sort by Expire" })}
+                    </span>
+                    <Sort sort={filters.sort} column="expire" />
+                  </HStack>
                 </HStack>
-              </Th>
-              <Th
-                position="sticky"
-                top={top}
-                minW="100px"
-                cursor={"pointer"}
-                pr={0}
-                onClick={handleSort.bind(null, "used_traffic")}
+              </Box>
+
+              <Box
+                {...thBaseProps}
+                cursor="pointer"
+                onClick={() => handleSort("used_traffic")}
               >
-                <HStack>
+                <HStack spacing={1}>
                   <span>{t("usersTable.dataUsage")}</span>
                   <Sort sort={filters.sort} column="used_traffic" />
                 </HStack>
-              </Th>
-              <Th
-                position="sticky"
-                top={top}
-                minW="32px"
-                w="32px"
-                p={0}
-                cursor={"pointer"}
-              ></Th>
-            </Tr>
-          </Thead>
-          <Tbody>
-            {!useTable &&
-              users?.map((user, i) => {
-                return (
-                  <Fragment key={user.username}>
-                    <Tr
-                      onClick={toggleAccordion.bind(null, i)}
-                      cursor="pointer"
-                    >
-                      <Td
-                        borderBottom={0}
-                        minW="100px"
-                        pl={4}
-                        pr={4}
-                        maxW="calc(100vw - 50px - 32px - 100px - 48px)"
-                      >
-                        <div className="flex-status">
-                          <OnlineBadge lastOnline={user.online_at} />
-                          <Text isTruncated>{user.username}</Text>
-                        </div>
-                      </Td>
-                      <Td borderBottom={0} minW="50px" pl={0} pr={0}>
-                        <StatusBadge
-                          compact
-                          showDetail={false}
-                          expiryDate={user.expire}
-                          status={user.status}
-                        />
-                      </Td>
-                      <Td borderBottom={0} minW="100px" pr={0}>
-                        <UsageSliderCompact
-                          totalUsedTraffic={user.lifetime_used_traffic}
-                          dataLimitResetStrategy={
-                            user.data_limit_reset_strategy
-                          }
-                          used={user.used_traffic}
-                          total={user.data_limit}
-                          colorScheme={statusColors[user.status].bandWidthColor}
-                        />
-                      </Td>
-                      <Td p={0} borderBottom={0} w="32px" minW="32px">
-                        <AccordionArrowIcon
-                          color="gray.600"
-                          _dark={{
-                            color: "gray.400",
-                          }}
-                          transition="transform .2s ease-out"
-                          transform={
-                            selectedRow === i ? "rotate(180deg)" : "0deg"
-                          }
-                        />
-                      </Td>
-                    </Tr>
-                    <Tr
-                      className="collapsible"
-                      onClick={toggleAccordion.bind(null, i)}
-                    >
-                      <Td p={0} colSpan={4}>
-                        <AccordionItem border={0}>
-                          <AccordionButton display="none"></AccordionButton>
-                          <AccordionPanel
-                            border={0}
-                            cursor="pointer"
-                            px={6}
-                            py={3}
-                          >
-                            <VStack justifyContent="space-between" spacing="4">
-                              <VStack
-                                alignItems="flex-start"
-                                w="full"
-                                spacing={-1}
-                              >
-                                <Text
-                                  textTransform="capitalize"
-                                  fontSize="xs"
-                                  fontWeight="bold"
-                                  color="gray.600"
-                                  _dark={{
-                                    color: "gray.400",
-                                  }}
-                                >
-                                  {t("usersTable.dataUsage")}
-                                </Text>
-                                <Box width="full" minW="230px">
-                                  <UsageSlider
-                                    totalUsedTraffic={
-                                      user.lifetime_used_traffic
-                                    }
-                                    dataLimitResetStrategy={
-                                      user.data_limit_reset_strategy
-                                    }
-                                    used={user.used_traffic}
-                                    total={user.data_limit}
-                                    colorScheme={
-                                      statusColors[user.status].bandWidthColor
-                                    }
-                                  />
-                                </Box>
-                              </VStack>
-                              <HStack w="full" justifyContent="space-between">
-                                <Box width="full">
-                                  <StatusBadge
-                                    compact
-                                    expiryDate={user.expire}
-                                    status={user.status}
-                                  />
-                                  <OnlineStatus lastOnline={user.online_at} />
-                                </Box>
-                                <HStack>
-                                  <ActionButtons user={user} />
-                                  <Tooltip
-                                    label={t("userDialog.editUser")}
-                                    placement="top"
-                                  >
-                                    <IconButton
-                                      p="0 !important"
-                                      aria-label="Edit user"
-                                      bg="transparent"
-                                      _dark={{
-                                        _hover: {
-                                          bg: "gray.700",
-                                        },
-                                      }}
-                                      size={{
-                                        base: "sm",
-                                        md: "md",
-                                      }}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        onEditingUser(user);
-                                      }}
-                                    >
-                                      <EditIcon />
-                                    </IconButton>
-                                  </Tooltip>
-                                </HStack>
-                              </HStack>
-                            </VStack>
-                          </AccordionPanel>
-                        </AccordionItem>
-                      </Td>
-                    </Tr>
-                  </Fragment>
-                );
-              })}
-          </Tbody>
-        </Table>
-      </Accordion>
-      <Table
-        orientation="vertical"
-        display={{ base: "none", md: "table" }}
-        {...props}
-      >
-        <Thead zIndex="docked" position="relative">
-          <Tr>
-            <Th
-              position="sticky"
-              top={{ base: "unset", md: top }}
-              minW="140px"
-              cursor={"pointer"}
-              onClick={handleSort.bind(null, "username")}
-            >
-              <HStack>
-                <span>{t("username")}</span>
-                <Sort sort={filters.sort} column="username" />
-              </HStack>
-            </Th>
-            <Th
-              position="sticky"
-              top={{ base: "unset", md: top }}
-              width="400px"
-              minW="150px"
-              cursor={"pointer"}
-            >
-              <HStack position="relative" gap={"5px"}>
-                <Text
-                  _dark={{
-                    bg: "gray.750",
-                  }}
-                  _light={{
-                    bg: "#F9FAFB",
-                  }}
-                  userSelect="none"
-                  pointerEvents="none"
-                  zIndex={1}
-                >
-                  {t("usersTable.status")}
-                  {filters.status ? ": " + filters.status : ""}
+              </Box>
+
+              <Box {...thBaseProps} textAlign="right">
+                <Text as="span" srOnly>
+                  Actions
                 </Text>
-                <Text>/</Text>
-                <Sort sort={filters.sort} column="expire" />
-                <HStack onClick={handleSort.bind(null, "expire")}>
-                  <Text>Sort by expire</Text>
-                </HStack>
-                <Select
-                  fontSize="xs"
-                  fontWeight="extrabold"
-                  textTransform="uppercase"
-                  cursor="pointer"
-                  position={"absolute"}
-                  p={0}
-                  left={"-40px"}
-                  border={0}
-                  h="auto"
-                  w="auto"
-                  icon={<></>}
-                  _focusVisible={{
-                    border: "0 !important",
-                  }}
-                  value={filters.sort}
-                  onChange={handleStatusFilter}
-                >
-                  <option></option>
-                  <option>active</option>
-                  <option>on_hold</option>
-                  <option>disabled</option>
-                  <option>limited</option>
-                  <option>expired</option>
-                </Select>
-              </HStack>
-            </Th>
-            <Th
-              position="sticky"
-              top={{ base: "unset", md: top }}
-              width="350px"
-              minW="230px"
-              cursor={"pointer"}
-              onClick={handleSort.bind(null, "used_traffic")}
-            >
-              <HStack>
-                <span>{t("usersTable.dataUsage")}</span>
-                <Sort sort={filters.sort} column="used_traffic" />
-              </HStack>
-            </Th>
-            <Th
-              position="sticky"
-              top={{ base: "unset", md: top }}
-              width="200px"
-              minW="180px"
-            />
-          </Tr>
-        </Thead>
-        <Tbody>
-          {useTable &&
-            users?.map((user, i) => {
-              return (
-                <Tr
-                  key={user.username}
-                  className={classNames("interactive", {
-                    "last-row": i === users.length - 1,
-                  })}
-                  onClick={() => onEditingUser(user)}
-                >
-                  <Td minW="140px">
-                    <div className="flex-status">
-                      <OnlineBadge lastOnline={user.online_at} />
+              </Box>
+            </Box>
+          </Box>
+
+          <Box as="tbody" id="users-table-body">
+            {users?.map((user, idx) => (
+              <Box
+                as="tr"
+                key={user.username}
+                onClick={() => onEditingUser(user)}
+                cursor="pointer"
+                borderTop={idx === 0 ? "none" : "1px solid #D5DAE6"}
+                transition="background-color 120ms ease-out"
+                _hover={{ bg: "#EEF1F8" }}
+                _dark={{
+                  borderColor: "#454655",
+                  _hover: { bg: "#262A35" },
+                }}
+              >
+                <Box as="td" px={5} py={4} whiteSpace="nowrap">
+                  <HStack spacing={2.5}>
+                    <OnlineBadge lastOnline={user.online_at} />
+                    <Text
+                      as="span"
+                      fontSize="14px"
+                      lineHeight="20px"
+                      fontWeight="500"
+                      color="#141824"
+                      _dark={{ color: "#DFE2F1" }}
+                    >
                       {user.username}
-                      <OnlineStatus lastOnline={user.online_at} />
-                    </div>
-                  </Td>
-                  <Td width="400px" minW="150px">
-                    <StatusBadge
-                      expiryDate={user.expire}
-                      status={user.status}
-                    />
-                  </Td>
-                  <Td width="350px" minW="230px">
-                    <UsageSlider
-                      totalUsedTraffic={user.lifetime_used_traffic}
-                      dataLimitResetStrategy={user.data_limit_reset_strategy}
-                      used={user.used_traffic}
-                      total={user.data_limit}
-                      colorScheme={statusColors[user.status].bandWidthColor}
-                    />
-                  </Td>
-                  <Td width="200px" minW="180px">
-                    <ActionButtons user={user} />
-                  </Td>
-                </Tr>
-              );
-            })}
-          {users.length == 0 && (
-            <Tr>
-              <Td colSpan={4}>
-                <EmptySection isFiltered={isFiltered} />
-              </Td>
-            </Tr>
-          )}
-        </Tbody>
-      </Table>
+                    </Text>
+                    <OnlineStatus lastOnline={user.online_at} />
+                  </HStack>
+                </Box>
+
+                <Box as="td" px={5} py={4} whiteSpace="nowrap">
+                  <ModeBadges user={user} />
+                </Box>
+
+                <Box as="td" px={5} py={4} whiteSpace="nowrap">
+                  <StatusBadge
+                    expiryDate={user.expire}
+                    status={user.status}
+                  />
+                </Box>
+
+                <Box as="td" px={5} py={4} minW="256px">
+                  <UsageBar
+                    used={user.used_traffic}
+                    total={user.data_limit}
+                    dataLimitResetStrategy={user.data_limit_reset_strategy}
+                    totalUsedTraffic={user.lifetime_used_traffic}
+                  />
+                </Box>
+
+                <Box as="td" px={5} py={4} textAlign="right" whiteSpace="nowrap">
+                  <ActionButtons user={user} />
+                </Box>
+              </Box>
+            ))}
+
+            {users.length === 0 && (
+              <Box as="tr">
+                <Box as="td" colSpan={5}>
+                  <EmptySection isFiltered={isFiltered} />
+                </Box>
+              </Box>
+            )}
+          </Box>
+        </Box>
+      </Box>
+
       <Pagination />
-    </Box>
+    </Flex>
   );
 };
 
@@ -636,124 +459,120 @@ type ActionButtonsProps = {
   user: User;
 };
 
+const actionBtnProps = {
+  as: "button" as const,
+  type: "button" as const,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  p: "6px",
+  borderRadius: "8px",
+  color: "#4A5065",
+  transition: "all 120ms ease-out",
+  _hover: {
+    color: "#141824",
+    bg: "#E2E7F2",
+  },
+  _dark: {
+    color: "#C6C5D7",
+    _hover: {
+      color: "#DFE2F1",
+      bg: "#353945",
+    },
+  },
+};
+
 const ActionButtons: FC<ActionButtonsProps> = ({ user }) => {
   const { setQRCode, setSubLink } = useDashboard();
-
   const proxyLinks = user.links.join("\r\n");
+  const [copied, setCopied] = useState<[number, boolean]>([-1, false]);
 
-  const [copied, setCopied] = useState([-1, false]);
   useEffect(() => {
     if (copied[1]) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         setCopied([-1, false]);
       }, 1000);
+      return () => clearTimeout(timer);
     }
   }, [copied]);
+
+  const subUrl = user.subscription_url.startsWith("/")
+    ? window.location.origin + user.subscription_url
+    : user.subscription_url;
+
   return (
     <HStack
+      spacing={1}
       justifyContent="flex-end"
+      display="inline-flex"
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
       }}
     >
-      <CopyToClipboard
-        text={
-          user.subscription_url.startsWith("/")
-            ? window.location.origin + user.subscription_url
-            : user.subscription_url
-        }
-        onCopy={() => {
-          setCopied([0, true]);
-        }}
-      >
-        <div>
+      <CopyToClipboard text={subUrl} onCopy={() => setCopied([0, true])}>
+        <span>
           <Tooltip
             label={
-              copied[0] == 0 && copied[1]
-                ? t("usersTable.copied")
-                : t("usersTable.copyLink")
+              copied[0] === 0 && copied[1]
+                ? i18nT("usersTable.copied")
+                : i18nT("usersTable.copyLink")
             }
             placement="top"
           >
-            <IconButton
-              p="0 !important"
-              aria-label="copy subscription link"
-              bg="transparent"
-              _dark={{
-                _hover: {
-                  bg: "gray.700",
-                },
-              }}
-              size={{
-                base: "sm",
-                md: "md",
-              }}
+            <Box
+              aria-label={`Copy subscription link for ${user.username}`}
+              {...actionBtnProps}
             >
-              {copied[0] == 0 && copied[1] ? (
-                <CopiedIcon />
+              {copied[0] === 0 && copied[1] ? (
+                <Box as="span" color="#4EDEA3" display="inline-flex">
+                  <MaterialIcon name="check" size={18} />
+                </Box>
               ) : (
-                <SubscriptionLinkIcon />
+                <MaterialIcon name="link" size={18} />
               )}
-            </IconButton>
+            </Box>
           </Tooltip>
-        </div>
+        </span>
       </CopyToClipboard>
-      <CopyToClipboard
-        text={proxyLinks}
-        onCopy={() => {
-          setCopied([1, true]);
-        }}
-      >
-        <div>
+
+      <CopyToClipboard text={proxyLinks} onCopy={() => setCopied([1, true])}>
+        <span>
           <Tooltip
             label={
-              copied[0] == 1 && copied[1]
-                ? t("usersTable.copied")
-                : t("usersTable.copyConfigs")
+              copied[0] === 1 && copied[1]
+                ? i18nT("usersTable.copied")
+                : i18nT("usersTable.copyConfigs")
             }
             placement="top"
           >
-            <IconButton
-              p="0 !important"
-              aria-label="copy configs"
-              bg="transparent"
-              _dark={{
-                _hover: {
-                  bg: "gray.700",
-                },
-              }}
-              size={{
-                base: "sm",
-                md: "md",
-              }}
+            <Box
+              aria-label={`Copy config for ${user.username}`}
+              {...actionBtnProps}
             >
-              {copied[0] == 1 && copied[1] ? <CopiedIcon /> : <CopyIcon />}
-            </IconButton>
+              {copied[0] === 1 && copied[1] ? (
+                <Box as="span" color="#4EDEA3" display="inline-flex">
+                  <MaterialIcon name="check" size={18} />
+                </Box>
+              ) : (
+                <MaterialIcon name="content_copy" size={18} />
+              )}
+            </Box>
           </Tooltip>
-        </div>
+        </span>
       </CopyToClipboard>
+
       <Tooltip label="QR Code" placement="top">
-        <IconButton
-          p="0 !important"
-          aria-label="qr code"
-          bg="transparent"
-          _dark={{
-            _hover: {
-              bg: "gray.700",
-            },
-          }}
-          size={{
-            base: "sm",
-            md: "md",
-          }}
+        <Box
+          aria-label={`Show QR code for ${user.username}`}
           onClick={() => {
             setQRCode(user.links);
             setSubLink(user.subscription_url);
           }}
+          {...actionBtnProps}
         >
-          <QRIcon />
-        </IconButton>
+          <MaterialIcon name="qr_code_2" size={18} />
+        </Box>
       </Tooltip>
     </HStack>
   );
@@ -766,40 +585,46 @@ type EmptySectionProps = {
 const EmptySection: FC<EmptySectionProps> = ({ isFiltered }) => {
   const { onCreateUser } = useDashboard();
   return (
-    <Box
-      padding="5"
-      py="8"
-      display="flex"
+    <Flex
+      p={5}
+      py={10}
       alignItems="center"
-      flexDirection="column"
+      direction="column"
       gap={4}
       w="full"
     >
       <EmptySectionIcon
-        maxHeight="200px"
-        maxWidth="200px"
+        maxHeight="180px"
+        maxWidth="180px"
         _dark={{
           'path[fill="#fff"]': {
-            fill: "gray.800",
+            fill: "#171B26",
           },
           'path[fill="#f2f2f2"], path[fill="#e6e6e6"], path[fill="#ccc"]': {
-            fill: "gray.700",
+            fill: "#262A35",
           },
           'circle[fill="#3182CE"]': {
-            fill: "primary.300",
+            fill: "#5865F2",
           },
         }}
         _light={{
           'path[fill="#f2f2f2"], path[fill="#e6e6e6"], path[fill="#ccc"]': {
-            fill: "gray.300",
+            fill: "#D5DAE6",
           },
           'circle[fill="#3182CE"]': {
-            fill: "primary.500",
+            fill: "#5865F2",
           },
         }}
       />
-      <Text fontWeight="medium" color="gray.600" _dark={{ color: "gray.400" }}>
-        {isFiltered ? t("usersTable.noUserMatched") : t("usersTable.noUser")}
+      <Text
+        fontWeight="500"
+        fontSize="14px"
+        color="#4A5065"
+        _dark={{ color: "#C6C5D7" }}
+      >
+        {isFiltered
+          ? i18nT("usersTable.noUserMatched")
+          : i18nT("usersTable.noUser")}
       </Text>
       {!isFiltered && (
         <Button
@@ -807,9 +632,9 @@ const EmptySection: FC<EmptySectionProps> = ({ isFiltered }) => {
           colorScheme="primary"
           onClick={() => onCreateUser(true)}
         >
-          {t("createUser")}
+          {i18nT("createUser")}
         </Button>
       )}
-    </Box>
+    </Flex>
   );
 };

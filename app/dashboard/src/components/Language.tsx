@@ -1,72 +1,67 @@
 import {
-  chakra,
-  IconButton,
+  Box,
   Menu,
   MenuButton,
   MenuItem,
   MenuList,
 } from "@chakra-ui/react";
-import { LanguageIcon } from "@heroicons/react/24/outline";
 import { FC, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { MaterialIcon } from "./MaterialIcon";
 
 type HeaderProps = {
   actions?: ReactNode;
 };
 
-const LangIcon = chakra(LanguageIcon, {
-  baseStyle: {
-    w: 4,
-    h: 4,
-  },
-});
-
-export const Language: FC<HeaderProps> = ({ actions }) => {
+export const Language: FC<HeaderProps> = () => {
   const { i18n } = useTranslation();
 
-  var changeLanguage = (lang: string) => {
+  const changeLanguage = (lang: string) => {
     i18n.changeLanguage(lang);
   };
 
   return (
     <Menu placement="bottom-end">
       <MenuButton
-        as={IconButton}
-        size="sm"
-        variant="outline"
-        icon={<LangIcon />}
-        position="relative"
-      />
-      <MenuList minW="100px" zIndex={9999}>
-        <MenuItem
-          maxW="100px"
-          fontSize="sm"
-          onClick={() => changeLanguage("en")}
-        >
-          English
-        </MenuItem>
-        <MenuItem
-          maxW="100px"
-          fontSize="sm"
-          onClick={() => changeLanguage("fa")}
-        >
-          فارسی
-        </MenuItem>
-        <MenuItem
-          maxW="100px"
-          fontSize="sm"
-          onClick={() => changeLanguage("zh-cn")}
-        >
-          简体中文
-        </MenuItem>
-        <MenuItem
-          maxW="100px"
-          fontSize="sm"
-          onClick={() => changeLanguage("ru")}
-        >
-          Русский
-        </MenuItem>
+        as={Box}
+        role="button"
+        tabIndex={0}
+        aria-label="Change language"
+        display="inline-flex"
+        alignItems="center"
+        justifyContent="center"
+        w="36px"
+        h="36px"
+        borderRadius="8px"
+        cursor="pointer"
+        bg="#FFFFFF"
+        border="1px solid #D5DAE6"
+        color="#4A5065"
+        transition="all 120ms ease-out"
+        _hover={{ bg: "#EEF1F8", color: "#141824" }}
+        _dark={{
+          bg: "#1B1F2A",
+          borderColor: "#454655",
+          color: "#C6C5D7",
+          _hover: { bg: "#262A35", color: "#DFE2F1" },
+        }}
+      >
+        <FlexCenter>
+          <MaterialIcon name="translate" size={18} />
+        </FlexCenter>
+      </MenuButton>
+      <MenuList minW="130px" zIndex={9999}>
+        <MenuItem onClick={() => changeLanguage("en")}>English</MenuItem>
+        <MenuItem onClick={() => changeLanguage("fa")}>فارسی</MenuItem>
+        <MenuItem onClick={() => changeLanguage("zh-cn")}>简体中文</MenuItem>
+        <MenuItem onClick={() => changeLanguage("ru")}>Русский</MenuItem>
       </MenuList>
     </Menu>
   );
 };
+
+const FlexCenter: FC<{ children: ReactNode }> = ({ children }) => (
+  <Box display="inline-flex" alignItems="center" justifyContent="center">
+    {children}
+  </Box>
+);
