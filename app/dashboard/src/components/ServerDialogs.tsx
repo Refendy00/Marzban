@@ -1,21 +1,16 @@
 import {
   Alert,
   AlertIcon,
-  Badge,
   Box,
   Button,
-  Divider,
   Flex,
-  FormControl,
-  FormHelperText,
-  FormLabel,
+  Grid,
+  GridItem,
   HStack,
   Modal,
   ModalBody,
-  ModalCloseButton,
   ModalContent,
   ModalFooter,
-  ModalHeader,
   ModalOverlay,
   SimpleGrid,
   Spinner,
@@ -134,48 +129,304 @@ const formatDateTime = (value?: string | null) => {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 };
 
-const StatCard: FC<{ label: string; value: ReactNode; hint?: string }> = ({
-  label,
-  value,
-  hint,
-}) => (
-  <Box
-    borderWidth="1px"
-    borderRadius="lg"
-    p={4}
-    bg="blackAlpha.50"
-    _dark={{ bg: "whiteAlpha.50" }}
+const formatTimeOnly = (value?: string | null) => {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+};
+
+const formatDateOnly = (value?: string | null) => {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString("id-ID");
+};
+
+const modalShellProps = {
+  mx: 3,
+  maxW: "896px",
+  bg: "#FFFFFF",
+  border: "1px solid #D5DAE6",
+  borderRadius: "16px",
+  overflow: "hidden",
+  boxShadow: "0 20px 50px rgba(20, 24, 36, 0.18)",
+  _dark: {
+    bg: "#1B1F2A",
+    borderColor: "#32384A",
+    boxShadow: "0 20px 50px rgba(0, 0, 0, 0.55)",
+  },
+};
+
+const subCardProps = {
+  bg: "#F7F8FC",
+  border: "1px solid #D5DAE6",
+  borderRadius: "12px",
+  _dark: {
+    bg: "#171B26",
+    borderColor: "#32384A",
+  },
+};
+
+const secondaryBtnProps = {
+  h: "36px",
+  px: 3.5,
+  fontSize: "13px",
+  fontWeight: "600",
+  borderRadius: "8px",
+  bg: "#FFFFFF",
+  border: "1px solid #D5DAE6",
+  color: "#4A5065",
+  transition: "all 120ms ease-out",
+  _hover: { bg: "#EEF1F8", color: "#141824" },
+  _dark: {
+    bg: "#1B1F2A",
+    borderColor: "#32384A",
+    color: "#C6C5D7",
+    _hover: { bg: "#262A35", color: "#DFE2F1" },
+  },
+};
+
+const refreshBtnProps = {
+  h: "36px",
+  px: 4,
+  fontSize: "14px",
+  fontWeight: "600",
+  borderRadius: "8px",
+  bg: "#EEF1F8",
+  border: "1px solid #D5DAE6",
+  color: "#141824",
+  transition: "all 120ms ease-out",
+  _hover: { bg: "#E2E6F0" },
+  _dark: {
+    bg: "#262A35",
+    borderColor: "#32384A",
+    color: "#DFE2F1",
+    _hover: { bg: "#353945" },
+  },
+};
+
+type StatusTone = "success" | "primary" | "neutral" | "error";
+
+const iconBoxTone = (tone: StatusTone) => {
+  switch (tone) {
+    case "success":
+      return {
+        bg: "#DCFCE7",
+        color: "#15803D",
+        _dark: { bg: "#005236", color: "#6FFBBE" },
+      };
+    case "error":
+      return {
+        bg: "#FEE2E2",
+        color: "#B91C1C",
+        _dark: { bg: "#93000A", color: "#FFDAD6" },
+      };
+    case "primary":
+      return {
+        bg: "#EEF1FF",
+        color: "#4338CA",
+        _dark: { bg: "#3F447D", color: "#AEB4F4" },
+      };
+    default:
+      return {
+        bg: "#EEF1F8",
+        color: "#4A5065",
+        _dark: { bg: "#262A35", color: "#C6C5D7" },
+      };
+  }
+};
+
+const CompactStatCard: FC<{
+  icon: string;
+  tone: StatusTone;
+  label: string;
+  value: ReactNode;
+  subtext?: string | null;
+}> = ({ icon, tone, label, value, subtext }) => (
+  <Flex
+    {...subCardProps}
+    px="14px"
+    py="10px"
+    align="center"
+    gap={3}
+    h="full"
+    minW={0}
   >
-    <Text fontSize="xs" color="gray.500" textTransform="uppercase">
-      {label}
-    </Text>
-    <Box fontSize="xl" fontWeight="bold" mt={1}>
-      {value}
-    </Box>
-    {hint && (
-      <Text fontSize="sm" color="gray.500" mt={1}>
-        {hint}
+    <Flex
+      w="32px"
+      h="32px"
+      borderRadius="8px"
+      align="center"
+      justify="center"
+      flexShrink={0}
+      {...iconBoxTone(tone)}
+    >
+      <MaterialIcon name={icon} size={18} />
+    </Flex>
+    <Flex direction="column" minW={0}>
+      <Text
+        fontSize="11px"
+        lineHeight="14px"
+        letterSpacing="0.5px"
+        fontWeight="600"
+        textTransform="uppercase"
+        color="#687086"
+        _dark={{ color: "#8F8FA0" }}
+      >
+        {label}
       </Text>
-    )}
-  </Box>
+      <Box
+        fontSize="15px"
+        lineHeight="22px"
+        fontWeight="600"
+        color="#141824"
+        _dark={{ color: "#DFE2F1" }}
+        className="tabular-nums"
+        noOfLines={1}
+      >
+        {value}
+      </Box>
+      {subtext && (
+        <Text
+          fontSize="12px"
+          lineHeight="16px"
+          color="#687086"
+          _dark={{ color: "#8F8FA0" }}
+          className="tabular-nums"
+          noOfLines={1}
+        >
+          {subtext}
+        </Text>
+      )}
+    </Flex>
+  </Flex>
 );
 
-const Section: FC<{ title: string; children: ReactNode }> = ({
-  title,
-  children,
-}) => (
-  <Box>
-    <Text fontWeight="semibold" mb={3}>
-      {title}
-    </Text>
-    {children}
-  </Box>
-);
+const StatusPill: FC<{
+  label: string;
+  variant: "online" | "restarting" | "offline" | "neutral";
+}> = ({ label, variant }) => {
+  const styles =
+    variant === "online"
+      ? {
+          bg: "#DCFCE7",
+          color: "#15803D",
+          _dark: { bg: "#005236", color: "#6FFBBE" },
+        }
+      : variant === "restarting"
+      ? {
+          bg: "#FFEDD5",
+          color: "#C2410C",
+          _dark: { bg: "#BB5A00", color: "#FFFDFF" },
+        }
+      : variant === "offline"
+      ? {
+          bg: "#FEE2E2",
+          color: "#B91C1C",
+          _dark: { bg: "#93000A", color: "#FFDAD6" },
+        }
+      : {
+          bg: "#EEF1F8",
+          color: "#4A5065",
+          _dark: { bg: "#262A35", color: "#C6C5D7" },
+        };
 
-const EmptyText: FC<{ children: ReactNode }> = ({ children }) => (
-  <Text color="gray.500" fontSize="sm">
-    {children}
-  </Text>
+  return (
+    <Box
+      as="span"
+      display="inline-flex"
+      alignItems="center"
+      px={2.5}
+      py="2px"
+      borderRadius="full"
+      fontSize="11px"
+      lineHeight="14px"
+      letterSpacing="0.5px"
+      fontWeight="600"
+      textTransform="uppercase"
+      {...styles}
+    >
+      {label}
+    </Box>
+  );
+};
+
+const ModalTopHeader: FC<{
+  icon: string;
+  title: string;
+  statusPill?: ReactNode;
+  onClose: () => void;
+}> = ({ icon, title, statusPill, onClose }) => (
+  <Flex
+    px={6}
+    py={4}
+    align="center"
+    justify="space-between"
+    gap={4}
+    borderBottom="1px solid #D5DAE6"
+    _dark={{ borderColor: "#32384A" }}
+  >
+    <HStack spacing={3}>
+      <Flex
+        w="36px"
+        h="36px"
+        borderRadius="8px"
+        align="center"
+        justify="center"
+        flexShrink={0}
+        bg="#EEF1FF"
+        color="#4338CA"
+        _dark={{ bg: "#3F447D", color: "#AEB4F4" }}
+      >
+        <MaterialIcon name={icon} size={20} />
+      </Flex>
+      <HStack spacing={2.5}>
+        <Text
+          fontFamily="heading"
+          fontSize="18px"
+          lineHeight="24px"
+          fontWeight="600"
+          color="#141824"
+          _dark={{ color: "#DFE2F1" }}
+        >
+          {title}
+        </Text>
+        {statusPill}
+      </HStack>
+    </HStack>
+
+    <Box
+      as="button"
+      type="button"
+      aria-label="Tutup modal"
+      onClick={onClose}
+      display="inline-flex"
+      alignItems="center"
+      justifyContent="center"
+      w="36px"
+      h="36px"
+      borderRadius="8px"
+      bg="#F3F5FA"
+      border="1px solid #D5DAE6"
+      color="#4A5065"
+      transition="all 120ms ease-out"
+      _hover={{ bg: "#E5E9F2", color: "#141824" }}
+      _dark={{
+        bg: "#262A35",
+        borderColor: "#32384A",
+        color: "#C6C5D7",
+        _hover: { bg: "#353945", color: "#DFE2F1" },
+      }}
+    >
+      <MaterialIcon name="close" size={18} />
+    </Box>
+  </Flex>
 );
 
 export const SSHServerDialog: FC = () => {
@@ -275,205 +526,430 @@ export const SSHServerDialog: FC = () => {
     ["Internal API", data?.listeners.internal_api],
   ].filter(([, value]) => value);
 
+  const startedTime = formatTimeOnly(data?.started_at);
+  const startedDate = formatDateOnly(data?.started_at);
+
   return (
     <Modal
       isOpen={isShowingSSHServer}
       onClose={() => onShowingSSHServer(false)}
       size="4xl"
       scrollBehavior="inside"
+      isCentered
     >
-      <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
-      <ModalContent mx="3">
-        <ModalHeader>
-          <HStack>
-            <MaterialIcon name="terminal" size={22} />
-            <Text>SSH Server</Text>
-            {data && (
-              <Badge colorScheme={data.online ? "green" : "red"}>
-                {data.online ? "Online" : "Offline"}
-              </Badge>
-            )}
-          </HStack>
-        </ModalHeader>
-        <ModalCloseButton />
-        <ModalBody>
+      <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(8px)" />
+      <ModalContent {...modalShellProps}>
+        <ModalTopHeader
+          icon="terminal"
+          title="SSH Server"
+          statusPill={
+            data ? (
+              <StatusPill
+                label={data.online ? "Online" : "Offline"}
+                variant={data.online ? "online" : "offline"}
+              />
+            ) : null
+          }
+          onClose={() => onShowingSSHServer(false)}
+        />
+
+        <ModalBody p={6}>
           {loading && !data ? (
-            <Flex justify="center" py={10}>
-              <Spinner />
+            <Flex justify="center" py={12}>
+              <Spinner color="#5865F2" />
             </Flex>
           ) : (
-            <VStack align="stretch" spacing={6}>
+            <VStack align="stretch" spacing={5}>
               {error && (
-                <Alert status="error" borderRadius="md">
+                <Alert status="error" borderRadius="10px">
                   <AlertIcon />
                   {error}
                 </Alert>
               )}
               {data && !data.online && (
-                <Alert status="warning" borderRadius="md">
+                <Alert status="warning" borderRadius="10px">
                   <AlertIcon />
                   {data.error || "SSH service tidak merespons."}
                 </Alert>
               )}
 
-              <SimpleGrid columns={{ base: 2, md: 4 }} spacing={3}>
-                <StatCard
+              {/* Compact Short 4-Card Status Strip */}
+              <SimpleGrid columns={{ base: 2, lg: 4 }} spacing={3}>
+                <CompactStatCard
+                  icon={data?.online ? "check_circle" : "error"}
+                  tone={data?.online ? "success" : "error"}
                   label="Status"
                   value={data?.online ? "Online" : "Offline"}
-                  hint={data?.started_at ? `Sejak ${formatDateTime(data.started_at)}` : undefined}
+                  subtext={startedTime ? `Sejak ${startedTime}` : undefined}
                 />
-                <StatCard
+                <CompactStatCard
+                  icon="schedule"
+                  tone="primary"
                   label="Uptime"
                   value={formatDuration(data?.uptime_seconds || 0)}
+                  subtext={startedDate}
                 />
-                <StatCard
-                  label="Sesi online"
+                <CompactStatCard
+                  icon="group"
+                  tone="primary"
+                  label="Sesi Online"
                   value={data?.sessions.total || 0}
-                  hint={`${data?.sessions.users.length || 0} user`}
+                  subtext={`${data?.sessions.users.length || 0} user aktif`}
                 />
-                <StatCard
-                  label="IP diblokir"
+                <CompactStatCard
+                  icon="shield"
+                  tone="neutral"
+                  label="IP Diblokir"
                   value={data?.auth.blocked.length || 0}
-                  hint="Gagal login berulang"
+                  subtext="Gagal login berulang"
                 />
               </SimpleGrid>
 
-              <Section title="Listener">
-                {listeners.length ? (
-                  <VStack align="stretch" spacing={2}>
-                    {listeners.map(([label, value]) => (
-                      <Flex key={label} justify="space-between" gap={4}>
-                        <Text color="gray.500">{label}</Text>
-                        <Text fontFamily="mono" textAlign="right">
-                          {value}
-                        </Text>
-                      </Flex>
-                    ))}
-                  </VStack>
-                ) : (
-                  <EmptyText>
-                    Listener tidak bisa dibaca saat SSH service offline.
-                  </EmptyText>
-                )}
-              </Section>
-
-              <Divider />
-
-              <Section title="Sesi online">
-                {data?.sessions.users.length ? (
-                  <VStack align="stretch" spacing={3}>
-                    {data.sessions.users.map((user) => (
-                      <Box key={user.username} borderWidth="1px" borderRadius="lg" p={4}>
-                        <Flex justify="space-between" align="center" gap={3} wrap="wrap">
-                          <Box>
-                            <Text fontWeight="semibold">{user.username}</Text>
-                            <Text fontSize="sm" color="gray.500">
-                              {user.total} sesi · pending {formatBytes(user.pending_bytes)}
-                            </Text>
-                          </Box>
-                          <Button
-                            size="sm"
-                            colorScheme="red"
-                            variant="outline"
-                            isLoading={kicking === user.username}
-                            onClick={() => kickUser(user.username)}
+              {/* Listener & Security 2-Column Grid */}
+              <SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
+                {/* Listener Card */}
+                <Box {...subCardProps} p={4}>
+                  <Text
+                    fontSize="15px"
+                    fontWeight="600"
+                    lineHeight="22px"
+                    color="#141824"
+                    _dark={{ color: "#DFE2F1" }}
+                    mb={3}
+                  >
+                    Listener
+                  </Text>
+                  {listeners.length ? (
+                    <VStack align="stretch" spacing={2.5}>
+                      {listeners.map(([label, value]) => (
+                        <Flex
+                          key={label}
+                          justify="space-between"
+                          align="center"
+                          gap={4}
+                        >
+                          <Text
+                            fontSize="12px"
+                            color="#4A5065"
+                            _dark={{ color: "#C6C5D7" }}
                           >
-                            Kick
-                          </Button>
-                        </Flex>
-                        <VStack align="stretch" spacing={1} mt={3}>
-                          {user.sessions.map((session) => (
-                            <Flex
-                              key={session.id}
-                              justify="space-between"
-                              gap={3}
-                              fontSize="sm"
-                              wrap="wrap"
-                            >
-                              <Text fontFamily="mono">{session.remote_addr || "-"}</Text>
-                              <Text color="gray.500">
-                                {formatDateTime(session.connected_at)} · maks {session.max_ip} sesi
-                              </Text>
-                            </Flex>
-                          ))}
-                        </VStack>
-                      </Box>
-                    ))}
-                  </VStack>
-                ) : (
-                  <EmptyText>Tidak ada sesi SSH yang sedang online.</EmptyText>
-                )}
-              </Section>
-
-              <Divider />
-
-              <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6}>
-                <Section title="Keamanan login">
-                  <Text fontSize="sm">
-                    Maksimal {data?.auth.max_failed_per_minute || 5} gagal login
-                    dalam {data?.auth.window_seconds || 60} detik, lalu IP
-                    diblokir {formatDuration(data?.auth.block_seconds || 600)}.
-                  </Text>
-                  <Text fontSize="sm" color="gray.500" mt={2}>
-                    Default akun SSH baru: maks 2 sesi. Nilai akhirnya tetap
-                    diatur per user.
-                  </Text>
-                  {data?.auth.blocked.length ? (
-                    <VStack align="stretch" spacing={1} mt={3}>
-                      {data.auth.blocked.map((blocked) => (
-                        <Flex key={blocked.ip} justify="space-between" fontSize="sm">
-                          <Text fontFamily="mono">{blocked.ip}</Text>
-                          <Text color="gray.500">
-                            sisa {formatDuration(blocked.remaining_seconds)}
+                            {label}
+                          </Text>
+                          <Text
+                            fontFamily="mono"
+                            fontSize="12px"
+                            fontWeight="500"
+                            color="#141824"
+                            _dark={{ color: "#DFE2F1" }}
+                            className="tabular-nums"
+                            textAlign="right"
+                          >
+                            {value}
                           </Text>
                         </Flex>
                       ))}
                     </VStack>
                   ) : (
-                    <EmptyText>Tidak ada IP yang sedang diblokir.</EmptyText>
+                    <Text
+                      fontSize="12px"
+                      color="#687086"
+                      _dark={{ color: "#8F8FA0" }}
+                    >
+                      Listener tidak bisa dibaca saat SSH service offline.
+                    </Text>
                   )}
-                </Section>
+                </Box>
 
-                <Section title="Banner SSH">
-                  <FormControl>
-                    <FormLabel srOnly>Banner SSH</FormLabel>
-                    <Textarea
-                      value={banner}
-                      maxLength={4096}
-                      rows={5}
-                      placeholder="Selamat datang di Bvpn"
-                      isDisabled={!data?.online}
-                      onChange={(event) => {
-                        setBanner(event.target.value);
-                        setBannerDirty(true);
-                      }}
-                    />
-                    <FormHelperText>
-                      Maksimal 4096 karakter. Berlaku untuk koneksi berikutnya,
-                      tanpa restart service.
-                    </FormHelperText>
-                  </FormControl>
+                {/* Sesi Online & Keamanan Login */}
+                <VStack align="stretch" spacing={4}>
+                  <Box {...subCardProps} p={4}>
+                    <Text
+                      fontSize="15px"
+                      fontWeight="600"
+                      lineHeight="22px"
+                      color="#141824"
+                      _dark={{ color: "#DFE2F1" }}
+                      mb={1.5}
+                    >
+                      Sesi online
+                    </Text>
+                    {data?.sessions.users.length ? (
+                      <VStack align="stretch" spacing={2.5} mt={2}>
+                        {data.sessions.users.map((user) => (
+                          <Box
+                            key={user.username}
+                            p={3}
+                            borderRadius="8px"
+                            bg="#FFFFFF"
+                            border="1px solid #D5DAE6"
+                            _dark={{ bg: "#1B1F2A", borderColor: "#32384A" }}
+                          >
+                            <Flex
+                              justify="space-between"
+                              align="center"
+                              gap={2}
+                              wrap="wrap"
+                            >
+                              <Box>
+                                <Text
+                                  fontSize="13px"
+                                  fontWeight="600"
+                                  color="#141824"
+                                  _dark={{ color: "#DFE2F1" }}
+                                >
+                                  {user.username}
+                                </Text>
+                                <Text
+                                  fontSize="12px"
+                                  color="#687086"
+                                  _dark={{ color: "#8F8FA0" }}
+                                >
+                                  {user.total} sesi · pending{" "}
+                                  {formatBytes(user.pending_bytes)}
+                                </Text>
+                              </Box>
+                              <Button
+                                size="xs"
+                                px={2.5}
+                                borderRadius="6px"
+                                bg="#FEE2E2"
+                                color="#B91C1C"
+                                _hover={{ bg: "#FECACA" }}
+                                _dark={{
+                                  bg: "#93000A",
+                                  color: "#FFDAD6",
+                                  _hover: { bg: "#B31922" },
+                                }}
+                                isLoading={kicking === user.username}
+                                onClick={() => kickUser(user.username)}
+                              >
+                                Kick
+                              </Button>
+                            </Flex>
+                            {user.sessions.length > 0 && (
+                              <VStack align="stretch" spacing={1} mt={2}>
+                                {user.sessions.map((session) => (
+                                  <Flex
+                                    key={session.id}
+                                    justify="space-between"
+                                    gap={2}
+                                    fontSize="11px"
+                                    wrap="wrap"
+                                  >
+                                    <Text
+                                      fontFamily="mono"
+                                      color="#141824"
+                                      _dark={{ color: "#C6C5D7" }}
+                                    >
+                                      {session.remote_addr || "-"}
+                                    </Text>
+                                    <Text
+                                      color="#687086"
+                                      _dark={{ color: "#8F8FA0" }}
+                                    >
+                                      {formatDateTime(session.connected_at)} ·
+                                      maks {session.max_ip} sesi
+                                    </Text>
+                                  </Flex>
+                                ))}
+                              </VStack>
+                            )}
+                          </Box>
+                        ))}
+                      </VStack>
+                    ) : (
+                      <Text
+                        fontSize="12px"
+                        color="#687086"
+                        _dark={{ color: "#8F8FA0" }}
+                      >
+                        Tidak ada sesi SSH yang sedang online.
+                      </Text>
+                    )}
+                  </Box>
+
+                  <Box {...subCardProps} p={4}>
+                    <Text
+                      fontSize="15px"
+                      fontWeight="600"
+                      lineHeight="22px"
+                      color="#141824"
+                      _dark={{ color: "#DFE2F1" }}
+                      mb={1.5}
+                    >
+                      Keamanan login
+                    </Text>
+                    <Text
+                      fontSize="12px"
+                      lineHeight="16px"
+                      color="#4A5065"
+                      _dark={{ color: "#C6C5D7" }}
+                    >
+                      Maksimal {data?.auth.max_failed_per_minute || 5} gagal
+                      login dalam {data?.auth.window_seconds || 60} detik, lalu
+                      IP diblokir {formatDuration(data?.auth.block_seconds || 600)}.
+                    </Text>
+                    {data?.auth.blocked.length ? (
+                      <VStack align="stretch" spacing={1.5} mt={2}>
+                        <Text
+                          fontSize="12px"
+                          color="#687086"
+                          _dark={{ color: "#8F8FA0" }}
+                        >
+                          Default akun SSH baru: maks 2 sesi.
+                        </Text>
+                        {data.auth.blocked.map((blocked) => (
+                          <Flex
+                            key={blocked.ip}
+                            justify="space-between"
+                            fontSize="12px"
+                          >
+                            <Text
+                              fontFamily="mono"
+                              color="#141824"
+                              _dark={{ color: "#DFE2F1" }}
+                            >
+                              {blocked.ip}
+                            </Text>
+                            <Text
+                              color="#687086"
+                              _dark={{ color: "#8F8FA0" }}
+                            >
+                              sisa {formatDuration(blocked.remaining_seconds)}
+                            </Text>
+                          </Flex>
+                        ))}
+                      </VStack>
+                    ) : (
+                      <Text
+                        fontSize="12px"
+                        lineHeight="16px"
+                        color="#687086"
+                        _dark={{ color: "#8F8FA0" }}
+                        mt={1.5}
+                      >
+                        Default akun SSH baru: maks 2 sesi. Tidak ada IP yang
+                        sedang diblokir.
+                      </Text>
+                    )}
+                  </Box>
+                </VStack>
+              </SimpleGrid>
+
+              {/* Banner SSH Section */}
+              <Box {...subCardProps} p={4}>
+                <Flex
+                  justify="space-between"
+                  align="center"
+                  gap={2}
+                  wrap="wrap"
+                  mb={2.5}
+                >
+                  <Text
+                    fontSize="15px"
+                    fontWeight="600"
+                    lineHeight="22px"
+                    color="#141824"
+                    _dark={{ color: "#DFE2F1" }}
+                  >
+                    Banner SSH
+                  </Text>
+                  <Text
+                    fontSize="12px"
+                    color="#687086"
+                    _dark={{ color: "#8F8FA0" }}
+                  >
+                    Maksimal 4096 karakter. Berlaku tanpa restart service.
+                  </Text>
+                </Flex>
+
+                <Textarea
+                  value={banner}
+                  maxLength={4096}
+                  rows={3}
+                  placeholder="Selamat datang di Bvpn"
+                  isDisabled={!data?.online}
+                  aria-label="Banner SSH HTML"
+                  fontFamily="mono"
+                  fontSize="12px"
+                  lineHeight="16px"
+                  p={3}
+                  borderRadius="8px"
+                  bg="#FFFFFF"
+                  borderColor="#D5DAE6"
+                  color="#141824"
+                  _focus={{
+                    borderColor: "#5865F2",
+                    boxShadow: "0 0 0 1px #5865F2",
+                  }}
+                  _dark={{
+                    bg: "#0A0E18",
+                    borderColor: "#32384A",
+                    color: "#DFE2F1",
+                    _focus: {
+                      borderColor: "#BEC2FF",
+                      boxShadow: "0 0 0 1px #BEC2FF",
+                    },
+                  }}
+                  onChange={(event) => {
+                    setBanner(event.target.value);
+                    setBannerDirty(true);
+                  }}
+                />
+
+                <Flex justify="flex-end" mt={2.5}>
                   <Button
-                    mt={3}
-                    colorScheme="blue"
+                    h="32px"
+                    px={3.5}
+                    fontSize="12px"
+                    fontWeight="600"
+                    letterSpacing="0.4px"
+                    borderRadius="8px"
+                    bg="#EEF1FF"
+                    color="#4338CA"
+                    _hover={{ bg: "#5865F2", color: "#FFFDFF" }}
+                    _dark={{
+                      bg: "#3F447D",
+                      color: "#AEB4F4",
+                      _hover: { bg: "#5865F2", color: "#FFFDFF" },
+                    }}
                     isLoading={savingBanner}
                     isDisabled={!data?.online || !bannerDirty}
                     onClick={saveBanner}
                   >
                     Simpan banner
                   </Button>
-                </Section>
-              </SimpleGrid>
+                </Flex>
+              </Box>
             </VStack>
           )}
         </ModalBody>
-        <ModalFooter>
-          <Button variant="ghost" mr={3} onClick={() => onShowingSSHServer(false)}>
-            Tutup
-          </Button>
-          <Button onClick={load} isLoading={loading}>
-            Refresh
-          </Button>
+
+        <ModalFooter
+          px={6}
+          py={4}
+          borderTop="1px solid #D5DAE6"
+          bg="#F7F8FC"
+          _dark={{ borderColor: "#32384A", bg: "#171B26" }}
+        >
+          <HStack spacing={3}>
+            <Button
+              {...secondaryBtnProps}
+              px={4}
+              fontSize="14px"
+              onClick={() => onShowingSSHServer(false)}
+            >
+              Tutup
+            </Button>
+            <Button
+              {...refreshBtnProps}
+              leftIcon={<MaterialIcon name="refresh" size={18} />}
+              onClick={load}
+              isLoading={loading}
+            >
+              Refresh
+            </Button>
+          </HStack>
         </ModalFooter>
       </ModalContent>
     </Modal>
@@ -509,7 +985,11 @@ export const XrayServerDialog: FC = () => {
   }, [isShowingXrayServer, load]);
 
   const restartCore = async () => {
-    if (!window.confirm("Restart Xray core sekarang? Koneksi Xray aktif akan terputus sesaat."))
+    if (
+      !window.confirm(
+        "Restart Xray core sekarang? Koneksi Xray aktif akan terputus sesaat."
+      )
+    )
       return;
     setRestarting(true);
     try {
@@ -533,215 +1013,536 @@ export const XrayServerDialog: FC = () => {
     }
   };
 
+  const outboundSummary = data?.outbounds.length
+    ? `${data.outbounds.map((o) => o.tag).join(", ")} (${data.routing_rule_count || 0} rules)`
+    : "-";
+
   return (
     <Modal
       isOpen={isShowingXrayServer}
       onClose={() => onShowingXrayServer(false)}
       size="4xl"
       scrollBehavior="inside"
+      isCentered
     >
-      <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
-      <ModalContent mx="3">
-        <ModalHeader>
-          <HStack>
-            <MaterialIcon name="router" size={22} />
-            <Text>Xray Server</Text>
-            {data && (
-              <Badge colorScheme={data.online ? "green" : "red"}>
-                {data.restarting ? "Restarting" : data.online ? "Online" : "Offline"}
-              </Badge>
-            )}
-          </HStack>
-        </ModalHeader>
-        <ModalCloseButton />
-        <ModalBody>
+      <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(8px)" />
+      <ModalContent {...modalShellProps}>
+        <ModalTopHeader
+          icon="hub"
+          title="Xray Server"
+          statusPill={
+            data ? (
+              <StatusPill
+                label={
+                  data.restarting
+                    ? "Restarting"
+                    : data.online
+                    ? "Online"
+                    : "Offline"
+                }
+                variant={
+                  data.restarting
+                    ? "restarting"
+                    : data.online
+                    ? "online"
+                    : "offline"
+                }
+              />
+            ) : null
+          }
+          onClose={() => onShowingXrayServer(false)}
+        />
+
+        <ModalBody p={6}>
           {loading && !data ? (
-            <Flex justify="center" py={10}>
-              <Spinner />
+            <Flex justify="center" py={12}>
+              <Spinner color="#5865F2" />
             </Flex>
           ) : (
-            <VStack align="stretch" spacing={6}>
+            <VStack align="stretch" spacing={5}>
               {error && (
-                <Alert status="error" borderRadius="md">
+                <Alert status="error" borderRadius="10px">
                   <AlertIcon />
                   {error}
                 </Alert>
               )}
 
-              <SimpleGrid columns={{ base: 2, md: 4 }} spacing={3}>
-                <StatCard label="Status" value={data?.online ? "Online" : "Offline"} />
-                <StatCard label="Versi" value={data?.version || "-"} />
-                <StatCard
-                  label="User online"
-                  value={data?.online_user_count || 0}
-                  hint={`${data?.online_ip_count || 0} IP aktif`}
+              {/* Compact Short 4-Card Status Strip */}
+              <SimpleGrid columns={{ base: 2, lg: 4 }} spacing={3}>
+                <CompactStatCard
+                  icon={data?.online ? "check_circle" : "error"}
+                  tone={data?.online ? "success" : "error"}
+                  label="Status"
+                  value={
+                    data?.restarting
+                      ? "Restarting"
+                      : data?.online
+                      ? "Online"
+                      : "Offline"
+                  }
                 />
-                <StatCard
+                <CompactStatCard
+                  icon="memory"
+                  tone="primary"
+                  label="Versi"
+                  value={data?.version || "-"}
+                />
+                <CompactStatCard
+                  icon="group"
+                  tone="primary"
+                  label="User Online"
+                  value={
+                    <HStack spacing={1.5} align="baseline">
+                      <Text as="span">{data?.online_user_count || 0}</Text>
+                      <Text
+                        as="span"
+                        fontSize="12px"
+                        fontWeight="400"
+                        color="#687086"
+                        _dark={{ color: "#8F8FA0" }}
+                      >
+                        {data?.online_ip_count || 0} IP aktif
+                      </Text>
+                    </HStack>
+                  }
+                />
+                <CompactStatCard
+                  icon="timer"
+                  tone="neutral"
                   label="Cooldown"
-                  value={data?.cooldown_user_count || 0}
-                  hint="Melebihi batas IP"
+                  value={
+                    <HStack spacing={1.5} align="baseline">
+                      <Text as="span">{data?.cooldown_user_count || 0}</Text>
+                      <Text
+                        as="span"
+                        fontSize="12px"
+                        fontWeight="400"
+                        color="#687086"
+                        _dark={{ color: "#8F8FA0" }}
+                      >
+                        batas IP
+                      </Text>
+                    </HStack>
+                  }
                 />
               </SimpleGrid>
 
-              <Section title="Inbound">
+              {/* Inbound Listeners */}
+              <VStack align="stretch" spacing={2.5}>
+                <Text
+                  fontSize="15px"
+                  fontWeight="600"
+                  lineHeight="22px"
+                  color="#141824"
+                  _dark={{ color: "#DFE2F1" }}
+                >
+                  Inbound
+                </Text>
+
                 {data?.inbounds.length ? (
-                  <VStack align="stretch" spacing={3}>
-                    {data.inbounds.map((inbound) => (
-                      <Box key={inbound.tag} borderWidth="1px" borderRadius="lg" p={4}>
-                        <Flex justify="space-between" align="center" gap={3} wrap="wrap">
-                          <Box>
-                            <HStack>
-                              <Text fontWeight="semibold">{inbound.tag}</Text>
-                              <Badge>{inbound.protocol}</Badge>
-                              <Badge colorScheme={inbound.reachable ? "green" : "red"}>
+                  <VStack align="stretch" spacing={2.5}>
+                    {data.inbounds.map((inbound) => {
+                      const singleHost =
+                        inbound.hosts.length === 1 ? inbound.hosts[0] : null;
+                      return (
+                        <Box
+                          key={inbound.tag}
+                          {...subCardProps}
+                          px={4}
+                          py={3}
+                        >
+                          <Flex
+                            justify="space-between"
+                            align="center"
+                            gap={2}
+                            wrap="wrap"
+                          >
+                            <HStack spacing={2} wrap="wrap">
+                              <Text
+                                fontSize="14px"
+                                fontWeight="600"
+                                color="#141824"
+                                _dark={{ color: "#DFE2F1" }}
+                              >
+                                {inbound.tag}
+                              </Text>
+                              <Box
+                                as="span"
+                                px={2}
+                                py="2px"
+                                borderRadius="4px"
+                                fontSize="11px"
+                                lineHeight="14px"
+                                letterSpacing="0.5px"
+                                fontWeight="600"
+                                textTransform="uppercase"
+                                bg="#EEF1F8"
+                                color="#4A5065"
+                                _dark={{ bg: "#262A35", color: "#C6C5D7" }}
+                              >
+                                {inbound.protocol}
+                              </Box>
+                              <Box
+                                as="span"
+                                px={2}
+                                py="2px"
+                                borderRadius="4px"
+                                fontSize="11px"
+                                lineHeight="14px"
+                                letterSpacing="0.5px"
+                                fontWeight="600"
+                                textTransform="uppercase"
+                                bg={inbound.reachable ? "#DCFCE7" : "#FEE2E2"}
+                                color={
+                                  inbound.reachable ? "#15803D" : "#B91C1C"
+                                }
+                                _dark={{
+                                  bg: inbound.reachable ? "#005236" : "#93000A",
+                                  color: inbound.reachable
+                                    ? "#6FFBBE"
+                                    : "#FFDAD6",
+                                }}
+                              >
                                 {inbound.reachable ? "Reachable" : "Unreachable"}
-                              </Badge>
+                              </Box>
                             </HStack>
-                            <Text fontSize="sm" color="gray.500" mt={1}>
+
+                            <HStack spacing={3}>
+                              <Text
+                                fontFamily="mono"
+                                fontSize="12px"
+                                fontWeight="500"
+                                color="#141824"
+                                _dark={{ color: "#DFE2F1" }}
+                                className="tabular-nums"
+                              >
+                                {inbound.listen || "0.0.0.0"}:
+                                {inbound.port || "-"}
+                              </Text>
+                              <Text
+                                fontSize="12px"
+                                color="#687086"
+                                _dark={{ color: "#8F8FA0" }}
+                                className="tabular-nums"
+                              >
+                                {inbound.reachable
+                                  ? `${inbound.latency_ms ?? 0} ms`
+                                  : inbound.error || "Tidak merespons"}
+                              </Text>
+                            </HStack>
+                          </Flex>
+
+                          <Flex
+                            justify="space-between"
+                            align="center"
+                            gap={2}
+                            wrap="wrap"
+                            mt={2}
+                            color="#687086"
+                            _dark={{ color: "#8F8FA0" }}
+                          >
+                            <Text fontSize="12px">
                               {inbound.network} · TLS {inbound.tls}
                               {inbound.path ? ` · ${inbound.path}` : ""}
                             </Text>
-                          </Box>
-                          <Box textAlign="right">
-                            <Text fontFamily="mono">
-                              {inbound.listen || "0.0.0.0"}:{inbound.port || "-"}
-                            </Text>
-                            <Text fontSize="sm" color="gray.500">
-                              {inbound.reachable
-                                ? `${inbound.latency_ms ?? 0} ms`
-                                : inbound.error || "Tidak merespons"}
-                            </Text>
-                          </Box>
-                        </Flex>
-                        {inbound.hosts.length > 0 && (
-                          <VStack align="stretch" spacing={1} mt={3}>
-                            {inbound.hosts.map((host, index) => (
-                              <Flex
-                                key={`${host.remark}-${index}`}
-                                justify="space-between"
-                                gap={3}
-                                fontSize="sm"
-                                wrap="wrap"
-                                opacity={host.is_disabled ? 0.55 : 1}
+                            {singleHost && (
+                              <Text
+                                fontFamily="mono"
+                                fontSize="12px"
+                                opacity={singleHost.is_disabled ? 0.55 : 1}
                               >
-                                <Text>{host.remark}</Text>
-                                <Text fontFamily="mono" color="gray.500">
-                                  {host.address}:{host.port || inbound.port || "-"} · {host.security}
-                                  {host.path ? ` · ${host.path}` : ""}
-                                </Text>
-                              </Flex>
-                            ))}
-                          </VStack>
-                        )}
-                      </Box>
-                    ))}
+                                {singleHost.address}:
+                                {singleHost.port || inbound.port || "-"} ·{" "}
+                                {singleHost.security}
+                                {singleHost.path ? ` · ${singleHost.path}` : ""}
+                              </Text>
+                            )}
+                          </Flex>
+
+                          {inbound.hosts.length > 1 && (
+                            <VStack
+                              align="stretch"
+                              spacing={1}
+                              mt={2}
+                              pt={2}
+                              borderTop="1px solid #D5DAE6"
+                              _dark={{ borderColor: "#32384A" }}
+                            >
+                              {inbound.hosts.map((host, index) => (
+                                <Flex
+                                  key={`${host.remark}-${index}`}
+                                  justify="space-between"
+                                  gap={3}
+                                  fontSize="12px"
+                                  wrap="wrap"
+                                  opacity={host.is_disabled ? 0.55 : 1}
+                                >
+                                  <Text
+                                    color="#4A5065"
+                                    _dark={{ color: "#C6C5D7" }}
+                                  >
+                                    {host.remark}
+                                  </Text>
+                                  <Text
+                                    fontFamily="mono"
+                                    color="#687086"
+                                    _dark={{ color: "#8F8FA0" }}
+                                  >
+                                    {host.address}:
+                                    {host.port || inbound.port || "-"} ·{" "}
+                                    {host.security}
+                                    {host.path ? ` · ${host.path}` : ""}
+                                  </Text>
+                                </Flex>
+                              ))}
+                            </VStack>
+                          )}
+                        </Box>
+                      );
+                    })}
                   </VStack>
                 ) : (
-                  <EmptyText>Tidak ada inbound Xray.</EmptyText>
+                  <Text
+                    fontSize="12px"
+                    color="#687086"
+                    _dark={{ color: "#8F8FA0" }}
+                  >
+                    Tidak ada inbound Xray.
+                  </Text>
                 )}
-              </Section>
+              </VStack>
 
-              <Divider />
-
-              <Section title="User online & cooldown">
-                {data?.online_users.length ? (
-                  <VStack align="stretch" spacing={2}>
-                    {data.online_users.map((user) => (
+              {/* DNS & Routing + Node & Sesi */}
+              <Grid
+                templateColumns={{ base: "1fr", md: "repeat(3, 1fr)" }}
+                gap={4}
+              >
+                <GridItem colSpan={{ base: 1, md: 2 }}>
+                  <Box {...subCardProps} p={4} h="full">
+                    <Text
+                      fontSize="15px"
+                      fontWeight="600"
+                      lineHeight="22px"
+                      color="#141824"
+                      _dark={{ color: "#DFE2F1" }}
+                      mb={2}
+                    >
+                      DNS &amp; routing
+                    </Text>
+                    <VStack align="stretch" spacing={1.5}>
                       <Flex
-                        key={user.user_id}
                         justify="space-between"
+                        align="center"
                         gap={3}
                         wrap="wrap"
-                        borderWidth="1px"
-                        borderRadius="lg"
-                        p={3}
                       >
-                        <Box>
-                          <Text fontWeight="semibold">{user.username}</Text>
-                          <Text fontSize="sm" color="gray.500" fontFamily="mono">
-                            {user.ips.length ? user.ips.join(", ") : "Tidak ada IP aktif"}
-                          </Text>
-                        </Box>
-                        {user.cooldown_remaining_seconds > 0 && (
-                          <Badge colorScheme="orange" alignSelf="center">
-                            Cooldown {formatDuration(user.cooldown_remaining_seconds)}
-                          </Badge>
-                        )}
+                        <Text
+                          fontSize="12px"
+                          color="#687086"
+                          _dark={{ color: "#8F8FA0" }}
+                        >
+                          DNS
+                        </Text>
+                        <Text
+                          fontFamily="mono"
+                          fontSize="12px"
+                          fontWeight="500"
+                          color="#141824"
+                          _dark={{ color: "#DFE2F1" }}
+                          textAlign="right"
+                          wordBreak="break-all"
+                        >
+                          {data?.dns_servers.length
+                            ? data.dns_servers.join(", ")
+                            : "-"}
+                        </Text>
                       </Flex>
-                    ))}
-                  </VStack>
-                ) : (
-                  <EmptyText>Tidak ada user Xray yang terdeteksi online.</EmptyText>
-                )}
-              </Section>
+                      <Flex justify="space-between" align="center" gap={3}>
+                        <Text
+                          fontSize="12px"
+                          color="#687086"
+                          _dark={{ color: "#8F8FA0" }}
+                        >
+                          Domain strategy
+                        </Text>
+                        <Text
+                          fontFamily="mono"
+                          fontSize="12px"
+                          fontWeight="500"
+                          color="#141824"
+                          _dark={{ color: "#DFE2F1" }}
+                        >
+                          {data?.routing_domain_strategy || "-"}
+                        </Text>
+                      </Flex>
+                      <Flex
+                        justify="space-between"
+                        align="center"
+                        gap={3}
+                        wrap="wrap"
+                      >
+                        <Text
+                          fontSize="12px"
+                          color="#687086"
+                          _dark={{ color: "#8F8FA0" }}
+                        >
+                          Outbound
+                        </Text>
+                        <Text
+                          fontFamily="mono"
+                          fontSize="12px"
+                          fontWeight="500"
+                          color="#141824"
+                          _dark={{ color: "#DFE2F1" }}
+                          textAlign="right"
+                        >
+                          {outboundSummary}
+                        </Text>
+                      </Flex>
+                    </VStack>
+                  </Box>
+                </GridItem>
 
-              <Divider />
+                <GridItem colSpan={1}>
+                  <Box {...subCardProps} p={4} h="full">
+                    <Text
+                      fontSize="15px"
+                      fontWeight="600"
+                      lineHeight="22px"
+                      color="#141824"
+                      _dark={{ color: "#DFE2F1" }}
+                      mb={2}
+                    >
+                      Node &amp; Sesi
+                    </Text>
 
-              <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6}>
-                <Section title="DNS & routing">
-                  <VStack align="stretch" spacing={2} fontSize="sm">
-                    <Flex justify="space-between" gap={3}>
-                      <Text color="gray.500">DNS</Text>
-                      <Text textAlign="right">
-                        {data?.dns_servers.length ? data.dns_servers.join(", ") : "-"}
+                    {data?.nodes.length ? (
+                      <VStack align="stretch" spacing={1.5} mb={2.5}>
+                        {data.nodes.map((node) => (
+                          <Flex
+                            key={node.id}
+                            justify="space-between"
+                            align="center"
+                            gap={2}
+                            fontSize="12px"
+                          >
+                            <Box minW={0}>
+                              <Text
+                                fontWeight="600"
+                                color="#141824"
+                                _dark={{ color: "#DFE2F1" }}
+                                noOfLines={1}
+                              >
+                                {node.name}
+                              </Text>
+                              <Text
+                                fontFamily="mono"
+                                fontSize="11px"
+                                color="#687086"
+                                _dark={{ color: "#8F8FA0" }}
+                                noOfLines={1}
+                              >
+                                {node.address}:{node.port}
+                              </Text>
+                            </Box>
+                            <StatusPill
+                              label={node.status}
+                              variant={
+                                node.status === "connected"
+                                  ? "online"
+                                  : "neutral"
+                              }
+                            />
+                          </Flex>
+                        ))}
+                      </VStack>
+                    ) : (
+                      <Text
+                        fontSize="12px"
+                        lineHeight="16px"
+                        color="#4A5065"
+                        _dark={{ color: "#C6C5D7" }}
+                        mb={2}
+                      >
+                        Xray berjalan di panel utama (tanpa node tambahan).
                       </Text>
-                    </Flex>
-                    <Flex justify="space-between" gap={3}>
-                      <Text color="gray.500">Domain strategy</Text>
-                      <Text>{data?.routing_domain_strategy || "-"}</Text>
-                    </Flex>
-                    <Flex justify="space-between" gap={3}>
-                      <Text color="gray.500">Routing rules</Text>
-                      <Text>{data?.routing_rule_count || 0}</Text>
-                    </Flex>
-                    <Flex justify="space-between" gap={3}>
-                      <Text color="gray.500">Outbound</Text>
-                      <Text textAlign="right">
-                        {data?.outbounds.length
-                          ? data.outbounds
-                              .map((outbound) => `${outbound.tag} (${outbound.protocol})`)
-                              .join(", ")
-                          : "-"}
-                      </Text>
-                    </Flex>
-                  </VStack>
-                </Section>
+                    )}
 
-                <Section title="Node">
-                  {data?.nodes.length ? (
-                    <VStack align="stretch" spacing={2}>
-                      {data.nodes.map((node) => (
-                        <Flex key={node.id} justify="space-between" gap={3} fontSize="sm">
-                          <Box>
-                            <Text fontWeight="semibold">{node.name}</Text>
-                            <Text color="gray.500" fontFamily="mono">
-                              {node.address}:{node.port}
+                    {data?.online_users.length ? (
+                      <VStack align="stretch" spacing={1.5}>
+                        {data.online_users.map((user) => (
+                          <Box
+                            key={user.user_id}
+                            p={2}
+                            borderRadius="8px"
+                            bg="#FFFFFF"
+                            border="1px solid #D5DAE6"
+                            _dark={{ bg: "#1B1F2A", borderColor: "#32384A" }}
+                          >
+                            <Flex
+                              justify="space-between"
+                              align="center"
+                              gap={2}
+                            >
+                              <Text
+                                fontSize="12px"
+                                fontWeight="600"
+                                color="#141824"
+                                _dark={{ color: "#DFE2F1" }}
+                              >
+                                {user.username}
+                              </Text>
+                              {user.cooldown_remaining_seconds > 0 && (
+                                <StatusPill
+                                  label={`Cooldown ${formatDuration(
+                                    user.cooldown_remaining_seconds
+                                  )}`}
+                                  variant="restarting"
+                                />
+                              )}
+                            </Flex>
+                            <Text
+                              fontFamily="mono"
+                              fontSize="11px"
+                              color="#687086"
+                              _dark={{ color: "#8F8FA0" }}
+                              mt={0.5}
+                            >
+                              {user.ips.length
+                                ? user.ips.join(", ")
+                                : "Tidak ada IP aktif"}
                             </Text>
                           </Box>
-                          <Badge
-                            colorScheme={node.status === "connected" ? "green" : "gray"}
-                            alignSelf="center"
-                          >
-                            {node.status}
-                          </Badge>
-                        </Flex>
-                      ))}
-                    </VStack>
-                  ) : (
-                    <EmptyText>
-                      Tidak ada node tambahan. Xray berjalan di panel utama.
-                    </EmptyText>
-                  )}
-                </Section>
-              </SimpleGrid>
+                        ))}
+                      </VStack>
+                    ) : (
+                      <Text
+                        fontSize="12px"
+                        lineHeight="16px"
+                        color="#687086"
+                        _dark={{ color: "#8F8FA0" }}
+                      >
+                        Tidak ada user Xray yang terdeteksi online.
+                      </Text>
+                    )}
+                  </Box>
+                </GridItem>
+              </Grid>
             </VStack>
           )}
         </ModalBody>
-        <ModalFooter>
-          <Flex w="full" justify="space-between" gap={3} wrap="wrap">
-            <HStack>
+
+        <ModalFooter
+          px={6}
+          py={4}
+          borderTop="1px solid #D5DAE6"
+          bg="#F7F8FC"
+          _dark={{ borderColor: "#32384A", bg: "#171B26" }}
+        >
+          <Flex w="full" justify="space-between" align="center" gap={3} wrap="wrap">
+            <HStack spacing={2}>
               <Button
-                variant="outline"
+                {...secondaryBtnProps}
                 onClick={() => {
                   onShowingXrayServer(false);
                   onEditingHosts(true);
@@ -750,24 +1551,44 @@ export const XrayServerDialog: FC = () => {
                 Host Settings
               </Button>
               <Button
-                variant="outline"
+                {...secondaryBtnProps}
                 onClick={() => {
                   onShowingXrayServer(false);
                   useDashboard.setState({ isEditingCore: true });
                 }}
               >
-                Configuration & Logs
+                Configuration &amp; Logs
               </Button>
             </HStack>
-            <HStack>
-              <Button variant="ghost" onClick={() => onShowingXrayServer(false)}>
+
+            <HStack spacing={2.5}>
+              <Button
+                {...secondaryBtnProps}
+                px={4}
+                fontSize="14px"
+                onClick={() => onShowingXrayServer(false)}
+              >
                 Tutup
               </Button>
-              <Button onClick={load} isLoading={loading}>
+              <Button
+                {...refreshBtnProps}
+                leftIcon={<MaterialIcon name="refresh" size={18} />}
+                onClick={load}
+                isLoading={loading}
+              >
                 Refresh
               </Button>
               <Button
-                colorScheme="orange"
+                h="36px"
+                px={4}
+                fontSize="14px"
+                fontWeight="600"
+                borderRadius="8px"
+                bg="#BB5A00"
+                color="#FFFDFF"
+                transition="all 120ms ease-out"
+                _hover={{ bg: "#FFB689", color: "#512300" }}
+                leftIcon={<MaterialIcon name="restart_alt" size={18} />}
                 onClick={restartCore}
                 isLoading={restarting}
               >

@@ -3,25 +3,18 @@ import {
   Flex,
   Heading,
   HStack,
-  Link as ChakraLink,
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuList,
   Text,
   useColorMode,
+  VStack,
 } from "@chakra-ui/react";
-import { DONATION_URL, REPO_URL } from "constants/Project";
 import { useDashboard } from "contexts/DashboardContext";
 import differenceInDays from "date-fns/differenceInDays";
 import isValid from "date-fns/isValid";
 import useGetUser from "hooks/useGetUser";
-import { FC, ReactNode, useEffect, useState } from "react";
+import { FC, ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
-import { numberWithCommas } from "utils/formatByte";
+import { useNavigate } from "react-router-dom";
 import { updateThemeColor } from "utils/themeColor";
-import { Language } from "./Language";
 import { MaterialIcon } from "./MaterialIcon";
 
 type HeaderProps = {
@@ -29,7 +22,6 @@ type HeaderProps = {
 };
 
 const NOTIFICATION_KEY = "marzban-menu-notification";
-const STAR_CACHE_KEY = "bvpn-github-stars";
 
 export const shouldShowDonation = (): boolean => {
   const date = localStorage.getItem(NOTIFICATION_KEY);
@@ -73,6 +65,7 @@ const headerIconButtonProps = {
 
 export const Header: FC<HeaderProps> = () => {
   const { userData, getUserIsSuccess, getUserIsPending } = useGetUser();
+  const navigate = useNavigate();
 
   const isSudo = () => {
     if (!getUserIsPending && getUserIsSuccess) {
@@ -91,104 +84,287 @@ export const Header: FC<HeaderProps> = () => {
   } = useDashboard();
   const { t } = useTranslation();
   const { colorMode, toggleColorMode } = useColorMode();
-  const [showDonationNotif, setShowDonationNotif] = useState(
-    shouldShowDonation()
-  );
-  const [stars, setStars] = useState<number | null>(() => {
-    const cached = localStorage.getItem(STAR_CACHE_KEY);
-    return cached ? parseInt(cached, 10) : 7559;
-  });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    window
-      .fetch("https://api.github.com/repos/Gozargah/Marzban")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data && typeof data.stargazers_count === "number") {
-          setStars(data.stargazers_count);
-          localStorage.setItem(STAR_CACHE_KEY, String(data.stargazers_count));
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
+    if (!menuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(event.target as Node)
+      ) {
+        setMenuOpen(false);
+      }
     };
-  }, []);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
 
-  const handleOnClose = () => {
-    localStorage.setItem(NOTIFICATION_KEY, new Date().getTime().toString());
-    setShowDonationNotif(false);
+  const handleAction = (fn: () => void) => {
+    setMenuOpen(false);
+    fn();
+  };
+
+  const navItemProps = {
+    as: "button" as const,
+    type: "button" as const,
+    w: "full",
+    display: "flex",
+    alignItems: "center",
+    gap: "14px",
+    px: "14px",
+    py: "11px",
+    borderRadius: "8px",
+    textAlign: "left" as const,
+    color: "#141824",
+    transition: "background 120ms ease-out, color 120ms ease-out",
+    _hover: { bg: "#EEF1F8" },
+    _dark: {
+      color: "#DFE2F1",
+      _hover: { bg: "#262A35" },
+    },
   };
 
   return (
     <Flex
       as="header"
+      position="relative"
       alignItems="center"
       justifyContent="space-between"
       gap={4}
       w="full"
     >
-      <Heading
-        as="h1"
-        fontFamily="heading"
-        fontSize="28px"
-        lineHeight="34px"
-        letterSpacing="-0.4px"
-        fontWeight="700"
-        color="#141824"
-        _dark={{ color: "#DFE2F1" }}
-      >
-        {t("users")}
-      </Heading>
-
-      <HStack spacing={2}>
-        <ChakraLink
-          href={REPO_URL}
-          isExternal
-          display={{ base: "none", sm: "inline-flex" }}
-          alignItems="center"
-          borderRadius="8px"
-          border="1px solid #D5DAE6"
-          bg="#FFFFFF"
-          overflow="hidden"
-          textDecoration="none !important"
-          transition="all 120ms ease-out"
-          _hover={{ bg: "#EEF1F8" }}
+      {/* Left: Hamburger Menu Button + Users Title */}
+      <Flex ref={menuContainerRef} alignItems="center" gap={3}>
+        <Box
+          as="button"
+          type="button"
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          aria-controls="nav-menu-popover"
+          position="relative"
+          onClick={() => setMenuOpen((prev) => !prev)}
+          {...headerIconButtonProps}
+          bg={menuOpen ? "#EEF1F8" : "#FFFFFF"}
+          borderColor={menuOpen ? "#5865F2" : "#D5DAE6"}
           _dark={{
-            borderColor: "#32384A",
-            bg: "#1B1F2A",
-            _hover: { bg: "#262A35" },
+            bg: menuOpen ? "#262A35" : "#1B1F2A",
+            borderColor: menuOpen ? "#BEC2FF" : "#32384A",
+            color: menuOpen ? "#DFE2F1" : "#C6C5D7",
+            _hover: { bg: "#262A35", color: "#DFE2F1" },
           }}
         >
-          <HStack
-            spacing={1.5}
-            px={2.5}
-            h="34px"
-            bg="#EEF1F8"
-            color="#141824"
-            _dark={{ bg: "#262A35", color: "#DFE2F1" }}
-          >
-            <MaterialIcon name="star" size={16} />
-            <Text fontSize="12px" fontWeight="600" letterSpacing="0.4px">
-              Star
-            </Text>
-          </HStack>
-          {stars !== null && (
-            <Text
-              fontSize="12px"
-              fontWeight="600"
-              letterSpacing="0.4px"
-              px={2.5}
-              color="#4A5065"
-              _dark={{ color: "#C6C5D7" }}
-              className="tabular-nums"
-            >
-              {numberWithCommas(stars)}
-            </Text>
-          )}
-        </ChakraLink>
+          <MaterialIcon name="menu" size={18} />
+          <Box
+            role="status"
+            aria-label="Menu indicator"
+            position="absolute"
+            top="-2px"
+            right="-2px"
+            w="8px"
+            h="8px"
+            borderRadius="full"
+            bg="#FFB689"
+          />
+        </Box>
 
+        <Heading
+          as="h1"
+          fontFamily="heading"
+          fontSize="28px"
+          lineHeight="34px"
+          letterSpacing="-0.4px"
+          fontWeight="700"
+          color="#141824"
+          _dark={{ color: "#DFE2F1" }}
+        >
+          {t("users")}
+        </Heading>
+
+        {/* Redesigned Navigation Menu Popover */}
+        {menuOpen && (
+          <Box
+            as="nav"
+            id="nav-menu-popover"
+            aria-label="Panel navigation"
+            position="absolute"
+            left={0}
+            top="52px"
+            zIndex={9999}
+            w={{ base: "calc(100vw - 32px)", sm: "320px" }}
+            maxW="320px"
+            bg="#FFFFFF"
+            border="1px solid #D5DAE6"
+            borderRadius="12px"
+            overflow="hidden"
+            boxShadow="0 16px 40px rgba(20, 24, 36, 0.14)"
+            _dark={{
+              bg: "#1B1F2A",
+              borderColor: "#32384A",
+              boxShadow: "0 16px 40px rgba(0, 0, 0, 0.55)",
+            }}
+          >
+            {isSudo() && (
+              <>
+                <VStack align="stretch" spacing={1} p={3}>
+                  <Text
+                    fontSize="12px"
+                    fontWeight="600"
+                    letterSpacing="0.4px"
+                    textTransform="uppercase"
+                    color="#687086"
+                    _dark={{ color: "#8F8FA0" }}
+                    px={3}
+                    py={1.5}
+                  >
+                    Servers
+                  </Text>
+                  <Box
+                    {...navItemProps}
+                    bg="#F7F8FC"
+                    _dark={{
+                      bg: "#171B26",
+                      color: "#DFE2F1",
+                      _hover: { bg: "#262A35" },
+                    }}
+                    onClick={() => handleAction(() => onShowingSSHServer(true))}
+                  >
+                    <Box color="#4F46E5" _dark={{ color: "#BEC2FF" }} display="flex">
+                      <MaterialIcon name="terminal" size={22} />
+                    </Box>
+                    <Text fontSize="15px" fontWeight="600" lineHeight="22px">
+                      {t("header.sshServer")}
+                    </Text>
+                  </Box>
+                  <Box
+                    {...navItemProps}
+                    onClick={() => handleAction(() => onShowingXrayServer(true))}
+                  >
+                    <Box color="#4F46E5" _dark={{ color: "#BEC2FF" }} display="flex">
+                      <MaterialIcon name="hub" size={22} />
+                    </Box>
+                    <Text fontSize="15px" fontWeight="600" lineHeight="22px">
+                      {t("header.xrayServer")}
+                    </Text>
+                  </Box>
+                </VStack>
+
+                <VStack
+                  align="stretch"
+                  spacing={1}
+                  p={3}
+                  borderTop="1px solid #D5DAE6"
+                  _dark={{ borderColor: "#32384A" }}
+                >
+                  <Text
+                    fontSize="12px"
+                    fontWeight="600"
+                    letterSpacing="0.4px"
+                    textTransform="uppercase"
+                    color="#687086"
+                    _dark={{ color: "#8F8FA0" }}
+                    px={3}
+                    py={1.5}
+                  >
+                    Configuration
+                  </Text>
+                  <Box
+                    {...navItemProps}
+                    onClick={() => handleAction(() => onEditingHosts(true))}
+                  >
+                    <Box color="#4A5065" _dark={{ color: "#C6C5D7" }} display="flex">
+                      <MaterialIcon name="dns" size={22} />
+                    </Box>
+                    <Text fontSize="15px" fontWeight="600" lineHeight="22px">
+                      {t("header.hostSettings")}
+                    </Text>
+                  </Box>
+                  <Box
+                    {...navItemProps}
+                    onClick={() => handleAction(() => onEditingNodes(true))}
+                  >
+                    <Box color="#4A5065" _dark={{ color: "#C6C5D7" }} display="flex">
+                      <MaterialIcon name="lan" size={22} />
+                    </Box>
+                    <Text fontSize="15px" fontWeight="600" lineHeight="22px">
+                      {t("header.nodeSettings")}
+                    </Text>
+                  </Box>
+                  <Box
+                    {...navItemProps}
+                    onClick={() => handleAction(() => onShowingNodesUsage(true))}
+                  >
+                    <Box color="#4A5065" _dark={{ color: "#C6C5D7" }} display="flex">
+                      <MaterialIcon name="donut_large" size={22} />
+                    </Box>
+                    <Text fontSize="15px" fontWeight="600" lineHeight="22px">
+                      {t("header.nodesUsage")}
+                    </Text>
+                  </Box>
+                  <Box
+                    {...navItemProps}
+                    onClick={() => handleAction(() => onResetAllUsage(true))}
+                  >
+                    <Box color="#4A5065" _dark={{ color: "#C6C5D7" }} display="flex">
+                      <MaterialIcon name="restart_alt" size={22} />
+                    </Box>
+                    <Text fontSize="15px" fontWeight="600" lineHeight="22px">
+                      {t("resetAllUsage")}
+                    </Text>
+                  </Box>
+                </VStack>
+              </>
+            )}
+
+            <Box
+              p={3}
+              borderTop={isSudo() ? "1px solid #D5DAE6" : "none"}
+              _dark={{ borderColor: "#32384A" }}
+            >
+              <Box
+                as="button"
+                type="button"
+                w="full"
+                display="flex"
+                alignItems="center"
+                gap="14px"
+                px="14px"
+                py="11px"
+                borderRadius="8px"
+                textAlign="left"
+                color="#B91C1C"
+                transition="background 120ms ease-out, color 120ms ease-out"
+                _hover={{ bg: "#FEE2E2", color: "#991B1B" }}
+                _dark={{
+                  color: "#FFB4AB",
+                  _hover: { bg: "#93000A", color: "#FFDAD6" },
+                }}
+                onClick={() => handleAction(() => navigate("/login"))}
+              >
+                <Box display="flex">
+                  <MaterialIcon name="logout" size={22} />
+                </Box>
+                <Text fontSize="15px" fontWeight="600" lineHeight="22px">
+                  {t("header.logout")}
+                </Text>
+              </Box>
+            </Box>
+          </Box>
+        )}
+      </Flex>
+
+      {/* Right: Theme Toggle + Panel Settings */}
+      <HStack spacing={2}>
         <Box
           as="button"
           type="button"
@@ -205,8 +381,6 @@ export const Header: FC<HeaderProps> = () => {
           />
         </Box>
 
-        <Language />
-
         {isSudo() && (
           <Box
             as="button"
@@ -220,110 +394,6 @@ export const Header: FC<HeaderProps> = () => {
             <MaterialIcon name="settings" size={18} />
           </Box>
         )}
-
-        <Menu placement="bottom-end">
-          <MenuButton
-            as={Box}
-            role="button"
-            tabIndex={0}
-            aria-label="Open menu"
-            position="relative"
-            sx={{
-              "& > span": {
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: "100%",
-                height: "100%",
-              },
-            }}
-            {...headerIconButtonProps}
-          >
-            <Flex alignItems="center" justifyContent="center">
-              <MaterialIcon name="menu" size={18} />
-            </Flex>
-            {showDonationNotif && (
-              <Box
-                role="status"
-                aria-label="New update available"
-                position="absolute"
-                top="-2px"
-                right="-2px"
-                w="8px"
-                h="8px"
-                borderRadius="full"
-                bg="#FFB689"
-              />
-            )}
-          </MenuButton>
-          <MenuList minW="190px" zIndex={99999}>
-            {isSudo() && (
-              <>
-                <MenuItem
-                  icon={<MaterialIcon name="terminal" size={16} />}
-                  onClick={() => onShowingSSHServer(true)}
-                >
-                  {t("header.sshServer")}
-                </MenuItem>
-                <MenuItem
-                  icon={<MaterialIcon name="router" size={16} />}
-                  onClick={() => onShowingXrayServer(true)}
-                >
-                  {t("header.xrayServer")}
-                </MenuItem>
-                <MenuItem
-                  icon={<MaterialIcon name="dns" size={16} />}
-                  onClick={() => onEditingHosts(true)}
-                >
-                  {t("header.hostSettings")}
-                </MenuItem>
-                <MenuItem
-                  icon={<MaterialIcon name="hub" size={16} />}
-                  onClick={() => onEditingNodes(true)}
-                >
-                  {t("header.nodeSettings")}
-                </MenuItem>
-                <MenuItem
-                  icon={<MaterialIcon name="donut_small" size={16} />}
-                  onClick={() => onShowingNodesUsage(true)}
-                >
-                  {t("header.nodesUsage")}
-                </MenuItem>
-                <MenuItem
-                  icon={<MaterialIcon name="restart_alt" size={16} />}
-                  onClick={() => onResetAllUsage(true)}
-                >
-                  {t("resetAllUsage")}
-                </MenuItem>
-              </>
-            )}
-            <Link to={DONATION_URL} target="_blank">
-              <MenuItem
-                icon={<MaterialIcon name="volunteer_activism" size={16} />}
-                position="relative"
-                onClick={handleOnClose}
-              >
-                {t("header.donation")}
-                {showDonationNotif && (
-                  <Box
-                    position="absolute"
-                    top="12px"
-                    right="12px"
-                    w="8px"
-                    h="8px"
-                    borderRadius="full"
-                    bg="#FFB689"
-                  />
-                )}
-              </MenuItem>
-            </Link>
-            <Link to="/login">
-              <MenuItem icon={<MaterialIcon name="logout" size={16} />}>
-                {t("header.logout")}
-              </MenuItem>
-            </Link>
-          </MenuList>
-        </Menu>
       </HStack>
     </Flex>
   );
