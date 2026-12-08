@@ -36,6 +36,7 @@
   "header.nodesUsage": "Nodes Usage",
   "header.sshServer": "SSH Server",
   "header.xrayServer": "Xray Server",
+  "header.domain": "Domain",
   "hostsDialog.addHost": "Add host",
   "hostsDialog.advancedOptions": "Advanced options",
   "hostsDialog.allowinsecure": "Allow Insecure",

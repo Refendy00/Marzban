@@ -1198,31 +1198,28 @@ const AccordionInbound: FC<AccordionInboundType> = ({
   );
 };
 
-export const HostsDialog: FC = () => {
-  const { isEditingHosts, onEditingHosts, refetchUsers, inbounds } =
-    useDashboard();
+export const HostsSettingsForm: FC<{
+  active: boolean;
+  onSaved?: () => void;
+}> = ({ active, onSaved }) => {
+  const { refetchUsers } = useDashboard();
   const { isLoading, hosts, fetchHosts, isPostLoading, setHosts } = useHosts();
   const toast = useToast();
   const { t } = useTranslation();
   const [openAccordions, setOpenAccordions] = useState<any>({});
 
   useEffect(() => {
-    if (isEditingHosts) fetchHosts();
-  }, [isEditingHosts]);
+    if (active) fetchHosts();
+  }, [active]);
   const form = useForm<z.infer<typeof hostsSchema>>({
     resolver: zodResolver(hostsSchema),
   });
 
   useEffect(() => {
-    if (hosts && isEditingHosts) {
+    if (hosts && active) {
       form.reset(hosts);
     }
-  }, [hosts]);
-
-  const onClose = () => {
-    setOpenAccordions({});
-    onEditingHosts(false);
-  };
+  }, [hosts, active]);
   const handleFormSubmit = (hosts: z.infer<typeof hostsSchema>) => {
     setHosts(hosts)
       .then(() => {
@@ -1234,6 +1231,7 @@ export const HostsDialog: FC = () => {
           duration: 3000,
         });
         refetchUsers();
+        onSaved?.();
       })
       .catch((err) => {
         if (err?.response?.status === 409 || err?.response?.status === 400) {
@@ -1268,16 +1266,6 @@ export const HostsDialog: FC = () => {
   };
 
   return (
-    <Modal isOpen={isEditingHosts} onClose={onClose}>
-      <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
-      <ModalContent mx="3" w="fit-content" maxW="3xl">
-        <ModalHeader pt={6}>
-          <Icon color="primary">
-            <ModalIcon color="white" />
-          </Icon>
-        </ModalHeader>
-        <ModalCloseButton mt={3} />
-        <ModalBody w="440px" pb={3} pt={3}>
           <FormProvider {...form}>
             <form onSubmit={form.handleSubmit(handleFormSubmit)}>
               <Text mb={3} opacity={0.8} fontSize="sm">
@@ -1326,6 +1314,25 @@ export const HostsDialog: FC = () => {
               </HStack>
             </form>
           </FormProvider>
+  );
+};
+
+export const HostsDialog: FC = () => {
+  const { isEditingHosts, onEditingHosts } = useDashboard();
+  const onClose = () => onEditingHosts(false);
+
+  return (
+    <Modal isOpen={isEditingHosts} onClose={onClose}>
+      <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
+      <ModalContent mx="3" w="fit-content" maxW="3xl">
+        <ModalHeader pt={6}>
+          <Icon color="primary">
+            <ModalIcon color="white" />
+          </Icon>
+        </ModalHeader>
+        <ModalCloseButton mt={3} />
+        <ModalBody w="440px" maxW="calc(100vw - 48px)" pb={3} pt={3}>
+          <HostsSettingsForm active={isEditingHosts} />
         </ModalBody>
       </ModalContent>
     </Modal>

@@ -9,6 +9,10 @@ from app.db import Session, get_db
 from app.db import models as db_models
 from app.models.admin import Admin
 from app.models.server import (
+    DomainAutoRenewUpdate,
+    DomainCertificatesStatus,
+    DomainRenewRequest,
+    DomainRenewResponse,
     SSHBannerUpdate,
     SSHKickRequest,
     SSHUnblockRequest,
@@ -21,6 +25,12 @@ from app.models.server import (
     XrayUnblockRequest,
 )
 from app.utils import responses
+from app.utils.domain_certificates import (
+    domain_status,
+    normalize_domain,
+    renew_certificates,
+    set_auto_renew,
+)
 from app.utils.ssh_service import (
     fetch_ssh_server_status,
     kick_ssh_user_result,
@@ -269,3 +279,53 @@ def unblock_xray_server_user(
         xray.operations.add_user(dbuser)
 
     return {"user_id": dbuser.id, "username": dbuser.username, "unblocked": was_blocked}
+
+
+@router.get(
+    "/domain-certificates",
+    response_model=DomainCertificatesStatus,
+    responses={403: responses._403},
+)
+def get_domain_certificates(
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Return configured domains and the TLS certificate each one serves."""
+    return domain_status(db)
+
+
+@router.post(
+    "/domain-certificates/renew",
+    response_model=DomainRenewResponse,
+    responses={403: responses._403, 404: responses._404, 409: responses._409},
+)
+def renew_domain_certificates(
+    payload: DomainRenewRequest,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Renew due certificates for all configured domains or one domain."""
+    domain = normalize_domain(payload.domain) if payload.domain else None
+    if payload.domain and not domain:
+        raise HTTPException(status_code=400, detail="Domain tidak valid")
+    try:
+        return renew_certificates(db, domain)
+    except LookupError:
+        raise HTTPException(
+            status_code=404, detail="Domain tidak ada di Host Settings"
+        )
+    except RuntimeError as err:
+        raise HTTPException(status_code=409, detail=str(err))
+
+
+@router.put(
+    "/domain-certificates/auto-renew",
+    responses={403: responses._403},
+)
+def update_domain_auto_renew(
+    payload: DomainAutoRenewUpdate,
+    admin: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Enable or disable the monthly certificate check."""
+    state = set_auto_renew(payload.enabled)
+    return {"auto_renew": bool(state["auto_renew"])}

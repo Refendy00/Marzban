@@ -75,12 +75,12 @@ export const Header: FC<HeaderProps> = () => {
   };
 
   const {
-    onEditingHosts,
     onResetAllUsage,
     onEditingNodes,
     onShowingNodesUsage,
     onShowingSSHServer,
     onShowingXrayServer,
+    onShowingDomain,
   } = useDashboard();
   const { t } = useTranslation();
   const { colorMode, toggleColorMode } = useColorMode();
@@ -257,6 +257,17 @@ export const Header: FC<HeaderProps> = () => {
                       {t("header.xrayServer")}
                     </Text>
                   </Box>
+                  <Box
+                    {...navItemProps}
+                    onClick={() => handleAction(() => onShowingDomain(true))}
+                  >
+                    <Box color="#4F46E5" _dark={{ color: "#BEC2FF" }} display="flex">
+                      <MaterialIcon name="language" size={22} />
+                    </Box>
+                    <Text fontSize="15px" fontWeight="600" lineHeight="22px">
+                      {t("header.domain")}
+                    </Text>
+                  </Box>
                 </VStack>
 
                 <VStack
@@ -278,17 +289,6 @@ export const Header: FC<HeaderProps> = () => {
                   >
                     Configuration
                   </Text>
-                  <Box
-                    {...navItemProps}
-                    onClick={() => handleAction(() => onEditingHosts(true))}
-                  >
-                    <Box color="#4A5065" _dark={{ color: "#C6C5D7" }} display="flex">
-                      <MaterialIcon name="dns" size={22} />
-                    </Box>
-                    <Text fontSize="15px" fontWeight="600" lineHeight="22px">
-                      {t("header.hostSettings")}
-                    </Text>
-                  </Box>
                   <Box
                     {...navItemProps}
                     onClick={() => handleAction(() => onEditingNodes(true))}

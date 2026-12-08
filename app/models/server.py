@@ -136,3 +136,58 @@ class XrayServerStatus(BaseModel):
     routing_rule_count: int = 0
     outbounds: List[Dict[str, str]] = []
     nodes: List[XrayNodeSummary] = []
+
+
+class DomainCertificateStatus(BaseModel):
+    domain: str
+    roles: List[str] = []
+    sources: List[str] = []
+    dns_addresses: List[str] = []
+    certificate_status: str = "error"
+    issuer: Optional[str] = None
+    not_before: Optional[str] = None
+    not_after: Optional[str] = None
+    days_remaining: Optional[int] = None
+    certificate_domains: List[str] = []
+    renewal_due: bool = True
+    error: Optional[str] = None
+
+
+class CertificateManagerStatus(BaseModel):
+    available: bool = False
+    provider: str = "Caddy"
+    error: Optional[str] = None
+
+
+class DomainCertificatesStatus(BaseModel):
+    domains: List[DomainCertificateStatus] = []
+    auto_renew: bool = True
+    renew_before_days: int = 35
+    last_check_at: Optional[str] = None
+    last_renew_at: Optional[str] = None
+    last_result: Optional[str] = None
+    next_auto_check_at: Optional[str] = None
+    certificate_manager: CertificateManagerStatus = Field(
+        default_factory=CertificateManagerStatus
+    )
+
+
+class DomainRenewRequest(BaseModel):
+    domain: Optional[str] = Field(default=None, min_length=1, max_length=253)
+
+
+class DomainRenewResult(BaseModel):
+    domain: str
+    status: str
+    message: str
+    not_after: Optional[str] = None
+
+
+class DomainRenewResponse(BaseModel):
+    results: List[DomainRenewResult] = []
+    checked_at: Optional[str] = None
+    auto_renew: bool = True
+
+
+class DomainAutoRenewUpdate(BaseModel):
+    enabled: bool

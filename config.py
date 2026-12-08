@@ -155,6 +155,18 @@ JOB_RECORD_SSH_USAGES_INTERVAL = config("JOB_RECORD_SSH_USAGES_INTERVAL", cast=i
 SSH_SERVICE_API_URL = config("SSH_SERVICE_API_URL", default="http://127.0.0.1:8881")
 SSH_SERVICE_SECRET = config("SSH_SERVICE_SECRET", default="")
 
+# Domain menu / TLS certificate maintenance. Caddy remains the certificate
+# manager; the panel only reads served certificates and asks Caddy's
+# loopback admin API to reload when a certificate enters the renewal window.
+DOMAIN_PANEL_DOMAIN = config("DOMAIN_PANEL_DOMAIN", default="")
+DOMAIN_EXTRA_DOMAINS = config("DOMAIN_EXTRA_DOMAINS", default="")
+DOMAIN_AUTO_RENEW = config("DOMAIN_AUTO_RENEW", cast=bool, default=True)
+DOMAIN_RENEW_BEFORE_DAYS = config(
+    "DOMAIN_RENEW_BEFORE_DAYS", cast=int, default=35
+)
+DOMAIN_CERT_STATE_FILE = config("DOMAIN_CERT_STATE_FILE", default="")
+CADDY_ADMIN_URL = config("CADDY_ADMIN_URL", default="http://127.0.0.1:2019")
+
 # Xray "Max Devices" enforcement (distinct client IPs per user).
 # Users above their xray_max_ip are removed from Xray for the cooldown period.
 XRAY_MAX_IP_ENFORCE = config("XRAY_MAX_IP_ENFORCE", cast=bool, default=True)
