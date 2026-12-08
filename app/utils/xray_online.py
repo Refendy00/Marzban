@@ -60,10 +60,19 @@ def online_snapshot() -> List[dict]:
     now = time.monotonic()
     cutoff = now - ACTIVE_IP_WINDOW
     with lock:
-        active = {
-            email: sorted(ip for ip, seen_at in ips.items() if seen_at >= cutoff)
-            for email, ips in active_ips.items()
-        }
+        active = {}
+        for email, ips in active_ips.items():
+            # Keep the most recently seen IP per /16 (IPv4) or /48 (IPv6) subnet
+            # so CGNAT rotation on 1 device shows as 1 active IP, matching enforcement.
+            by_subnet: Dict[str, tuple[float, str]] = {}
+            for ip, seen_at in ips.items():
+                if seen_at < cutoff:
+                    continue
+                subnet = ip_to_subnet(ip)
+                prev = by_subnet.get(subnet)
+                if prev is None or seen_at > prev[0]:
+                    by_subnet[subnet] = (seen_at, ip)
+            active[email] = sorted(ip for _, ip in by_subnet.values())
         blocked = {
             user_id: max(0, int(until - now))
             for user_id, until in blocked_until.items()
