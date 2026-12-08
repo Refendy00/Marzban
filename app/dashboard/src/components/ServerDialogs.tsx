@@ -1225,7 +1225,7 @@ export const XrayServerDialog: FC = () => {
               </SimpleGrid>
 
               {/* Inbound Listeners */}
-              <VStack align="stretch" spacing={2.5}>
+              <VStack align="stretch" spacing={2}>
                 <Text
                   fontSize="15px"
                   fontWeight="600"
@@ -1237,16 +1237,49 @@ export const XrayServerDialog: FC = () => {
                 </Text>
 
                 {data?.inbounds.length ? (
-                  <VStack align="stretch" spacing={2.5}>
+                  <VStack align="stretch" spacing={1.5}>
                     {data.inbounds.map((inbound) => {
-                      const singleHost =
-                        inbound.hosts.length === 1 ? inbound.hosts[0] : null;
+                      const activeHosts = inbound.hosts.filter(
+                        (h) => !h.is_disabled
+                      );
+                      const displayHosts =
+                        activeHosts.length > 0 ? activeHosts : inbound.hosts;
+                      const hostSummary = (() => {
+                        if (displayHosts.length === 0) return "";
+                        const sameAddr = displayHosts.every(
+                          (h) => h.address === displayHosts[0].address
+                        );
+                        if (sameAddr && displayHosts.length > 1) {
+                          const portsStr = displayHosts
+                            .map(
+                              (h) =>
+                                `:${h.port || inbound.port || "-"} (${
+                                  h.security
+                                })`
+                            )
+                            .join(", ");
+                          const path =
+                            displayHosts[0].path || inbound.path || "";
+                          return `${displayHosts[0].address} ${portsStr}${
+                            path ? ` · ${path}` : ""
+                          }`;
+                        }
+                        return displayHosts
+                          .map(
+                            (h) =>
+                              `${h.address}:${h.port || inbound.port || "-"} · ${
+                                h.security
+                              }${h.path ? ` · ${h.path}` : ""}`
+                          )
+                          .join(" | ");
+                      })();
+
                       return (
                         <Box
                           key={inbound.tag}
                           {...subCardProps}
-                          px={4}
-                          py={3}
+                          px={3.5}
+                          py={2}
                         >
                           <Flex
                             justify="space-between"
@@ -1256,7 +1289,7 @@ export const XrayServerDialog: FC = () => {
                           >
                             <HStack spacing={2} wrap="wrap">
                               <Text
-                                fontSize="14px"
+                                fontSize="13px"
                                 fontWeight="600"
                                 color="#141824"
                                 _dark={{ color: "#DFE2F1" }}
@@ -1265,12 +1298,12 @@ export const XrayServerDialog: FC = () => {
                               </Text>
                               <Box
                                 as="span"
-                                px={2}
-                                py="2px"
+                                px={1.5}
+                                py="1px"
                                 borderRadius="4px"
-                                fontSize="11px"
+                                fontSize="10px"
                                 lineHeight="14px"
-                                letterSpacing="0.5px"
+                                letterSpacing="0.4px"
                                 fontWeight="600"
                                 textTransform="uppercase"
                                 bg="#EEF1F8"
@@ -1281,12 +1314,12 @@ export const XrayServerDialog: FC = () => {
                               </Box>
                               <Box
                                 as="span"
-                                px={2}
-                                py="2px"
+                                px={1.5}
+                                py="1px"
                                 borderRadius="4px"
-                                fontSize="11px"
+                                fontSize="10px"
                                 lineHeight="14px"
-                                letterSpacing="0.5px"
+                                letterSpacing="0.4px"
                                 fontWeight="600"
                                 textTransform="uppercase"
                                 bg={inbound.reachable ? "#DCFCE7" : "#FEE2E2"}
@@ -1304,7 +1337,7 @@ export const XrayServerDialog: FC = () => {
                               </Box>
                             </HStack>
 
-                            <HStack spacing={3}>
+                            <HStack spacing={2.5}>
                               <Text
                                 fontFamily="mono"
                                 fontSize="12px"
@@ -1317,7 +1350,7 @@ export const XrayServerDialog: FC = () => {
                                 {inbound.port || "-"}
                               </Text>
                               <Text
-                                fontSize="12px"
+                                fontSize="11px"
                                 color="#687086"
                                 _dark={{ color: "#8F8FA0" }}
                                 className="tabular-nums"
@@ -1334,66 +1367,24 @@ export const XrayServerDialog: FC = () => {
                             align="center"
                             gap={2}
                             wrap="wrap"
-                            mt={2}
+                            mt={1}
                             color="#687086"
                             _dark={{ color: "#8F8FA0" }}
                           >
-                            <Text fontSize="12px">
+                            <Text fontSize="11px">
                               {inbound.network} · TLS {inbound.tls}
                               {inbound.path ? ` · ${inbound.path}` : ""}
                             </Text>
-                            {singleHost && (
+                            {hostSummary && (
                               <Text
                                 fontFamily="mono"
-                                fontSize="12px"
-                                opacity={singleHost.is_disabled ? 0.55 : 1}
+                                fontSize="11px"
+                                noOfLines={1}
                               >
-                                {singleHost.address}:
-                                {singleHost.port || inbound.port || "-"} ·{" "}
-                                {singleHost.security}
-                                {singleHost.path ? ` · ${singleHost.path}` : ""}
+                                {hostSummary}
                               </Text>
                             )}
                           </Flex>
-
-                          {inbound.hosts.length > 1 && (
-                            <VStack
-                              align="stretch"
-                              spacing={1}
-                              mt={2}
-                              pt={2}
-                              borderTop="1px solid #D5DAE6"
-                              _dark={{ borderColor: "#32384A" }}
-                            >
-                              {inbound.hosts.map((host, index) => (
-                                <Flex
-                                  key={`${host.remark}-${index}`}
-                                  justify="space-between"
-                                  gap={3}
-                                  fontSize="12px"
-                                  wrap="wrap"
-                                  opacity={host.is_disabled ? 0.55 : 1}
-                                >
-                                  <Text
-                                    color="#4A5065"
-                                    _dark={{ color: "#C6C5D7" }}
-                                  >
-                                    {host.remark}
-                                  </Text>
-                                  <Text
-                                    fontFamily="mono"
-                                    color="#687086"
-                                    _dark={{ color: "#8F8FA0" }}
-                                  >
-                                    {host.address}:
-                                    {host.port || inbound.port || "-"} ·{" "}
-                                    {host.security}
-                                    {host.path ? ` · ${host.path}` : ""}
-                                  </Text>
-                                </Flex>
-                              ))}
-                            </VStack>
-                          )}
                         </Box>
                       );
                     })}
