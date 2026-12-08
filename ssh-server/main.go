@@ -23,6 +23,7 @@ import (
 	"os/signal"
 	"sync"
 	"syscall"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 )
@@ -47,15 +48,16 @@ func run() error {
 
 	trackers := NewTrackerRegistry()
 	limiter := NewAuthRateLimiter()
-	sshCfg, err := newServerConfig(db, trackers, limiter, cfg.HostKeyPath)
+	sshCfg, err := newServerConfig(db, trackers, limiter, cfg.HostKeyPath, cfg.BannerFile)
 	if err != nil {
 		return err
 	}
 
 	// Internal API first: if the secret/listener is broken we want to
 	// fail before opening public SSH ports.
+	runtimeStatus := &sshRuntimeStatus{cfg: cfg, limiter: limiter, startedAt: time.Now().UTC()}
 	go func() {
-		if err := serveInternalAPI(cfg.InternalAPI, cfg.ServiceSecret, trackers); err != nil {
+		if err := serveInternalAPI(cfg.InternalAPI, cfg.ServiceSecret, trackers, runtimeStatus); err != nil {
 			log.Printf("internal API stopped: %v", err)
 		}
 	}()

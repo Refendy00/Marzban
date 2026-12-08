@@ -1,8 +1,9 @@
 from fastapi import APIRouter
 from . import (
-    admin, 
-    core, 
-    node, 
+    admin,
+    core,
+    node,
+    server,
     subscription, 
     system, 
     user_template, 
@@ -16,6 +17,7 @@ routers = [
     admin.router,
     core.router,
     node.router,
+    server.router,
     subscription.router,
     system.router,
     user_template.router,

@@ -46,6 +46,8 @@ type DashboardStateType = {
   isEditingHosts: boolean;
   isEditingNodes: boolean;
   isShowingNodesUsage: boolean;
+  isShowingSSHServer: boolean;
+  isShowingXrayServer: boolean;
   isResetingAllUsage: boolean;
   resetUsageUser: User | null;
   revokeSubscriptionUser: User | null;
@@ -66,6 +68,8 @@ type DashboardStateType = {
   onEditingHosts: (isEditingHosts: boolean) => void;
   onEditingNodes: (isEditingHosts: boolean) => void;
   onShowingNodesUsage: (isShowingNodesUsage: boolean) => void;
+  onShowingSSHServer: (isShowingSSHServer: boolean) => void;
+  onShowingXrayServer: (isShowingXrayServer: boolean) => void;
   resetDataUsage: (user: User) => Promise<void>;
   revokeSubscription: (user: User) => Promise<void>;
 };
@@ -114,6 +118,8 @@ export const useDashboard = create(
     isEditingHosts: false,
     isEditingNodes: false,
     isShowingNodesUsage: false,
+    isShowingSSHServer: false,
+    isShowingXrayServer: false,
     resetUsageUser: null,
     revokeSubscriptionUser: null,
     filters: {
@@ -190,6 +196,12 @@ export const useDashboard = create(
     },
     onShowingNodesUsage: (isShowingNodesUsage: boolean) => {
       set({ isShowingNodesUsage });
+    },
+    onShowingSSHServer: (isShowingSSHServer: boolean) => {
+      set({ isShowingSSHServer });
+    },
+    onShowingXrayServer: (isShowingXrayServer: boolean) => {
+      set({ isShowingXrayServer });
     },
     setSubLink: (subscribeUrl) => {
       set({ subscribeUrl });

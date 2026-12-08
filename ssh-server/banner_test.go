@@ -21,3 +21,19 @@ func TestReadBanner(t *testing.T) {
 		t.Fatalf("banner not capped: %d bytes", len(got))
 	}
 }
+
+func TestWriteBanner(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "nested", "banner.txt")
+	if err := writeBanner(p, "Halo\r\nBvpn\n"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := bannerText(p), "Halo\nBvpn"; got != want {
+		t.Fatalf("bannerText = %q, want %q", got, want)
+	}
+	if err := writeBanner(p, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := readBanner(p); got != "" {
+		t.Fatalf("empty banner = %q, want empty", got)
+	}
+}

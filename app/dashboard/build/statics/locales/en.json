@@ -34,6 +34,8 @@
   "header.logout": "Log out",
   "header.nodeSettings": "Node Settings",
   "header.nodesUsage": "Nodes Usage",
+  "header.sshServer": "SSH Server",
+  "header.xrayServer": "Xray Server",
   "hostsDialog.addHost": "Add host",
   "hostsDialog.advancedOptions": "Advanced options",
   "hostsDialog.allowinsecure": "Allow Insecure",

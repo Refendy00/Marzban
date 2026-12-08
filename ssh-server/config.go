@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -17,6 +18,7 @@ type Config struct {
 	DBPath        string // SQLite path, or SQLALCHEMY_DATABASE_URL value
 	ServiceSecret string // X-SSH-Service-Secret, REQUIRED, non-empty
 	HostKeyPath   string
+	BannerFile    string
 	TLSCertFile   string
 	TLSKeyFile    string
 }
@@ -79,6 +81,7 @@ func loadConfig() (*Config, error) {
 	if cfg.HostKeyPath == "" {
 		return nil, errors.New("SSH_HOST_KEY_PATH is empty")
 	}
+	cfg.BannerFile = env("SSH_BANNER_FILE", filepath.Join(filepath.Dir(cfg.HostKeyPath), "banner.txt"))
 	return cfg, nil
 }
 

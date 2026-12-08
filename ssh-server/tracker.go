@@ -4,8 +4,10 @@ import (
 	"io"
 	"log"
 	"os"
+	"sort"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // debugAccounting enables per-chunk accounting logs (SSH_DEBUG_ACCOUNTING=1).
@@ -18,17 +20,32 @@ type sessionConn interface {
 	Close() error
 }
 
+// SessionInfo is the admin-visible metadata for one live SSH session.
+type SessionInfo struct {
+	ID          uint64    `json:"id"`
+	Username    string    `json:"username"`
+	RemoteAddr  string    `json:"remote_addr"`
+	ConnectedAt time.Time `json:"connected_at"`
+	MaxIP       int       `json:"max_ip"`
+}
+
+type trackedSession struct {
+	conn sessionConn
+	info SessionInfo
+}
+
 // UserTracker holds one user's live sessions and byte counter.
 type UserTracker struct {
 	UsedBytes atomic.Uint64
 	mu        sync.Mutex
-	sessions  []sessionConn
+	sessions  []trackedSession
 }
 
 // TrackerRegistry maps username -> *UserTracker.
 type TrackerRegistry struct {
 	mu       sync.RWMutex
 	trackers map[string]*UserTracker
+	nextID   atomic.Uint64
 }
 
 func NewTrackerRegistry() *TrackerRegistry {
@@ -68,20 +85,33 @@ func (r *TrackerRegistry) SessionCount(username string) int {
 // Register records a new session. If the session count exceeds maxIP,
 // the OLDEST session is closed (blueprint v1 behaviour, §3.6).
 // maxIP < 1 is treated as 1.
-func (r *TrackerRegistry) Register(username string, conn sessionConn, maxIP int) sessionConn {
+func (r *TrackerRegistry) Register(username string, conn sessionConn, maxIP int, remoteAddrs ...string) sessionConn {
 	if maxIP < 1 {
 		maxIP = 1
+	}
+	remoteAddr := ""
+	if len(remoteAddrs) > 0 {
+		remoteAddr = remoteAddrs[0]
 	}
 	t := r.getOrCreate(username)
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.sessions = append(t.sessions, conn)
+	t.sessions = append(t.sessions, trackedSession{
+		conn: conn,
+		info: SessionInfo{
+			ID:          r.nextID.Add(1),
+			Username:    username,
+			RemoteAddr:  remoteAddr,
+			ConnectedAt: time.Now().UTC(),
+			MaxIP:       maxIP,
+		},
+	})
 	for len(t.sessions) > maxIP {
 		oldest := t.sessions[0]
 		t.sessions = t.sessions[1:]
 		// Close in a goroutine: Close() can block briefly on a live
 		// connection and must not stall the new session's login.
-		go oldest.Close()
+		go oldest.conn.Close()
 	}
 	return conn
 }
@@ -97,7 +127,7 @@ func (r *TrackerRegistry) Unregister(username string, conn sessionConn) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for i, s := range t.sessions {
-		if s == conn {
+		if s.conn == conn {
 			t.sessions = append(t.sessions[:i], t.sessions[i+1:]...)
 			return
 		}
@@ -113,13 +143,57 @@ func (r *TrackerRegistry) Kick(username string) int {
 		return 0
 	}
 	t.mu.Lock()
-	sessions := append([]sessionConn(nil), t.sessions...)
+	sessions := append([]trackedSession(nil), t.sessions...)
 	t.sessions = nil
 	t.mu.Unlock()
 	for _, s := range sessions {
-		_ = s.Close()
+		_ = s.conn.Close()
 	}
 	return len(sessions)
+}
+
+// SnapshotSessions returns metadata for every live session, sorted by
+// username and connection time. It does not reset byte counters.
+func (r *TrackerRegistry) SnapshotSessions() []SessionInfo {
+	r.mu.RLock()
+	trackers := make(map[string]*UserTracker, len(r.trackers))
+	for k, v := range r.trackers {
+		trackers[k] = v
+	}
+	r.mu.RUnlock()
+
+	out := []SessionInfo{}
+	for _, t := range trackers {
+		t.mu.Lock()
+		for _, s := range t.sessions {
+			out = append(out, s.info)
+		}
+		t.mu.Unlock()
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Username != out[j].Username {
+			return out[i].Username < out[j].Username
+		}
+		return out[i].ConnectedAt.Before(out[j].ConnectedAt)
+	})
+	return out
+}
+
+// PendingBytes returns each user's not-yet-reported byte counter without
+// resetting it. The accounting job still owns the destructive /stats read.
+func (r *TrackerRegistry) PendingBytes() map[string]uint64 {
+	r.mu.RLock()
+	trackers := make(map[string]*UserTracker, len(r.trackers))
+	for k, v := range r.trackers {
+		trackers[k] = v
+	}
+	r.mu.RUnlock()
+
+	out := make(map[string]uint64, len(trackers))
+	for username, t := range trackers {
+		out[username] = t.UsedBytes.Load()
+	}
+	return out
 }
 
 // AddBytes adds n bytes to a user's counter (both directions of a relay).

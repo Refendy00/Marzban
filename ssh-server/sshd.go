@@ -14,6 +14,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -151,6 +152,35 @@ func (l *AuthRateLimiter) RecordSuccess(ip string) {
 	delete(l.attempts, ip)
 }
 
+// BlockedAuthIP is one currently blocked source IP in the admin status API.
+type BlockedAuthIP struct {
+	IP               string    `json:"ip"`
+	BlockedUntil     time.Time `json:"blocked_until"`
+	RemainingSeconds int64     `json:"remaining_seconds"`
+}
+
+// BlockedSnapshot returns IPs whose auth block has not expired yet.
+func (l *AuthRateLimiter) BlockedSnapshot() []BlockedAuthIP {
+	if l == nil {
+		return []BlockedAuthIP{}
+	}
+	now := time.Now()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := []BlockedAuthIP{}
+	for ip, a := range l.attempts {
+		if a.blockedUntil.After(now) {
+			out = append(out, BlockedAuthIP{
+				IP:               ip,
+				BlockedUntil:     a.blockedUntil.UTC(),
+				RemainingSeconds: int64(time.Until(a.blockedUntil).Seconds()),
+			})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].IP < out[j].IP })
+	return out
+}
+
 func remoteIP(addr net.Addr) string {
 	if addr == nil {
 		return ""
@@ -207,12 +237,15 @@ func loadOrGenerateHostKey(path string) (ssh.Signer, error) {
 // Server config + authentication
 // ---------------------------------------------------------------------------
 
-func newServerConfig(db *sql.DB, trackers *TrackerRegistry, limiter *AuthRateLimiter, hostKeyPath string) (*ssh.ServerConfig, error) {
+func newServerConfig(db *sql.DB, trackers *TrackerRegistry, limiter *AuthRateLimiter, hostKeyPath string, bannerFiles ...string) (*ssh.ServerConfig, error) {
 	signer, err := loadOrGenerateHostKey(hostKeyPath)
 	if err != nil {
 		return nil, err
 	}
 	bannerFile := env("SSH_BANNER_FILE", filepath.Join(filepath.Dir(hostKeyPath), "banner.txt"))
+	if len(bannerFiles) > 0 && bannerFiles[0] != "" {
+		bannerFile = bannerFiles[0]
+	}
 	cfg := &ssh.ServerConfig{
 		MaxAuthTries: 3,
 		// Pre-auth banner, re-read per connection (see banner.go).
@@ -389,7 +422,7 @@ func handleConn(conn *ssh.ServerConn, chans <-chan ssh.NewChannel, reqs <-chan *
 			maxIP = n
 		}
 	}
-	sess := trackers.Register(username, conn, maxIP)
+	sess := trackers.Register(username, conn, maxIP, conn.RemoteAddr().String())
 	defer trackers.Unregister(username, sess)
 
 	// Global requests (keepalives etc.) are ignored.

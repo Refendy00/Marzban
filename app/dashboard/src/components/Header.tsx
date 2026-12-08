@@ -86,6 +86,8 @@ export const Header: FC<HeaderProps> = () => {
     onResetAllUsage,
     onEditingNodes,
     onShowingNodesUsage,
+    onShowingSSHServer,
+    onShowingXrayServer,
   } = useDashboard();
   const { t } = useTranslation();
   const { colorMode, toggleColorMode } = useColorMode();
@@ -257,6 +259,18 @@ export const Header: FC<HeaderProps> = () => {
           <MenuList minW="190px" zIndex={99999}>
             {isSudo() && (
               <>
+                <MenuItem
+                  icon={<MaterialIcon name="terminal" size={16} />}
+                  onClick={() => onShowingSSHServer(true)}
+                >
+                  {t("header.sshServer")}
+                </MenuItem>
+                <MenuItem
+                  icon={<MaterialIcon name="router" size={16} />}
+                  onClick={() => onShowingXrayServer(true)}
+                >
+                  {t("header.xrayServer")}
+                </MenuItem>
                 <MenuItem
                   icon={<MaterialIcon name="dns" size={16} />}
                   onClick={() => onEditingHosts(true)}

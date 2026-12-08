@@ -11,6 +11,7 @@ import { QRCodeDialog } from "components/QRCodeDialog";
 import { ResetAllUsageModal } from "components/ResetAllUsageModal";
 import { ResetUserUsageModal } from "components/ResetUserUsageModal";
 import { RevokeSubscriptionModal } from "components/RevokeSubscriptionModal";
+import { SSHServerDialog, XrayServerDialog } from "components/ServerDialogs";
 import { UserDialog } from "components/UserDialog";
 import { UsersTable } from "components/UsersTable";
 import { fetchInbounds, useDashboard } from "contexts/DashboardContext";
@@ -48,6 +49,8 @@ export const Dashboard: FC = () => {
       <NodesDialog />
       <NodesUsage />
       <ResetAllUsageModal />
+      <SSHServerDialog />
+      <XrayServerDialog />
       <CoreSettingsModal />
       <Footer />
     </Flex>

@@ -9,9 +9,7 @@ the cooldown elapses.
 """
 
 import json
-import re
 import subprocess
-import threading
 import time
 from typing import Dict
 
@@ -19,45 +17,18 @@ from app import logger, scheduler, xray
 from app.db import GetDB
 from app.db.models import User
 from app.models.user import UserStatus
+from app.utils.xray_online import ACTIVE_IP_WINDOW
+from app.utils.xray_online import active_ips as _active_ips
+from app.utils.xray_online import blocked_until as _blocked_until
+from app.utils.xray_online import is_ignored_ip as _is_ignored_ip
+from app.utils.xray_online import lock as _lock
+from app.utils.xray_online import observe_xray_log as _observe_xray_log
 from config import (
     JOB_LIMIT_XRAY_IP_INTERVAL,
     XRAY_EXECUTABLE_PATH,
     XRAY_MAX_IP_COOLDOWN,
     XRAY_MAX_IP_ENFORCE,
 )
-
-# Sliding window (seconds) during which an IP is considered actively using the account.
-ACTIVE_IP_WINDOW = 60.0
-
-_LOG_RE = re.compile(
-    r"from\s+(?:\[([0-9a-fA-F:]+)\]|([0-9.]+)):\d+\s+accepted\s+.*email:\s*(\S+)"
-)
-
-_lock = threading.Lock()
-# email ("<id>.<username>") -> { ip: last_seen_monotonic }
-_active_ips: Dict[str, Dict[str, float]] = {}
-# user_id -> unblock_monotonic_ts
-_blocked_until: Dict[int, float] = {}
-
-
-def _is_ignored_ip(ip: str) -> bool:
-    return not ip or ip in ("127.0.0.1", "::1", "0.0.0.0", "::")
-
-
-def _observe_xray_log(line: str) -> None:
-    if " accepted " not in line or "email:" not in line:
-        return
-    m = _LOG_RE.search(line)
-    if not m:
-        return
-    ip = m.group(1) or m.group(2)
-    email = m.group(3)
-    if _is_ignored_ip(ip):
-        return
-    now = time.monotonic()
-    with _lock:
-        bucket = _active_ips.setdefault(email, {})
-        bucket[ip] = now
 
 
 def _fetch_api_online_ips() -> Dict[str, Dict[str, float]]:

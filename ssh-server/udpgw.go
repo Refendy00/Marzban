@@ -38,6 +38,10 @@ var (
 	dnsCacheExp  time.Time
 )
 
+func udpgwPortsSpec() string {
+	return strings.TrimSpace(env("SSH_UDPGW_PORTS", "7000-7999"))
+}
+
 // isUDPGWTarget reports whether a direct-tcpip destination should be served
 // by the built-in BadVPN UDPGW handler (loopback host + configured UDPGW port).
 func isUDPGWTarget(host string, port uint32) bool {
@@ -50,7 +54,7 @@ func isUDPGWTarget(host string, port uint32) bool {
 			return false
 		}
 	}
-	spec := strings.TrimSpace(env("SSH_UDPGW_PORTS", "7000-7999"))
+	spec := udpgwPortsSpec()
 	if spec == "" || strings.EqualFold(spec, "off") || spec == "0" {
 		return false
 	}

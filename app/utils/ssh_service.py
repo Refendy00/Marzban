@@ -89,6 +89,45 @@ def kick_ssh_user(username: str) -> None:
         logger.warning("Failed to kick SSH user %s", username)
 
 
+def _request_ssh_service(method: str, path: str, **kwargs):
+    """Call the SSH sidecar and return parsed JSON, or None on any failure."""
+    if not _check_secret():
+        return None
+    try:
+        response = requests.request(
+            method,
+            f"{SSH_SERVICE_API_URL}{path}",
+            headers={"X-SSH-Service-Secret": SSH_SERVICE_SECRET},
+            timeout=_TIMEOUT,
+            **kwargs,
+        )
+        if response.status_code >= 400:
+            logger.warning(
+                "SSH service %s %s failed: HTTP %s", method, path, response.status_code
+            )
+            return None
+        data = response.json()
+    except Exception:
+        logger.warning("SSH service %s %s failed", method, path)
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def fetch_ssh_server_status() -> dict | None:
+    """GET /status from the Go sidecar, without resetting byte counters."""
+    return _request_ssh_service("GET", "/status")
+
+
+def update_ssh_banner(banner: str) -> dict | None:
+    """PUT /banner on the Go sidecar; the new banner applies immediately."""
+    return _request_ssh_service("PUT", "/banner", json={"banner": banner})
+
+
+def kick_ssh_user_result(username: str) -> dict | None:
+    """Kick a user and return the sidecar result for the admin API."""
+    return _request_ssh_service("POST", "/kick", params={"username": username})
+
+
 def fetch_ssh_usage_stats() -> dict:
     """GET /stats -> {"username": delta_bytes}. Used by record_ssh_usages."""
     if not _check_secret():

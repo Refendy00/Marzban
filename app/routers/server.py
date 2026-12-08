@@ -1,0 +1,222 @@
+import socket
+import time
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from app import xray
+from app.db import Session, get_db
+from app.db import models as db_models
+from app.models.admin import Admin
+from app.models.server import (
+    SSHBannerUpdate,
+    SSHKickRequest,
+    SSHServerStatus,
+    XrayHostSummary,
+    XrayInboundStatus,
+    XrayNodeSummary,
+    XrayOnlineUser,
+    XrayServerStatus,
+)
+from app.utils import responses
+from app.utils.ssh_service import (
+    fetch_ssh_server_status,
+    kick_ssh_user_result,
+    update_ssh_banner,
+)
+from app.utils.xray_online import online_snapshot
+
+router = APIRouter(tags=["Server"], prefix="/api", responses={401: responses._401})
+
+
+@router.get(
+    "/ssh-server",
+    response_model=SSHServerStatus,
+    responses={403: responses._403},
+)
+def get_ssh_server(admin: Admin = Depends(Admin.check_sudo_admin)):
+    """Return SSH sidecar status, listeners, sessions, auth blocks, and banner."""
+    data = fetch_ssh_server_status()
+    if not data:
+        return SSHServerStatus(
+            online=False,
+            status="offline",
+            error="SSH service tidak merespons internal API",
+        )
+
+    started_at = data.get("started_at")
+    if isinstance(started_at, str) and started_at.startswith("0001-"):
+        started_at = None
+    return SSHServerStatus(
+        online=True,
+        status=str(data.get("status") or "ok"),
+        started_at=started_at,
+        uptime_seconds=int(data.get("uptime_seconds") or 0),
+        listeners=data.get("listeners") or {},
+        auth=data.get("auth") or {},
+        banner=data.get("banner") or "",
+        sessions=data.get("sessions") or {},
+    )
+
+
+@router.post("/ssh-server/kick", responses={403: responses._403})
+def kick_ssh_server_user(
+    payload: SSHKickRequest,
+    admin: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Close every live SSH session belonging to one user."""
+    result = kick_ssh_user_result(payload.username)
+    if result is None:
+        raise HTTPException(status_code=503, detail="SSH service tidak merespons")
+    return result
+
+
+@router.put("/ssh-server/banner", responses={403: responses._403})
+def put_ssh_server_banner(
+    payload: SSHBannerUpdate,
+    admin: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Replace the SSH pre-auth banner; it applies to new connections."""
+    result = update_ssh_banner(payload.banner)
+    if result is None:
+        raise HTTPException(status_code=503, detail="SSH service tidak merespons")
+    return result
+
+
+def _listen_address(raw_inbound: dict) -> str:
+    listen = raw_inbound.get("listen", "")
+    if isinstance(listen, dict):
+        listen = listen.get("address", "")
+    return str(listen or "")
+
+
+def _check_inbound(listen: str, port: Optional[int]) -> tuple[bool, Optional[int], Optional[str]]:
+    if not xray.core.started:
+        return False, None, "Xray core is stopped"
+    if not port:
+        return False, None, "Inbound port is not configured"
+
+    host = listen.strip("[]")
+    if host in ("", "0.0.0.0", "::"):
+        host = "127.0.0.1"
+    started = time.monotonic()
+    try:
+        with socket.create_connection((host, int(port)), timeout=0.35):
+            latency_ms = int((time.monotonic() - started) * 1000)
+        return True, latency_ms, None
+    except OSError as err:
+        return False, None, str(err)
+
+
+@router.get(
+    "/xray-server",
+    response_model=XrayServerStatus,
+    responses={403: responses._403},
+)
+def get_xray_server(
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Return Xray core, inbound health, online IPs, DNS/routing, and nodes."""
+    hosts_by_tag = {}
+    host_rows = (
+        db.query(db_models.ProxyHost)
+        .join(db_models.ProxyInbound)
+        .order_by(db_models.ProxyHost.id)
+        .all()
+    )
+    for host in host_rows:
+        hosts_by_tag.setdefault(host.inbound.tag, []).append(
+            XrayHostSummary(
+                remark=host.remark,
+                address=host.address,
+                port=host.port,
+                security=getattr(host.security, "value", str(host.security)),
+                path=host.path,
+                sni=host.sni,
+                is_disabled=bool(host.is_disabled),
+            )
+        )
+
+    inbounds = []
+    for settings in xray.config.inbounds:
+        raw = xray.config.get_inbound(settings["tag"]) or {}
+        listen = _listen_address(raw)
+        port = settings.get("port")
+        reachable, latency_ms, error = _check_inbound(listen, port)
+        inbounds.append(
+            XrayInboundStatus(
+                tag=settings["tag"],
+                protocol=settings["protocol"],
+                listen=listen,
+                port=port,
+                network=settings.get("network") or "tcp",
+                tls=settings.get("tls") or "none",
+                path=settings.get("path") or "",
+                reachable=reachable,
+                latency_ms=latency_ms,
+                error=error,
+                hosts=hosts_by_tag.get(settings["tag"], []),
+            )
+        )
+
+    online = [XrayOnlineUser(**item) for item in online_snapshot()]
+    missing_username_ids = [item.user_id for item in online if not item.username]
+    if missing_username_ids:
+        usernames = {
+            user.id: user.username
+            for user in db.query(db_models.User)
+            .filter(db_models.User.id.in_(missing_username_ids))
+            .all()
+        }
+        for item in online:
+            if not item.username:
+                item.username = usernames.get(item.user_id, f"user-{item.user_id}")
+
+    dns_servers = []
+    for server in (xray.config.get("dns") or {}).get("servers") or []:
+        if isinstance(server, str):
+            dns_servers.append(server)
+        elif isinstance(server, dict) and server.get("address"):
+            dns_servers.append(str(server["address"]))
+
+    routing = xray.config.get("routing") or {}
+    outbounds = [
+        {
+            "tag": str(outbound.get("tag") or ""),
+            "protocol": str(outbound.get("protocol") or ""),
+        }
+        for outbound in xray.config.get("outbounds") or []
+        if isinstance(outbound, dict)
+    ]
+
+    nodes = [
+        XrayNodeSummary(
+            id=node.id,
+            name=node.name,
+            address=node.address,
+            port=node.port,
+            status=getattr(node.status, "value", str(node.status)),
+            xray_version=node.xray_version,
+            message=node.message,
+        )
+        for node in db.query(db_models.Node).order_by(db_models.Node.id).all()
+    ]
+
+    return XrayServerStatus(
+        online=bool(xray.core.started),
+        version=xray.core.version,
+        restarting=bool(getattr(xray.core, "restarting", False)),
+        inbounds=inbounds,
+        online_users=online,
+        online_user_count=sum(1 for item in online if item.ip_count > 0),
+        online_ip_count=sum(item.ip_count for item in online),
+        cooldown_user_count=sum(
+            1 for item in online if item.cooldown_remaining_seconds > 0
+        ),
+        dns_servers=dns_servers,
+        routing_domain_strategy=routing.get("domainStrategy"),
+        routing_rule_count=len(routing.get("rules") or []),
+        outbounds=outbounds,
+        nodes=nodes,
+    )

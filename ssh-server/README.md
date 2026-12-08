@@ -41,6 +41,10 @@ The service refuses to start if the secret is empty.
 - `GET /stats` → `{"username": delta_bytes, ...}`; counters are atomically
   swapped to 0 on read (panel job `record_ssh_usages` pulls every 30s
   by default and folds into `users.used_traffic`).
+- `GET /status` → listener, uptime, live sessions, auth blocks, and banner
+  status for the panel's SSH Server page. It does not reset byte counters.
+- `PUT /banner` with `{"banner":"..."}` → atomically replaces the pre-auth
+  banner file; new connections use it immediately.
 - `POST /kick?username=<username>` → closes all sessions of that user.
 - `GET /health` → `{"status": "ok"}`.
 
@@ -54,6 +58,7 @@ SSH_INTERNAL_API=127.0.0.1:8881
 SSH_DB_PATH=/var/lib/marzban/db.sqlite3   # or SQLALCHEMY_DATABASE_URL
 SSH_SERVICE_SECRET=<random 32+ chars, REQUIRED>
 SSH_HOST_KEY_PATH=/var/lib/marzban/ssh/ssh_host_ed25519_key
+SSH_BANNER_FILE=/var/lib/marzban/ssh/banner.txt
 SSH_TLS_CERTFILE=/var/lib/marzban/certs/fullchain.pem
 SSH_TLS_KEYFILE=/var/lib/marzban/certs/privkey.pem
 ```

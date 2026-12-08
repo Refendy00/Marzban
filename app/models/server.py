@@ -1,0 +1,114 @@
+from typing import Dict, List, Optional
+
+from pydantic import BaseModel, Field
+
+
+class SSHSession(BaseModel):
+    id: int
+    username: str
+    remote_addr: str = ""
+    connected_at: Optional[str] = None
+    max_ip: int = 1
+
+
+class SSHUserSessions(BaseModel):
+    username: str
+    total: int
+    pending_bytes: int = 0
+    sessions: List[SSHSession] = []
+
+
+class SSHBlockedIP(BaseModel):
+    ip: str
+    blocked_until: Optional[str] = None
+    remaining_seconds: int = 0
+
+
+class SSHAuthStatus(BaseModel):
+    max_failed_per_minute: int = 5
+    window_seconds: int = 60
+    block_seconds: int = 600
+    blocked: List[SSHBlockedIP] = []
+
+
+class SSHSessionsStatus(BaseModel):
+    total: int = 0
+    users: List[SSHUserSessions] = []
+
+
+class SSHServerStatus(BaseModel):
+    online: bool
+    status: str
+    started_at: Optional[str] = None
+    uptime_seconds: int = 0
+    listeners: Dict[str, str] = {}
+    auth: SSHAuthStatus = Field(default_factory=SSHAuthStatus)
+    banner: str = ""
+    sessions: SSHSessionsStatus = Field(default_factory=SSHSessionsStatus)
+    error: Optional[str] = None
+
+
+class SSHBannerUpdate(BaseModel):
+    banner: str = Field(default="", max_length=4096)
+
+
+class SSHKickRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=128)
+
+
+class XrayHostSummary(BaseModel):
+    remark: str
+    address: str
+    port: Optional[int] = None
+    security: str = "inbound_default"
+    path: Optional[str] = None
+    sni: Optional[str] = None
+    is_disabled: bool = False
+
+
+class XrayInboundStatus(BaseModel):
+    tag: str
+    protocol: str
+    listen: str = ""
+    port: Optional[int] = None
+    network: str = "tcp"
+    tls: str = "none"
+    path: str = ""
+    reachable: bool = False
+    latency_ms: Optional[int] = None
+    error: Optional[str] = None
+    hosts: List[XrayHostSummary] = []
+
+
+class XrayOnlineUser(BaseModel):
+    user_id: int
+    username: str = ""
+    ips: List[str] = []
+    ip_count: int = 0
+    cooldown_remaining_seconds: int = 0
+
+
+class XrayNodeSummary(BaseModel):
+    id: int
+    name: str
+    address: str
+    port: int
+    status: str
+    xray_version: Optional[str] = None
+    message: Optional[str] = None
+
+
+class XrayServerStatus(BaseModel):
+    online: bool
+    version: Optional[str] = None
+    restarting: bool = False
+    inbounds: List[XrayInboundStatus] = []
+    online_users: List[XrayOnlineUser] = []
+    online_user_count: int = 0
+    online_ip_count: int = 0
+    cooldown_user_count: int = 0
+    dns_servers: List[str] = []
+    routing_domain_strategy: Optional[str] = None
+    routing_rule_count: int = 0
+    outbounds: List[Dict[str, str]] = []
+    nodes: List[XrayNodeSummary] = []
