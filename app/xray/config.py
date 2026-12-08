@@ -139,7 +139,7 @@ class XRayConfig(dict):
                 continue
             sockopt = stream.setdefault("sockopt", {})
             if "trustedXForwardedFor" not in sockopt:
-                sockopt["trustedXForwardedFor"] = ["127.0.0.1", "::1"]
+                sockopt["trustedXForwardedFor"] = ["X-Forwarded-For"]
 
     def _validate(self):
         if not self.get("inbounds"):

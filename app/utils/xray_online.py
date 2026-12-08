@@ -14,7 +14,7 @@ from typing import Dict, List
 ACTIVE_IP_WINDOW = 60.0
 
 _LOG_RE = re.compile(
-    r"from\s+(?:\[([0-9a-fA-F:]+)\]|([0-9.]+)):\d+\s+accepted\s+.*email:\s*(\S+)"
+    r"from\s+(?:(?:tcp|udp):)?(?:\[([0-9a-fA-F:]+)\]|([0-9.]+))(?::\d+)?\s+accepted\s+.*email:\s*(\S+)"
 )
 
 lock = threading.Lock()
