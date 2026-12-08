@@ -128,6 +128,11 @@ def kick_ssh_user_result(username: str) -> dict | None:
     return _request_ssh_service("POST", "/kick", params={"username": username})
 
 
+def unblock_ssh_ip(ip: str) -> dict | None:
+    """Remove an IP from the SSH sidecar auth rate-limit blocklist."""
+    return _request_ssh_service("POST", "/unblock", params={"ip": ip})
+
+
 def fetch_ssh_usage_stats() -> dict:
     """GET /stats -> {"username": delta_bytes}. Used by record_ssh_usages."""
     if not _check_secret():

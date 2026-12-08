@@ -231,7 +231,7 @@ def setup_format_variables(extra_data: dict) -> dict:
     return format_variables
 
 
-def build_ssh_account_block(username: str, password: str, ssh_hosts: list, inbound: dict, format_variables: dict) -> str:
+def build_ssh_account_block(username: str, password: str, ssh_hosts: list, inbound: dict, format_variables: dict, max_ip: int = 0) -> str:
     """Build the single autoscript-style SSH account block for the copy output.
 
     Aggregates every configured SSH host into one block: the address of
@@ -278,12 +278,19 @@ def build_ssh_account_block(username: str, password: str, ssh_hosts: list, inbou
     else:
         expire = "-"
 
+    quota = str(format_variables.get("DATA_LIMIT") or "").strip()
+    if not quota or quota in ("0", "0 B", "None"):
+        quota = "Unlimited"
+
     return V2rayShareLink.ssh_block(
         username=username,
         password=password,
         address=address,
         ports=ports,
         expire=expire,
+        udpgw="7000-7999",
+        max_ip=max_ip,
+        quota=quota,
     )
 
 
@@ -344,6 +351,7 @@ def process_inbounds_and_tags(
                             ssh_hosts=ssh_hosts,
                             inbound=inbound,
                             format_variables=format_variables,
+                            max_ip=int(getattr(settings, "max_ip", 0) or 0),
                         ))
                     elif not ssh_hosts:
                         # No SSH host configured in Host Settings: fall

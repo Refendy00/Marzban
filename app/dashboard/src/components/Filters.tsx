@@ -56,6 +56,20 @@ export const Filters: FC<FilterProps> = ({ ...props }) => {
     });
   };
 
+  const setModeFilter = (mode?: "xray" | "ssh") => {
+    onFilterChange({
+      ...filters,
+      offset: 0,
+      mode,
+    });
+  };
+
+  const modeOptions: { value?: "xray" | "ssh"; label: string; icon?: string }[] = [
+    { value: undefined, label: "All" },
+    { value: "xray", label: "Xray", icon: "hub" },
+    { value: "ssh", label: "SSH", icon: "terminal" },
+  ];
+
   return (
     <Flex
       as="section"
@@ -68,9 +82,15 @@ export const Filters: FC<FilterProps> = ({ ...props }) => {
       w="full"
       {...props}
     >
-      <InputGroup
-        w={{ base: "full", md: "320px" }}
+      <Flex
+        direction={{ base: "column", sm: "row" }}
+        alignItems={{ base: "stretch", sm: "center" }}
+        gap={2.5}
         order={{ base: 2, md: 1 }}
+        w={{ base: "full", md: "auto" }}
+      >
+      <InputGroup
+        w={{ base: "full", sm: "260px", lg: "300px" }}
       >
         <InputLeftElement pointerEvents="none" h="38px" pl={1}>
           <Box color="#6E748A" _dark={{ color: "#8F8FA0" }} display="inline-flex">
@@ -128,6 +148,61 @@ export const Filters: FC<FilterProps> = ({ ...props }) => {
           ) : null}
         </InputRightElement>
       </InputGroup>
+
+      <HStack
+        role="group"
+        aria-label="Filter by mode"
+        spacing={0}
+        h="38px"
+        p="3px"
+        borderRadius="8px"
+        bg="#FFFFFF"
+        border="1px solid #D5DAE6"
+        _dark={{ bg: "#1B1F2A", borderColor: "#32384A" }}
+        flexShrink={0}
+      >
+        {modeOptions.map((opt) => {
+          const active = (filters.mode || undefined) === opt.value;
+          return (
+            <Box
+              key={opt.label}
+              as="button"
+              type="button"
+              onClick={() => setModeFilter(opt.value)}
+              flex={{ base: 1, sm: "none" }}
+              display="inline-flex"
+              alignItems="center"
+              justifyContent="center"
+              gap={1.5}
+              h="30px"
+              px={3}
+              borderRadius="6px"
+              fontSize="12px"
+              fontWeight="600"
+              letterSpacing="0.2px"
+              transition="all 120ms ease-out"
+              bg={active ? "#5865F2" : "transparent"}
+              color={active ? "#FFFDFF" : "#4A5065"}
+              _hover={{
+                bg: active ? "#4B57E0" : "#EEF1F8",
+                color: active ? "#FFFDFF" : "#141824",
+              }}
+              _dark={{
+                bg: active ? "#5865F2" : "transparent",
+                color: active ? "#FFFDFF" : "#C6C5D7",
+                _hover: {
+                  bg: active ? "#4B57E0" : "#262A35",
+                  color: active ? "#FFFDFF" : "#DFE2F1",
+                },
+              }}
+            >
+              {opt.icon && <MaterialIcon name={opt.icon} size={14} />}
+              <span>{opt.label}</span>
+            </Box>
+          );
+        })}
+      </HStack>
+      </Flex>
 
       <HStack
         spacing={2.5}

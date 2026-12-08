@@ -152,6 +152,21 @@ func (l *AuthRateLimiter) RecordSuccess(ip string) {
 	delete(l.attempts, ip)
 }
 
+// Unblock removes any active rate-limit block or failure counter for ip.
+// Returns true if an entry existed and was cleared.
+func (l *AuthRateLimiter) Unblock(ip string) bool {
+	if l == nil || ip == "" {
+		return false
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if _, ok := l.attempts[ip]; !ok {
+		return false
+	}
+	delete(l.attempts, ip)
+	return true
+}
+
 // BlockedAuthIP is one currently blocked source IP in the admin status API.
 type BlockedAuthIP struct {
 	IP               string    `json:"ip"`

@@ -439,6 +439,7 @@ export const SSHServerDialog: FC = () => {
   const [bannerDirty, setBannerDirty] = useState(false);
   const [savingBanner, setSavingBanner] = useState(false);
   const [kicking, setKicking] = useState("");
+  const [unblocking, setUnblocking] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -515,6 +516,32 @@ export const SSHServerDialog: FC = () => {
       });
     } finally {
       setKicking("");
+    }
+  };
+
+  const unblockIP = async (ip: string) => {
+    setUnblocking(ip);
+    try {
+      await fetch("/ssh-server/unblock", {
+        method: "POST",
+        body: { ip },
+      });
+      toast({
+        title: `IP ${ip} dibuka blokirnya`,
+        status: "success",
+        duration: 3000,
+        isClosable: true,
+      });
+      await load();
+    } catch {
+      toast({
+        title: `Gagal membuka blokir IP ${ip}`,
+        status: "error",
+        duration: 3000,
+        isClosable: true,
+      });
+    } finally {
+      setUnblocking("");
     }
   };
 
@@ -802,21 +829,45 @@ export const SSHServerDialog: FC = () => {
                           <Flex
                             key={blocked.ip}
                             justify="space-between"
+                            align="center"
+                            gap={2}
                             fontSize="12px"
+                            py={1}
                           >
-                            <Text
-                              fontFamily="mono"
-                              color="#141824"
-                              _dark={{ color: "#DFE2F1" }}
+                            <HStack spacing={2} minW={0}>
+                              <Text
+                                fontFamily="mono"
+                                color="#141824"
+                                _dark={{ color: "#DFE2F1" }}
+                                isTruncated
+                              >
+                                {blocked.ip}
+                              </Text>
+                              <Text
+                                color="#687086"
+                                _dark={{ color: "#8F8FA0" }}
+                                whiteSpace="nowrap"
+                              >
+                                sisa {formatDuration(blocked.remaining_seconds)}
+                              </Text>
+                            </HStack>
+                            <Button
+                              size="xs"
+                              px={2.5}
+                              borderRadius="6px"
+                              bg="#EEF1FF"
+                              color="#4338CA"
+                              _hover={{ bg: "#5865F2", color: "#FFFDFF" }}
+                              _dark={{
+                                bg: "#3F447D",
+                                color: "#AEB4F4",
+                                _hover: { bg: "#5865F2", color: "#FFFDFF" },
+                              }}
+                              isLoading={unblocking === blocked.ip}
+                              onClick={() => unblockIP(blocked.ip)}
                             >
-                              {blocked.ip}
-                            </Text>
-                            <Text
-                              color="#687086"
-                              _dark={{ color: "#8F8FA0" }}
-                            >
-                              sisa {formatDuration(blocked.remaining_seconds)}
-                            </Text>
+                              Unblock
+                            </Button>
                           </Flex>
                         ))}
                       </VStack>

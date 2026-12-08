@@ -499,36 +499,35 @@ class V2rayShareLink(str):
         )
 
     @classmethod
-    def ssh_block(cls, username: str, password: str, address: str, ports: list, expire: str):
-        """Autoscript-style SSH account block for the dashboard copy output.
-
-        A single multi-line text block (NOT a URL) aggregating every
-        configured SSH host/port, e.g.:
-
-            ━━━━━━━━━━━━━━━━━━━━━━
-                  SSH ACCOUNT
-            ━━━━━━━━━━━━━━━━━━━━━━
-            Username : testssh2
-            Password : TestPass1234
-            Host     : testssh.bvpn.my.id
-            Port TLS : 443
-            Port NTLS: 80
-            Port WS  : 8880
-            Expired  : 2027-01-05
-            ━━━━━━━━━━━━━━━━━━━━━━
-
-        `ports` is a list of (label, port) tuples, already ordered and
-        deduped by the caller. This is only used for the copy output
-        (user.links); the v2ray subscription keeps the ssh:// URLs.
-        """
-        border = "━" * 22
+    def ssh_block(
+        cls,
+        username: str,
+        password: str,
+        address: str,
+        ports: list,
+        expire: str,
+        udpgw: str = "7000-7999",
+        max_ip: int = 0,
+        quota: str = "",
+    ):
+        """Autoscript-style SSH account block for the dashboard copy output."""
+        border = "━" * 24
         lines = [border, "      SSH ACCOUNT", border]
         lines.append(f"{'Username':<9}: {username}")
         lines.append(f"{'Password':<9}: {password}")
         lines.append(f"{'Host':<9}: {address}")
         for label, port in ports:
             lines.append(f"{label:<9}: {port}")
+        if udpgw:
+            lines.append(f"{'UDPGW':<9}: {udpgw}")
+        if max_ip and max_ip > 0:
+            lines.append(f"{'Max IP':<9}: {max_ip}")
+        if quota:
+            lines.append(f"{'Quota':<9}: {quota}")
         lines.append(f"{'Expired':<9}: {expire}")
+        lines.append(border)
+        lines.append("Payload WS:")
+        lines.append(f"GET / HTTP/1.1[crlf]Host: {address}[crlf]Upgrade: websocket[crlf][crlf]")
         lines.append(border)
         return "\n".join(lines)
 

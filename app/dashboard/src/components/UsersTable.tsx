@@ -13,6 +13,7 @@ import {
   Text,
   Tooltip,
   VStack,
+  useToast,
 } from "@chakra-ui/react";
 import { ReactComponent as AddFileIcon } from "assets/add_file.svg";
 import { resetStrategy } from "constants/UserSettings";
@@ -279,6 +280,7 @@ export const UsersTable: FC<UsersTableProps> = () => {
   const isFiltered =
     Boolean(filters.search && filters.search.length > 0) ||
     Boolean(filters.status) ||
+    Boolean(filters.mode) ||
     users.length !== total;
 
   const handleSort = (column: string) => {
@@ -761,9 +763,33 @@ const actionBtnProps = {
 };
 
 const ActionButtons: FC<ActionButtonsProps> = ({ user }) => {
-  const { setQRCode, setSubLink } = useDashboard();
+  const { setQRCode, setSubLink, quickRenewUser } = useDashboard();
+  const toast = useToast();
   const proxyLinks = user.links.join("\r\n");
   const [copied, setCopied] = useState<[number, boolean]>([-1, false]);
+  const [renewing, setRenewing] = useState(false);
+
+  const handleQuickRenew = async (days: number) => {
+    setRenewing(true);
+    try {
+      await quickRenewUser(user, days);
+      toast({
+        title: `${user.username} diperpanjang +${days} hari`,
+        status: "success",
+        duration: 2500,
+        isClosable: true,
+      });
+    } catch {
+      toast({
+        title: `Gagal perpanjang ${user.username}`,
+        status: "error",
+        duration: 2500,
+        isClosable: true,
+      });
+    } finally {
+      setRenewing(false);
+    }
+  };
 
   useEffect(() => {
     if (copied[1]) {
@@ -852,6 +878,61 @@ const ActionButtons: FC<ActionButtonsProps> = ({ user }) => {
           <MaterialIcon name="qr_code_2" size={18} />
         </Box>
       </Tooltip>
+
+      <Menu placement="bottom-end" isLazy>
+        <Tooltip label="Quick Renew" placement="top">
+          <MenuButton
+            {...actionBtnProps}
+            as={Box}
+            role="button"
+            tabIndex={0}
+            aria-label={`Quick renew ${user.username}`}
+            opacity={renewing ? 0.5 : 1}
+            pointerEvents={renewing ? "none" : "auto"}
+            sx={{
+              "& > span": {
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              },
+            }}
+          >
+            <MaterialIcon name="event_repeat" size={18} />
+          </MenuButton>
+        </Tooltip>
+        <MenuList
+          minW="150px"
+          zIndex={9999}
+          bg="#FFFFFF"
+          borderColor="#D5DAE6"
+          _dark={{ bg: "#1B1F2A", borderColor: "#32384A" }}
+        >
+          <MenuItem
+            fontSize="13px"
+            fontWeight="500"
+            icon={<MaterialIcon name="add_circle" size={16} />}
+            onClick={() => handleQuickRenew(7)}
+          >
+            +7 Hari
+          </MenuItem>
+          <MenuItem
+            fontSize="13px"
+            fontWeight="500"
+            icon={<MaterialIcon name="add_circle" size={16} />}
+            onClick={() => handleQuickRenew(30)}
+          >
+            +30 Hari
+          </MenuItem>
+          <MenuItem
+            fontSize="13px"
+            fontWeight="500"
+            icon={<MaterialIcon name="add_circle" size={16} />}
+            onClick={() => handleQuickRenew(90)}
+          >
+            +90 Hari
+          </MenuItem>
+        </MenuList>
+      </Menu>
     </HStack>
   );
 };

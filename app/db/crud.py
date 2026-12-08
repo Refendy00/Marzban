@@ -232,6 +232,7 @@ def get_users(db: Session,
               admin: Optional[Admin] = None,
               admins: Optional[List[str]] = None,
               reset_strategy: Optional[Union[UserDataLimitResetStrategy, list]] = None,
+              mode: Optional[str] = None,
               return_with_count: bool = False) -> Union[List[User], Tuple[List[User], int]]:
     """
     Retrieves users based on various filters and options.
@@ -277,6 +278,11 @@ def get_users(db: Session,
 
     if admins:
         query = query.filter(User.admin.has(Admin.username.in_(admins)))
+
+    if mode == "ssh":
+        query = query.filter(User.proxies.any(Proxy.type == ProxyTypes.SSH))
+    elif mode == "xray":
+        query = query.filter(User.proxies.any(Proxy.type != ProxyTypes.SSH))
 
     if return_with_count:
         count = query.count()

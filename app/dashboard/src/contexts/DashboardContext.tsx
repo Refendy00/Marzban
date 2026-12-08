@@ -12,6 +12,7 @@ export type FilterType = {
   offset?: number;
   sort: string;
   status?: "active" | "disabled" | "limited" | "expired" | "on_hold";
+  mode?: "xray" | "ssh";
 };
 export type ProtocolType = "vmess" | "vless" | "trojan" | "shadowsocks" | "ssh";
 
@@ -72,14 +73,16 @@ type DashboardStateType = {
   onShowingXrayServer: (isShowingXrayServer: boolean) => void;
   resetDataUsage: (user: User) => Promise<void>;
   revokeSubscription: (user: User) => Promise<void>;
+  quickRenewUser: (user: User, days: number) => Promise<void>;
 };
 
 const fetchUsers = (query: FilterType): Promise<User[]> => {
-  for (const key in query) {
-    if (!query[key as keyof FilterType]) delete query[key as keyof FilterType];
+  const params: FilterType = { ...query };
+  for (const key in params) {
+    if (!params[key as keyof FilterType]) delete params[key as keyof FilterType];
   }
   useDashboard.setState({ loading: true });
-  return fetch("/users", { query })
+  return fetch("/users", { query: params })
     .then((users) => {
       useDashboard.setState({ users });
       return users;
@@ -220,6 +223,28 @@ export const useDashboard = create(
       }).then((user) => {
         set({ revokeSubscriptionUser: null, editingUser: user });
         get().refetchUsers();
+      });
+    },
+    quickRenewUser: (user: User, days: number) => {
+      const addSeconds = days * 86400;
+      const body: Record<string, unknown> = {};
+      if (user.status === "on_hold") {
+        body.on_hold_expire_duration =
+          (user.on_hold_expire_duration || 0) + addSeconds;
+      } else {
+        const now = Math.floor(Date.now() / 1000);
+        const base = Math.max(now, user.expire || 0);
+        body.expire = base + addSeconds;
+        if (user.status === "expired") {
+          body.status = "active";
+        }
+      }
+      return fetch(`/user/${user.username}`, {
+        method: "PUT",
+        body,
+      }).then(() => {
+        get().refetchUsers();
+        queryClient.invalidateQueries(StatisticsQueryKey);
       });
     },
   }))

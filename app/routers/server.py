@@ -11,6 +11,7 @@ from app.models.admin import Admin
 from app.models.server import (
     SSHBannerUpdate,
     SSHKickRequest,
+    SSHUnblockRequest,
     SSHServerStatus,
     XrayHostSummary,
     XrayInboundStatus,
@@ -22,6 +23,7 @@ from app.utils import responses
 from app.utils.ssh_service import (
     fetch_ssh_server_status,
     kick_ssh_user_result,
+    unblock_ssh_ip,
     update_ssh_banner,
 )
 from app.utils.xray_online import online_snapshot
@@ -66,6 +68,18 @@ def kick_ssh_server_user(
 ):
     """Close every live SSH session belonging to one user."""
     result = kick_ssh_user_result(payload.username)
+    if result is None:
+        raise HTTPException(status_code=503, detail="SSH service tidak merespons")
+    return result
+
+
+@router.post("/ssh-server/unblock", responses={403: responses._403})
+def unblock_ssh_server_ip(
+    payload: SSHUnblockRequest,
+    admin: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Remove an IP from the SSH auth rate-limit blocklist."""
+    result = unblock_ssh_ip(payload.ip)
     if result is None:
         raise HTTPException(status_code=503, detail="SSH service tidak merespons")
     return result

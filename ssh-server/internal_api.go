@@ -186,6 +186,27 @@ func newInternalAPIMux(secret string, trackers *TrackerRegistry, runtimes ...*ss
 		writeJSON(w, http.StatusOK, map[string]any{"username": username, "kicked": kicked})
 	}))
 
+	mux.HandleFunc("POST /unblock", requireSecret(secret, func(w http.ResponseWriter, r *http.Request) {
+		ip := r.URL.Query().Get("ip")
+		if ip == "" && r.Body != nil {
+			var payload struct {
+				IP string `json:"ip"`
+			}
+			_ = json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&payload)
+			ip = payload.IP
+		}
+		if ip == "" {
+			http.Error(w, "ip wajib diisi", http.StatusBadRequest)
+			return
+		}
+		unblocked := false
+		if runtime != nil && runtime.limiter != nil {
+			unblocked = runtime.limiter.Unblock(ip)
+		}
+		log.Printf("unblock: ip=%s unblocked=%v", ip, unblocked)
+		writeJSON(w, http.StatusOK, map[string]any{"ip": ip, "unblocked": unblocked})
+	}))
+
 	mux.HandleFunc("GET /health", requireSecret(secret, func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	}))

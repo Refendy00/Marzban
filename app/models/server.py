@@ -56,6 +56,10 @@ class SSHKickRequest(BaseModel):
     username: str = Field(min_length=1, max_length=128)
 
 
+class SSHUnblockRequest(BaseModel):
+    ip: str = Field(min_length=1, max_length=128)
+
+
 class XrayHostSummary(BaseModel):
     remark: str
     address: str
