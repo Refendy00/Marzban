@@ -59,6 +59,16 @@ type SSHServerData = {
       sessions: SSHSession[];
     }[];
   };
+  cooldown?: {
+    cooldown_seconds: number;
+    count: number;
+    users: {
+      username: string;
+      ips: string[];
+      cooldown_until?: string | null;
+      remaining_seconds: number;
+    }[];
+  };
   error?: string | null;
 };
 
@@ -519,15 +529,15 @@ export const SSHServerDialog: FC = () => {
     }
   };
 
-  const unblockIP = async (ip: string) => {
-    setUnblocking(ip);
+  const clearCooldown = async (username: string) => {
+    setUnblocking(username);
     try {
       await fetch("/ssh-server/unblock", {
         method: "POST",
-        body: { ip },
+        body: { username },
       });
       toast({
-        title: `IP ${ip} dibuka blokirnya`,
+        title: `Cooldown ${username} dilepas`,
         status: "success",
         duration: 3000,
         isClosable: true,
@@ -535,7 +545,7 @@ export const SSHServerDialog: FC = () => {
       await load();
     } catch {
       toast({
-        title: `Gagal membuka blokir IP ${ip}`,
+        title: `Gagal melepas cooldown ${username}`,
         status: "error",
         duration: 3000,
         isClosable: true,
@@ -624,11 +634,11 @@ export const SSHServerDialog: FC = () => {
                   subtext={`${data?.sessions.users.length || 0} user aktif`}
                 />
                 <CompactStatCard
-                  icon="shield"
+                  icon="timer"
                   tone="neutral"
-                  label="IP Diblokir"
-                  value={data?.auth.blocked.length || 0}
-                  subtext="Gagal login berulang"
+                  label="Cooldown"
+                  value={data?.cooldown?.count || 0}
+                  subtext="Batas IP"
                 />
               </SimpleGrid>
 
@@ -804,7 +814,7 @@ export const SSHServerDialog: FC = () => {
                       _dark={{ color: "#DFE2F1" }}
                       mb={1.5}
                     >
-                      Keamanan login
+                      Batas IP &amp; Cooldown
                     </Text>
                     <Text
                       fontSize="12px"
@@ -812,63 +822,73 @@ export const SSHServerDialog: FC = () => {
                       color="#4A5065"
                       _dark={{ color: "#C6C5D7" }}
                     >
-                      Maksimal {data?.auth.max_failed_per_minute || 5} gagal
-                      login dalam {data?.auth.window_seconds || 60} detik, lalu
-                      IP diblokir {formatDuration(data?.auth.block_seconds || 600)}.
+                      Jika user SSH login melebihi batas Max IP, semua sesi
+                      diputus dan masuk cooldown{" "}
+                      {formatDuration(data?.cooldown?.cooldown_seconds || 120)}.
                     </Text>
-                    {data?.auth.blocked.length ? (
-                      <VStack align="stretch" spacing={1.5} mt={2}>
-                        <Text
-                          fontSize="12px"
-                          color="#687086"
-                          _dark={{ color: "#8F8FA0" }}
-                        >
-                          Default akun SSH baru: maks 2 sesi.
-                        </Text>
-                        {data.auth.blocked.map((blocked) => (
-                          <Flex
-                            key={blocked.ip}
-                            justify="space-between"
-                            align="center"
-                            gap={2}
-                            fontSize="12px"
-                            py={1}
+                    {data?.cooldown?.users?.length ? (
+                      <VStack align="stretch" spacing={2} mt={2.5}>
+                        {data.cooldown.users.map((item) => (
+                          <Box
+                            key={item.username}
+                            p={2.5}
+                            borderRadius="8px"
+                            bg="#FFFFFF"
+                            border="1px solid #D5DAE6"
+                            _dark={{ bg: "#1B1F2A", borderColor: "#32384A" }}
                           >
-                            <HStack spacing={2} minW={0}>
+                            <Flex
+                              justify="space-between"
+                              align="center"
+                              gap={2}
+                            >
+                              <HStack spacing={2} minW={0}>
+                                <Text
+                                  fontSize="12px"
+                                  fontWeight="600"
+                                  color="#141824"
+                                  _dark={{ color: "#DFE2F1" }}
+                                  isTruncated
+                                >
+                                  {item.username}
+                                </Text>
+                                <StatusPill
+                                  label={`sisa ${formatDuration(
+                                    item.remaining_seconds
+                                  )}`}
+                                  variant="restarting"
+                                />
+                              </HStack>
+                              <Button
+                                size="xs"
+                                px={2.5}
+                                borderRadius="6px"
+                                bg="#EEF1FF"
+                                color="#4338CA"
+                                _hover={{ bg: "#5865F2", color: "#FFFDFF" }}
+                                _dark={{
+                                  bg: "#3F447D",
+                                  color: "#AEB4F4",
+                                  _hover: { bg: "#5865F2", color: "#FFFDFF" },
+                                }}
+                                isLoading={unblocking === item.username}
+                                onClick={() => clearCooldown(item.username)}
+                              >
+                                Lepas
+                              </Button>
+                            </Flex>
+                            {item.ips.length > 0 && (
                               <Text
                                 fontFamily="mono"
-                                color="#141824"
-                                _dark={{ color: "#DFE2F1" }}
-                                isTruncated
-                              >
-                                {blocked.ip}
-                              </Text>
-                              <Text
+                                fontSize="11px"
                                 color="#687086"
                                 _dark={{ color: "#8F8FA0" }}
-                                whiteSpace="nowrap"
+                                mt={1}
                               >
-                                sisa {formatDuration(blocked.remaining_seconds)}
+                                {item.ips.join(", ")}
                               </Text>
-                            </HStack>
-                            <Button
-                              size="xs"
-                              px={2.5}
-                              borderRadius="6px"
-                              bg="#EEF1FF"
-                              color="#4338CA"
-                              _hover={{ bg: "#5865F2", color: "#FFFDFF" }}
-                              _dark={{
-                                bg: "#3F447D",
-                                color: "#AEB4F4",
-                                _hover: { bg: "#5865F2", color: "#FFFDFF" },
-                              }}
-                              isLoading={unblocking === blocked.ip}
-                              onClick={() => unblockIP(blocked.ip)}
-                            >
-                              Unblock
-                            </Button>
-                          </Flex>
+                            )}
+                          </Box>
                         ))}
                       </VStack>
                     ) : (
@@ -879,8 +899,7 @@ export const SSHServerDialog: FC = () => {
                         _dark={{ color: "#8F8FA0" }}
                         mt={1.5}
                       >
-                        Default akun SSH baru: maks 2 sesi. Tidak ada IP yang
-                        sedang diblokir.
+                        Tidak ada user SSH yang sedang cooldown.
                       </Text>
                     )}
                   </Box>

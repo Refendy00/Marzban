@@ -16,11 +16,31 @@ import (
 // HTTP headers). Reads drain the buffered bytes first, then the conn.
 type peekedConn struct {
 	net.Conn
-	r *bufio.Reader
+	r              *bufio.Reader
+	realRemoteAddr net.Addr
 }
 
 func (c *peekedConn) Read(b []byte) (int, error) {
 	return c.r.Read(b)
+}
+
+func (c *peekedConn) RemoteAddr() net.Addr {
+	if c.realRemoteAddr != nil {
+		return c.realRemoteAddr
+	}
+	return c.Conn.RemoteAddr()
+}
+
+func isLoopbackNetAddr(addr net.Addr) bool {
+	if addr == nil {
+		return false
+	}
+	host, _, err := net.SplitHostPort(addr.String())
+	if err != nil {
+		host = addr.String()
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && ip.IsLoopback()
 }
 
 // upgradeWS reads a (fake) WebSocket upgrade request, replies
@@ -46,6 +66,7 @@ func upgradeWS(conn net.Conn) (net.Conn, error) {
 
 	r := bufio.NewReader(conn)
 	var wsKey string
+	var xffIP string
 	isWS := false
 	// Scan header blocks until one carries "Upgrade: websocket".
 	for block := 0; block < 5; block++ {
@@ -67,6 +88,14 @@ func upgradeWS(conn net.Conn) (net.Conn, error) {
 			if strings.HasPrefix(lower, "sec-websocket-key:") {
 				if parts := strings.SplitN(line, ":", 2); len(parts) == 2 {
 					wsKey = strings.TrimSpace(parts[1])
+				}
+			}
+			if strings.HasPrefix(lower, "x-forwarded-for:") {
+				if parts := strings.SplitN(line, ":", 2); len(parts) == 2 {
+					first := strings.TrimSpace(strings.Split(parts[1], ",")[0])
+					if parsed := net.ParseIP(strings.Trim(first, "[]")); parsed != nil {
+						xffIP = parsed.String()
+					}
 				}
 			}
 			if line == "\r\n" || line == "\n" {
@@ -106,7 +135,15 @@ func upgradeWS(conn net.Conn) (net.Conn, error) {
 	}
 	// IMPORTANT: the bufio reader may already have swallowed the first
 	// bytes of the SSH handshake. Wrap the conn so they are not lost.
-	return &peekedConn{Conn: conn, r: r}, nil
+	var realAddr net.Addr
+	if xffIP != "" && isLoopbackNetAddr(conn.RemoteAddr()) {
+		port := 0
+		if tcpAddr, ok := conn.RemoteAddr().(*net.TCPAddr); ok {
+			port = tcpAddr.Port
+		}
+		realAddr = &net.TCPAddr{IP: net.ParseIP(xffIP), Port: port}
+	}
+	return &peekedConn{Conn: conn, r: r, realRemoteAddr: realAddr}, nil
 }
 
 // discardSplitFragment drops one leading "HTTP/..." line-block from the

@@ -287,6 +287,15 @@ func newServerConfig(db *sql.DB, trackers *TrackerRegistry, limiter *AuthRateLim
 			if limiter != nil {
 				limiter.RecordSuccess(ip)
 			}
+			if trackers != nil {
+				if rem, blocked := trackers.IsInCooldown(user.Username); blocked {
+					log.Printf("ssh cooldown active: user=%s ip=%s remaining=%ds", user.Username, ip, rem)
+					return nil, errors.New("akun sedang cooldown batas IP, coba lagi nanti")
+				}
+				if !trackers.CheckIPLimit(user.Username, ip, user.MaxIP) {
+					return nil, errors.New("melebihi batas Max IP, akun masuk cooldown")
+				}
+			}
 			return &ssh.Permissions{
 				Extensions: map[string]string{
 					"username": user.Username,

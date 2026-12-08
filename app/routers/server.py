@@ -58,6 +58,7 @@ def get_ssh_server(admin: Admin = Depends(Admin.check_sudo_admin)):
         auth=data.get("auth") or {},
         banner=data.get("banner") or "",
         sessions=data.get("sessions") or {},
+        cooldown=data.get("cooldown") or {},
     )
 
 
@@ -78,8 +79,10 @@ def unblock_ssh_server_ip(
     payload: SSHUnblockRequest,
     admin: Admin = Depends(Admin.check_sudo_admin),
 ):
-    """Remove an IP from the SSH auth rate-limit blocklist."""
-    result = unblock_ssh_ip(payload.ip)
+    """Clear an SSH user's IP-limit cooldown or remove an IP from auth blocklist."""
+    if not payload.username and not payload.ip:
+        raise HTTPException(status_code=400, detail="username atau ip wajib diisi")
+    result = unblock_ssh_ip(ip=payload.ip, username=payload.username)
     if result is None:
         raise HTTPException(status_code=503, detail="SSH service tidak merespons")
     return result

@@ -128,9 +128,14 @@ def kick_ssh_user_result(username: str) -> dict | None:
     return _request_ssh_service("POST", "/kick", params={"username": username})
 
 
-def unblock_ssh_ip(ip: str) -> dict | None:
-    """Remove an IP from the SSH sidecar auth rate-limit blocklist."""
-    return _request_ssh_service("POST", "/unblock", params={"ip": ip})
+def unblock_ssh_ip(ip: str | None = None, username: str | None = None) -> dict | None:
+    """Clear an SSH user's IP-limit cooldown or remove an IP from auth blocklist."""
+    params = {}
+    if username:
+        params["username"] = username
+    elif ip:
+        params["ip"] = ip
+    return _request_ssh_service("POST", "/unblock", params=params)
 
 
 def fetch_ssh_usage_stats() -> dict:

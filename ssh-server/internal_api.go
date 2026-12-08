@@ -114,6 +114,8 @@ func (rt *sshRuntimeStatus) snapshot(trackers *TrackerRegistry) map[string]any {
 		}
 	}
 
+	cooldownUsers := trackers.CooldownSnapshot()
+
 	return map[string]any{
 		"status":         "ok",
 		"started_at":     startedAt,
@@ -129,6 +131,11 @@ func (rt *sshRuntimeStatus) snapshot(trackers *TrackerRegistry) map[string]any {
 		"sessions": map[string]any{
 			"total": totalSessions,
 			"users": users,
+		},
+		"cooldown": map[string]any{
+			"cooldown_seconds": int64(sshIPCooldownDuration.Seconds()),
+			"count":            len(cooldownUsers),
+			"users":            cooldownUsers,
 		},
 	}
 }
@@ -187,16 +194,25 @@ func newInternalAPIMux(secret string, trackers *TrackerRegistry, runtimes ...*ss
 	}))
 
 	mux.HandleFunc("POST /unblock", requireSecret(secret, func(w http.ResponseWriter, r *http.Request) {
+		username := r.URL.Query().Get("username")
 		ip := r.URL.Query().Get("ip")
-		if ip == "" && r.Body != nil {
+		if username == "" && ip == "" && r.Body != nil {
 			var payload struct {
-				IP string `json:"ip"`
+				Username string `json:"username"`
+				IP       string `json:"ip"`
 			}
 			_ = json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&payload)
+			username = payload.Username
 			ip = payload.IP
 		}
+		if username != "" {
+			unblocked := trackers.ClearCooldown(username)
+			log.Printf("unblock cooldown: user=%s unblocked=%v", username, unblocked)
+			writeJSON(w, http.StatusOK, map[string]any{"username": username, "unblocked": unblocked})
+			return
+		}
 		if ip == "" {
-			http.Error(w, "ip wajib diisi", http.StatusBadRequest)
+			http.Error(w, "username atau ip wajib diisi", http.StatusBadRequest)
 			return
 		}
 		unblocked := false

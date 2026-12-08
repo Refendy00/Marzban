@@ -172,7 +172,7 @@
   "userDialog.shadowsocksDesc": "Fast and secure, but not efficient as others",
   "userDialog.sshDesc": "SSH tunneling over WebSocket (HTTP Custom / DarkTunnel)",
   "userDialog.sshKeepPassword": "Leave empty to keep the current password",
-  "userDialog.sshMaxIp": "Max Devices",
+  "userDialog.sshMaxIp": "Max IP",
   "userDialog.sshPassword": "SSH Password",
   "userDialog.sshPasswordRequired": "SSH password is required for new users",
   "userDialog.startDate": "Start date",

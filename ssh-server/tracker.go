@@ -3,6 +3,7 @@ package main
 import (
 	"io"
 	"log"
+	"net"
 	"os"
 	"sort"
 	"sync"
@@ -41,15 +42,147 @@ type UserTracker struct {
 	sessions  []trackedSession
 }
 
+const sshIPCooldownDuration = 120 * time.Second
+
+// CooldownUser represents an SSH user temporarily suspended for exceeding max_ip.
+type CooldownUser struct {
+	Username         string    `json:"username"`
+	IPs              []string  `json:"ips"`
+	CooldownUntil    time.Time `json:"cooldown_until"`
+	RemainingSeconds int64     `json:"remaining_seconds"`
+}
+
 // TrackerRegistry maps username -> *UserTracker.
 type TrackerRegistry struct {
-	mu       sync.RWMutex
-	trackers map[string]*UserTracker
-	nextID   atomic.Uint64
+	mu         sync.RWMutex
+	trackers   map[string]*UserTracker
+	nextID     atomic.Uint64
+	cooldownMu sync.Mutex
+	cooldowns  map[string]*CooldownUser
 }
 
 func NewTrackerRegistry() *TrackerRegistry {
-	return &TrackerRegistry{trackers: make(map[string]*UserTracker)}
+	return &TrackerRegistry{
+		trackers:  make(map[string]*UserTracker),
+		cooldowns: make(map[string]*CooldownUser),
+	}
+}
+
+func extractHostIP(addr string) string {
+	if addr == "" {
+		return ""
+	}
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return addr
+	}
+	return host
+}
+
+// IsInCooldown reports whether username is currently in IP-limit cooldown.
+func (r *TrackerRegistry) IsInCooldown(username string) (int64, bool) {
+	if r == nil {
+		return 0, false
+	}
+	now := time.Now()
+	r.cooldownMu.Lock()
+	defer r.cooldownMu.Unlock()
+	cd, ok := r.cooldowns[username]
+	if !ok {
+		return 0, false
+	}
+	if !now.Before(cd.CooldownUntil) {
+		delete(r.cooldowns, username)
+		return 0, false
+	}
+	rem := int64(cd.CooldownUntil.Sub(now).Seconds())
+	if rem < 1 {
+		rem = 1
+	}
+	return rem, true
+}
+
+// ClearCooldown lifts an active IP-limit cooldown for username.
+func (r *TrackerRegistry) ClearCooldown(username string) bool {
+	if r == nil || username == "" {
+		return false
+	}
+	r.cooldownMu.Lock()
+	defer r.cooldownMu.Unlock()
+	if _, ok := r.cooldowns[username]; !ok {
+		return false
+	}
+	delete(r.cooldowns, username)
+	return true
+}
+
+// CooldownSnapshot returns all SSH users currently in IP-limit cooldown.
+func (r *TrackerRegistry) CooldownSnapshot() []CooldownUser {
+	if r == nil {
+		return []CooldownUser{}
+	}
+	now := time.Now()
+	r.cooldownMu.Lock()
+	defer r.cooldownMu.Unlock()
+	out := make([]CooldownUser, 0, len(r.cooldowns))
+	for username, cd := range r.cooldowns {
+		if !now.Before(cd.CooldownUntil) {
+			delete(r.cooldowns, username)
+			continue
+		}
+		rem := int64(cd.CooldownUntil.Sub(now).Seconds())
+		if rem < 1 {
+			rem = 1
+		}
+		out = append(out, CooldownUser{
+			Username:         username,
+			IPs:              append([]string(nil), cd.IPs...),
+			CooldownUntil:    cd.CooldownUntil,
+			RemainingSeconds: rem,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Username < out[j].Username })
+	return out
+}
+
+// CheckIPLimit verifies whether a new login from ip keeps username within maxIP
+// distinct active IPs. If exceeded, all live sessions are kicked and username
+// enters cooldown for sshIPCooldownDuration.
+func (r *TrackerRegistry) CheckIPLimit(username, ip string, maxIP int) bool {
+	if r == nil || maxIP < 1 || ip == "" {
+		return true
+	}
+	ipSet := map[string]struct{}{ip: {}}
+	r.mu.RLock()
+	t, ok := r.trackers[username]
+	r.mu.RUnlock()
+	if ok {
+		t.mu.Lock()
+		for _, s := range t.sessions {
+			if h := extractHostIP(s.info.RemoteAddr); h != "" {
+				ipSet[h] = struct{}{}
+			}
+		}
+		t.mu.Unlock()
+	}
+	if len(ipSet) <= maxIP {
+		return true
+	}
+	ips := make([]string, 0, len(ipSet))
+	for k := range ipSet {
+		ips = append(ips, k)
+	}
+	sort.Strings(ips)
+	r.Kick(username)
+	r.cooldownMu.Lock()
+	r.cooldowns[username] = &CooldownUser{
+		Username:      username,
+		IPs:           ips,
+		CooldownUntil: time.Now().UTC().Add(sshIPCooldownDuration),
+	}
+	r.cooldownMu.Unlock()
+	log.Printf("ssh max_ip exceeded: user=%s ips=%v limit=%d; cooldown=%s", username, ips, maxIP, sshIPCooldownDuration)
+	return false
 }
 
 func (r *TrackerRegistry) getOrCreate(username string) *UserTracker {

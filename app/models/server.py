@@ -36,6 +36,19 @@ class SSHSessionsStatus(BaseModel):
     users: List[SSHUserSessions] = []
 
 
+class SSHCooldownUser(BaseModel):
+    username: str
+    ips: List[str] = []
+    cooldown_until: Optional[str] = None
+    remaining_seconds: int = 0
+
+
+class SSHCooldownStatus(BaseModel):
+    cooldown_seconds: int = 120
+    count: int = 0
+    users: List[SSHCooldownUser] = []
+
+
 class SSHServerStatus(BaseModel):
     online: bool
     status: str
@@ -45,6 +58,7 @@ class SSHServerStatus(BaseModel):
     auth: SSHAuthStatus = Field(default_factory=SSHAuthStatus)
     banner: str = ""
     sessions: SSHSessionsStatus = Field(default_factory=SSHSessionsStatus)
+    cooldown: SSHCooldownStatus = Field(default_factory=SSHCooldownStatus)
     error: Optional[str] = None
 
 
@@ -57,7 +71,8 @@ class SSHKickRequest(BaseModel):
 
 
 class SSHUnblockRequest(BaseModel):
-    ip: str = Field(min_length=1, max_length=128)
+    username: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    ip: Optional[str] = Field(default=None, min_length=1, max_length=128)
 
 
 class XrayHostSummary(BaseModel):
