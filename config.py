@@ -165,7 +165,41 @@ DOMAIN_RENEW_BEFORE_DAYS = config(
     "DOMAIN_RENEW_BEFORE_DAYS", cast=int, default=35
 )
 DOMAIN_CERT_STATE_FILE = config("DOMAIN_CERT_STATE_FILE", default="")
+DOMAIN_MANAGER_STATE_FILE = config("DOMAIN_MANAGER_STATE_FILE", default="")
+DOMAIN_PANEL_UPSTREAM = config(
+    "DOMAIN_PANEL_UPSTREAM", default=f"127.0.0.1:{UVICORN_PORT}"
+)
+DOMAIN_SSH_UPSTREAM = config("DOMAIN_SSH_UPSTREAM", default="127.0.0.1:8880")
 CADDY_ADMIN_URL = config("CADDY_ADMIN_URL", default="http://127.0.0.1:2019")
+
+# Domain Manager persists the operator-selected panel domain beside the
+# database.  On startup it wins over the bootstrap env value so subscription
+# links and certificate inventory keep following the applied domain.
+try:
+    import json as _json
+    from pathlib import Path as _Path
+    from urllib.parse import urlparse as _urlparse, urlunparse as _urlunparse
+
+    _manager_state_path = (
+        _Path(DOMAIN_MANAGER_STATE_FILE)
+        if DOMAIN_MANAGER_STATE_FILE
+        else _Path("/var/lib/marzban/domain-manager.json")
+    )
+    _manager_state = _json.loads(_manager_state_path.read_text(encoding="utf-8"))
+    _manager_panel_domain = str(_manager_state.get("panel_domain") or "").strip()
+    if _manager_panel_domain:
+        DOMAIN_PANEL_DOMAIN = _manager_panel_domain
+        if XRAY_SUBSCRIPTION_URL_PREFIX:
+            _prefix = _urlparse(XRAY_SUBSCRIPTION_URL_PREFIX)
+            if _prefix.hostname:
+                _netloc = _manager_panel_domain
+                if _prefix.port:
+                    _netloc = f"{_netloc}:{_prefix.port}"
+                XRAY_SUBSCRIPTION_URL_PREFIX = _urlunparse(
+                    _prefix._replace(netloc=_netloc)
+                ).rstrip("/")
+except Exception:
+    pass
 
 # Xray "Max Devices" enforcement (distinct client IPs per user).
 # Users above their xray_max_ip are removed from Xray for the cooldown period.

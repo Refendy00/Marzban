@@ -191,3 +191,60 @@ class DomainRenewResponse(BaseModel):
 
 class DomainAutoRenewUpdate(BaseModel):
     enabled: bool
+
+
+class DomainManagerInbound(BaseModel):
+    tag: str
+    protocol: str
+    network: str = "tcp"
+    tls: str = "none"
+    path: str = ""
+    port: Optional[int] = None
+    listen: str = ""
+    upstream: str = ""
+    domain: str = ""
+    host_domain: Optional[str] = None
+    core_domain: Optional[str] = None
+    caddy_managed: bool = False
+
+
+class DomainManagerStatus(BaseModel):
+    panel_domain: str = ""
+    panel_alias_domain: Optional[str] = None
+    ssh_domain: str = ""
+    inbounds: List[DomainManagerInbound] = []
+    dns_addresses: Dict[str, List[str]] = {}
+    caddy_available: bool = False
+    warnings: List[str] = []
+    updated_at: Optional[str] = None
+    last_result: Optional[str] = None
+
+
+class DomainManagerUpdate(BaseModel):
+    panel_domain: str = Field(min_length=1, max_length=253)
+    ssh_domain: str = Field(min_length=1, max_length=253)
+    inbound_domains: Dict[str, str] = {}
+    keep_panel_alias: bool = True
+
+
+class DomainManagerPreview(BaseModel):
+    panel_domain: str = ""
+    panel_alias_domain: Optional[str] = None
+    ssh_domain: str = ""
+    inbound_domains: Dict[str, Optional[str]] = {}
+    changes: List[str] = []
+    warnings: List[str] = []
+    errors: List[str] = []
+    dns_addresses: Dict[str, List[str]] = {}
+    can_apply: bool = False
+
+
+class DomainManagerApplyResponse(BaseModel):
+    panel_domain: str
+    panel_alias_domain: Optional[str] = None
+    ssh_domain: str
+    inbound_domains: Dict[str, str] = {}
+    changes: List[str] = []
+    warnings: List[str] = []
+    new_panel_url: str
+    applied_at: str

@@ -3,6 +3,7 @@ import secrets
 from datetime import datetime
 from enum import Enum
 from typing import Dict, List, Optional, Union
+from urllib.parse import urlparse, urlunparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -10,6 +11,7 @@ from app import xray
 from app.models.admin import Admin
 from app.models.proxy import ProxySettings, ProxyTypes
 from app.subscription.share import generate_v2ray_links
+from app.utils.domain_manager_state import load_manager_state
 from app.utils.jwt import create_subscription_token
 from config import XRAY_SUBSCRIPTION_PATH, XRAY_SUBSCRIPTION_URL_PREFIX
 
@@ -312,6 +314,16 @@ class UserResponse(User):
         if not self.subscription_url:
             salt = secrets.token_hex(8)
             url_prefix = (XRAY_SUBSCRIPTION_URL_PREFIX).replace('*', salt)
+            panel_domain = str(load_manager_state().get("panel_domain") or "").strip()
+            if url_prefix and panel_domain:
+                parsed_prefix = urlparse(url_prefix)
+                if parsed_prefix.hostname:
+                    netloc = panel_domain
+                    if parsed_prefix.port:
+                        netloc = f"{netloc}:{parsed_prefix.port}"
+                    url_prefix = urlunparse(
+                        parsed_prefix._replace(netloc=netloc)
+                    ).rstrip("/")
             token = create_subscription_token(self.username)
             self.subscription_url = f"{url_prefix}/{XRAY_SUBSCRIPTION_PATH}/{token}"
         return self

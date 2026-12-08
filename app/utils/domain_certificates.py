@@ -17,10 +17,8 @@ so a monthly check does not force unnecessary ACME issuance.
 
 from __future__ import annotations
 
-import ipaddress
 import json
 import os
-import re
 import socket
 import ssl
 import threading
@@ -36,6 +34,9 @@ from cryptography import x509
 from cryptography.x509.oid import NameOID
 
 from app.db import models as db_models
+from app.utils.domain_manager_state import load_manager_state
+from app.utils.domain_names import dns_addresses as _dns_addresses
+from app.utils.domain_names import normalize_domain, split_domains as _split_domains
 from config import (
     CADDY_ADMIN_URL,
     DOMAIN_AUTO_RENEW,
@@ -46,9 +47,6 @@ from config import (
     XRAY_SUBSCRIPTION_URL_PREFIX,
 )
 
-_DOMAIN_RE = re.compile(
-    r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$"
-)
 _state_lock = threading.Lock()
 _renew_lock = threading.Lock()
 
@@ -59,38 +57,6 @@ def _utcnow() -> datetime:
 
 def _iso(value: Optional[datetime]) -> Optional[str]:
     return value.astimezone(timezone.utc).isoformat() if value else None
-
-
-def normalize_domain(value: Optional[str]) -> Optional[str]:
-    if not value:
-        return None
-    candidate = str(value).strip().lower()
-    if not candidate or "{" in candidate or "}" in candidate:
-        return None
-    if "://" in candidate:
-        candidate = urlparse(candidate).hostname or ""
-    candidate = candidate.split("/")[0].split(":")[0].strip().rstrip(".")
-    if candidate.startswith("*."):
-        candidate = candidate[2:]
-    if candidate in {"localhost", "example.com"}:
-        return None
-    try:
-        ipaddress.ip_address(candidate)
-        return None
-    except ValueError:
-        pass
-    return candidate if _DOMAIN_RE.match(candidate) else None
-
-
-def _split_domains(value: Optional[str]) -> List[str]:
-    if not value:
-        return []
-    domains = []
-    for part in re.split(r"[,\s]+", str(value)):
-        domain = normalize_domain(part)
-        if domain:
-            domains.append(domain)
-    return domains
 
 
 def collect_domains(db) -> List[dict]:
@@ -111,7 +77,12 @@ def collect_domains(db) -> List[dict]:
         if source not in item["sources"]:
             item["sources"].append(source)
 
-    add(DOMAIN_PANEL_DOMAIN, "Panel", "Panel domain")
+    manager_state = load_manager_state()
+    add(manager_state.get("panel_domain") or DOMAIN_PANEL_DOMAIN, "Panel", "Panel domain")
+    add(manager_state.get("panel_alias_domain"), "Panel Alias", "Previous panel domain")
+    add(manager_state.get("ssh_domain"), "SSH", "Domain Manager")
+    for tag, domain in (manager_state.get("inbound_domains") or {}).items():
+        add(domain, str(tag), "Domain Manager")
     add(XRAY_SUBSCRIPTION_URL_PREFIX, "Subscription", "Subscription URL")
     for domain in _split_domains(DOMAIN_EXTRA_DOMAINS):
         add(domain, "Custom", "DOMAIN_EXTRA_DOMAINS")
@@ -189,18 +160,6 @@ def next_monthly_check(now: Optional[datetime] = None) -> datetime:
         return datetime(current.year + 1, 1, 1, 3, 0, tzinfo=timezone.utc)
     return datetime(current.year, current.month + 1, 1, 3, 0, tzinfo=timezone.utc)
 
-
-def _dns_addresses(domain: str) -> List[str]:
-    try:
-        infos = socket.getaddrinfo(domain, 443, type=socket.SOCK_STREAM)
-    except OSError:
-        return []
-    addresses = []
-    for info in infos:
-        address = info[4][0]
-        if address not in addresses:
-            addresses.append(address)
-    return addresses[:6]
 
 
 def _issuer_name(cert: x509.Certificate) -> str:

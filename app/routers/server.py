@@ -11,6 +11,10 @@ from app.models.admin import Admin
 from app.models.server import (
     DomainAutoRenewUpdate,
     DomainCertificatesStatus,
+    DomainManagerApplyResponse,
+    DomainManagerPreview,
+    DomainManagerStatus,
+    DomainManagerUpdate,
     DomainRenewRequest,
     DomainRenewResponse,
     SSHBannerUpdate,
@@ -30,6 +34,12 @@ from app.utils.domain_certificates import (
     normalize_domain,
     renew_certificates,
     set_auto_renew,
+)
+from app.utils.domain_manager import (
+    DomainManagerError,
+    apply_domains,
+    manager_status,
+    preview_domains,
 )
 from app.utils.ssh_service import (
     fetch_ssh_server_status,
@@ -329,3 +339,50 @@ def update_domain_auto_renew(
     """Enable or disable the monthly certificate check."""
     state = set_auto_renew(payload.enabled)
     return {"auto_renew": bool(state["auto_renew"])}
+
+
+@router.get(
+    "/domain-manager",
+    response_model=DomainManagerStatus,
+    responses={403: responses._403},
+)
+def get_domain_manager(
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Return panel, SSH, and per-inbound domains for Domain Manager."""
+    return manager_status(db, xray)
+
+
+@router.post(
+    "/domain-manager/preview",
+    response_model=DomainManagerPreview,
+    responses={400: responses._400, 403: responses._403},
+)
+def preview_domain_manager(
+    payload: DomainManagerUpdate,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Validate a domain change without applying it."""
+    try:
+        return preview_domains(db, xray, payload.model_dump())
+    except DomainManagerError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@router.post(
+    "/domain-manager/apply",
+    response_model=DomainManagerApplyResponse,
+    responses={403: responses._403, 409: responses._409},
+)
+def apply_domain_manager(
+    payload: DomainManagerUpdate,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Apply domains to Host Settings, Xray core config, and Caddy routes."""
+    try:
+        return apply_domains(db, xray, payload.model_dump())
+    except DomainManagerError as err:
+        raise HTTPException(status_code=409, detail=str(err))

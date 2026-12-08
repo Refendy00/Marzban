@@ -5,6 +5,7 @@ import {
   Button,
   Flex,
   HStack,
+  Input,
   Modal,
   ModalBody,
   ModalContent,
@@ -51,6 +52,43 @@ type DomainData = {
     provider: string;
     error?: string | null;
   };
+};
+
+type DomainManagerInbound = {
+  tag: string;
+  protocol: string;
+  network: string;
+  tls: string;
+  path: string;
+  port?: number | null;
+  domain: string;
+  caddy_managed: boolean;
+};
+
+type DomainManagerData = {
+  panel_domain: string;
+  panel_alias_domain?: string | null;
+  ssh_domain: string;
+  inbounds: DomainManagerInbound[];
+  dns_addresses: Record<string, string[]>;
+  caddy_available: boolean;
+  warnings: string[];
+  updated_at?: string | null;
+  last_result?: string | null;
+};
+
+type DomainManagerPreview = {
+  changes: string[];
+  warnings: string[];
+  errors: string[];
+  dns_addresses: Record<string, string[]>;
+  can_apply: boolean;
+};
+
+type DomainManagerApplyResponse = {
+  changes: string[];
+  warnings: string[];
+  new_panel_url: string;
 };
 
 type RenewResponse = {
@@ -122,12 +160,22 @@ const statusStyle = (status: DomainCertificate["certificate_status"]) => {
 export const DomainDialog: FC = () => {
   const { isShowingDomain, onShowingDomain } = useDashboard();
   const toast = useToast();
-  const [tab, setTab] = useState<"hosts" | "ssl">("hosts");
+  const [tab, setTab] = useState<"manager" | "hosts" | "ssl">("manager");
   const [data, setData] = useState<DomainData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [renewing, setRenewing] = useState("");
   const [savingAuto, setSavingAuto] = useState(false);
+  const [manager, setManager] = useState<DomainManagerData | null>(null);
+  const [managerLoading, setManagerLoading] = useState(false);
+  const [managerError, setManagerError] = useState("");
+  const [panelDomain, setPanelDomain] = useState("");
+  const [sshDomain, setSshDomain] = useState("");
+  const [inboundDomains, setInboundDomains] = useState<Record<string, string>>({});
+  const [keepPanelAlias, setKeepPanelAlias] = useState(true);
+  const [preview, setPreview] = useState<DomainManagerPreview | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [applying, setApplying] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -141,12 +189,122 @@ export const DomainDialog: FC = () => {
     }
   }, []);
 
+  const loadManager = useCallback(async () => {
+    setManagerLoading(true);
+    setManagerError("");
+    try {
+      const result = await fetch<DomainManagerData>("/domain-manager");
+      setManager(result);
+      setPanelDomain(result.panel_domain);
+      setSshDomain(result.ssh_domain);
+      setInboundDomains(
+        Object.fromEntries(result.inbounds.map((item) => [item.tag, item.domain]))
+      );
+      setPreview(null);
+    } catch {
+      setManagerError("Failed to load Domain Manager.");
+    } finally {
+      setManagerLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (isShowingDomain) {
-      setTab("hosts");
+      setTab("manager");
       load();
+      loadManager();
     }
-  }, [isShowingDomain, load]);
+  }, [isShowingDomain, load, loadManager]);
+
+  const managerPayload = () => ({
+    panel_domain: panelDomain.trim(),
+    ssh_domain: sshDomain.trim(),
+    inbound_domains: Object.fromEntries(
+      Object.entries(inboundDomains).map(([tag, domain]) => [tag, domain.trim()])
+    ),
+    keep_panel_alias: keepPanelAlias,
+  });
+
+  const previewManager = async () => {
+    setPreviewing(true);
+    try {
+      const result = await fetch<DomainManagerPreview>("/domain-manager/preview", {
+        method: "POST",
+        body: managerPayload(),
+      });
+      setPreview(result);
+      return result;
+    } catch (err: any) {
+      toast({
+        title: "Preview failed",
+        description:
+          err?.response?._data?.detail || err?.data?.detail || "Please check the domains and try again.",
+        status: "error",
+        duration: 6000,
+        isClosable: true,
+        position: "top",
+      });
+      return null;
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  const applyManager = async () => {
+    const currentPreview = preview || (await previewManager());
+    if (!currentPreview) return;
+    if (!currentPreview.can_apply) {
+      toast({
+        title: "Domains cannot be applied yet",
+        description: currentPreview.errors.join("\n"),
+        status: "error",
+        duration: 8000,
+        isClosable: true,
+        position: "top",
+      });
+      return;
+    }
+    const summary = currentPreview.changes.length
+      ? currentPreview.changes.join("\n")
+      : "No domain changes. Host Settings, Core Configuration, and Caddy will be synchronized.";
+    if (
+      !window.confirm(
+        `${summary}\n\nApply these domains to Host Settings, Core Configuration, and Caddy?`
+      )
+    ) {
+      return;
+    }
+    setApplying(true);
+    try {
+      const result = await fetch<DomainManagerApplyResponse>("/domain-manager/apply", {
+        method: "POST",
+        body: managerPayload(),
+      });
+      toast({
+        title: "Domains applied",
+        description: result.changes.length
+          ? `${result.changes.join("\n")}\nPanel: ${result.new_panel_url}`
+          : `Configuration synchronized. Panel: ${result.new_panel_url}`,
+        status: "success",
+        duration: 10000,
+        isClosable: true,
+        position: "top",
+      });
+      await Promise.all([loadManager(), load()]);
+    } catch (err: any) {
+      toast({
+        title: "Apply domains failed",
+        description:
+          err?.response?._data?.detail || err?.data?.detail || "The previous configuration was restored when possible.",
+        status: "error",
+        duration: 9000,
+        isClosable: true,
+        position: "top",
+      });
+    } finally {
+      setApplying(false);
+    }
+  };
 
   const renew = async (domain?: string) => {
     const target = domain || "semua domain";
@@ -294,7 +452,20 @@ export const DomainDialog: FC = () => {
         </Flex>
 
         <ModalBody px={6} py={5} maxH="calc(100vh - 190px)" overflowY="auto">
-          <HStack spacing={2} mb={5}>
+          <HStack spacing={2} mb={5} flexWrap="wrap">
+            <Button
+              {...buttonProps}
+              bg={tab === "manager" ? "#5865F2" : "#EEF1F8"}
+              color={tab === "manager" ? "#FFFFFF" : "#141824"}
+              _hover={{ bg: tab === "manager" ? "#4752C4" : "#E2E6F0" }}
+              _dark={{
+                bg: tab === "manager" ? "#5865F2" : "#262A35",
+                color: tab === "manager" ? "#FFFFFF" : "#DFE2F1",
+              }}
+              onClick={() => setTab("manager")}
+            >
+              Domain Manager
+            </Button>
             <Button
               {...buttonProps}
               bg={tab === "hosts" ? "#5865F2" : "#EEF1F8"}
@@ -324,7 +495,204 @@ export const DomainDialog: FC = () => {
             </Button>
           </HStack>
 
-          {tab === "hosts" ? (
+          {tab === "manager" ? (
+            <VStack align="stretch" spacing={4}>
+              {managerError && (
+                <Alert status="error" borderRadius="10px">
+                  <AlertIcon />
+                  {managerError}
+                </Alert>
+              )}
+              {managerLoading && !manager ? (
+                <Flex justify="center" py={10}>
+                  <Spinner />
+                </Flex>
+              ) : manager ? (
+                <>
+                  <Alert status="info" borderRadius="10px">
+                    <AlertIcon />
+                    <Box>
+                      <Text fontWeight="700">One place for every public domain</Text>
+                      <Text fontSize="13px">
+                        Apply updates Host Settings, Xray Core Configuration, and Caddy routes together.
+                        Create DNS records for new domains before applying.
+                      </Text>
+                    </Box>
+                  </Alert>
+
+                  {manager.warnings.map((warning) => (
+                    <Alert key={warning} status="warning" borderRadius="10px">
+                      <AlertIcon />
+                      {warning}
+                    </Alert>
+                  ))}
+
+                  <SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
+                    <Box {...cardProps} p={4}>
+                      <Text fontSize="11px" fontWeight="700" textTransform="uppercase" color="#687086">
+                        Panel Domain
+                      </Text>
+                      <Input
+                        mt={2}
+                        value={panelDomain}
+                        onChange={(event) => {
+                          setPanelDomain(event.target.value);
+                          setPreview(null);
+                        }}
+                        placeholder="panel.example.com"
+                      />
+                      <Text fontSize="12px" color="#687086" mt={2}>
+                        DNS: {manager.dns_addresses[panelDomain.trim().toLowerCase()]?.join(", ") || "not checked yet"}
+                      </Text>
+                      {manager.panel_alias_domain && (
+                        <Text fontSize="12px" color="#687086">
+                          Alias: {manager.panel_alias_domain}
+                        </Text>
+                      )}
+                    </Box>
+                    <Box {...cardProps} p={4}>
+                      <Text fontSize="11px" fontWeight="700" textTransform="uppercase" color="#687086">
+                        SSH Domain
+                      </Text>
+                      <Input
+                        mt={2}
+                        value={sshDomain}
+                        onChange={(event) => {
+                          setSshDomain(event.target.value);
+                          setPreview(null);
+                        }}
+                        placeholder="ssh.example.com"
+                      />
+                      <Text fontSize="12px" color="#687086" mt={2}>
+                        DNS: {manager.dns_addresses[sshDomain.trim().toLowerCase()]?.join(", ") || "not checked yet"}
+                      </Text>
+                    </Box>
+                  </SimpleGrid>
+
+                  <Box>
+                    <Text fontWeight="700" mb={1}>Xray Inbounds</Text>
+                    <Text fontSize="13px" color="#687086" mb={3}>
+                      Fields follow the current Core Configuration. Each inbound can use its own domain or share one.
+                    </Text>
+                    <VStack align="stretch" spacing={3}>
+                      {manager.inbounds.map((item) => (
+                        <Box key={item.tag} {...cardProps} p={4}>
+                          <Flex justify="space-between" gap={3} flexWrap="wrap">
+                            <Box>
+                              <Text fontWeight="700">{item.tag}</Text>
+                              <Text fontSize="12px" color="#687086">
+                                {item.protocol.toUpperCase()} · {item.network.toUpperCase()} · {item.tls.toUpperCase()}
+                                {item.path ? ` · ${item.path}` : ""}
+                                {item.port ? ` · internal port ${item.port}` : ""}
+                              </Text>
+                            </Box>
+                            <Text fontSize="12px" color="#687086">
+                              {item.caddy_managed ? "Caddy route managed" : "Direct inbound"}
+                            </Text>
+                          </Flex>
+                          <Input
+                            mt={3}
+                            value={inboundDomains[item.tag] || ""}
+                            onChange={(event) => {
+                              setInboundDomains((current) => ({
+                                ...current,
+                                [item.tag]: event.target.value,
+                              }));
+                              setPreview(null);
+                            }}
+                            placeholder={`${item.protocol}.example.com`}
+                          />
+                        </Box>
+                      ))}
+                      {manager.inbounds.length === 0 && (
+                        <Alert status="warning" borderRadius="10px">
+                          <AlertIcon />
+                          No Xray inbounds were found in Core Configuration.
+                        </Alert>
+                      )}
+                    </VStack>
+                  </Box>
+
+                  <Flex {...cardProps} p={4} justify="space-between" align="center" gap={3}>
+                    <Box>
+                      <Text fontWeight="700">Keep previous panel domain as alias</Text>
+                      <Text fontSize="13px" color="#687086">
+                        Recommended while moving the panel, so the old address keeps working.
+                      </Text>
+                    </Box>
+                    <Switch
+                      colorScheme="primary"
+                      isChecked={keepPanelAlias}
+                      onChange={(event) => {
+                        setKeepPanelAlias(event.target.checked);
+                        setPreview(null);
+                      }}
+                    />
+                  </Flex>
+
+                  {preview && (
+                    <VStack align="stretch" spacing={2}>
+                      {preview.errors.map((item) => (
+                        <Alert key={item} status="error" borderRadius="10px">
+                          <AlertIcon />
+                          {item}
+                        </Alert>
+                      ))}
+                      {preview.warnings.map((item) => (
+                        <Alert key={item} status="warning" borderRadius="10px">
+                          <AlertIcon />
+                          {item}
+                        </Alert>
+                      ))}
+                      <Box {...cardProps} p={4}>
+                        <Text fontWeight="700" mb={2}>Preview Changes</Text>
+                        {preview.changes.length ? (
+                          preview.changes.map((change) => (
+                            <Text key={change} fontSize="13px">{change}</Text>
+                          ))
+                        ) : (
+                          <Text fontSize="13px" color="#687086">
+                            No domain changes. Apply will synchronize all three places.
+                          </Text>
+                        )}
+                      </Box>
+                    </VStack>
+                  )}
+
+                  <HStack spacing={2} justify="flex-end" flexWrap="wrap">
+                    <Button
+                      {...buttonProps}
+                      variant="outline"
+                      isLoading={managerLoading}
+                      onClick={loadManager}
+                    >
+                      Reload
+                    </Button>
+                    <Button
+                      {...buttonProps}
+                      variant="outline"
+                      isLoading={previewing}
+                      isDisabled={applying}
+                      onClick={previewManager}
+                    >
+                      Preview Changes
+                    </Button>
+                    <Button
+                      {...buttonProps}
+                      bg="#5865F2"
+                      color="#FFFFFF"
+                      _hover={{ bg: "#4752C4" }}
+                      isLoading={applying}
+                      isDisabled={previewing || !manager.caddy_available}
+                      onClick={applyManager}
+                    >
+                      Apply Domains
+                    </Button>
+                  </HStack>
+                </>
+              ) : null}
+            </VStack>
+          ) : tab === "hosts" ? (
             <HostsSettingsForm
               active={isShowingDomain && tab === "hosts"}
               onSaved={load}

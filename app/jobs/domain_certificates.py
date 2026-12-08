@@ -9,9 +9,10 @@ the month.
 
 from datetime import datetime, timedelta, timezone
 
-from app import logger, scheduler
+from app import logger, scheduler, xray
 from app.db import GetDB
 from app.utils.domain_certificates import auto_renew_due, load_state
+from app.utils.domain_manager import ensure_caddy_routes
 
 
 def check_domain_certificates():
@@ -48,6 +49,24 @@ def _startup_check_if_stale():
     check_domain_certificates()
 
 
+def ensure_domain_manager_routes():
+    try:
+        with GetDB() as db:
+            if ensure_caddy_routes(db, xray):
+                logger.info("Domain Manager Caddy routes re-applied")
+    except Exception:
+        logger.exception("Failed to ensure Domain Manager Caddy routes")
+
+
+scheduler.add_job(
+    ensure_domain_manager_routes,
+    "interval",
+    minutes=5,
+    coalesce=True,
+    max_instances=1,
+    id="domain_manager_caddy_routes",
+    replace_existing=True,
+)
 scheduler.add_job(
     check_domain_certificates,
     "cron",
