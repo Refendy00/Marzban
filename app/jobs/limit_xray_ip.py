@@ -20,6 +20,7 @@ from app.models.user import UserStatus
 from app.utils.xray_online import ACTIVE_IP_WINDOW
 from app.utils.xray_online import active_ips as _active_ips
 from app.utils.xray_online import blocked_until as _blocked_until
+from app.utils.xray_online import ip_to_subnet as _ip_to_subnet
 from app.utils.xray_online import is_ignored_ip as _is_ignored_ip
 from app.utils.xray_online import lock as _lock
 from app.utils.xray_online import observe_xray_log as _observe_xray_log
@@ -136,13 +137,15 @@ def enforce_xray_max_ip() -> None:
                     continue
                 email = f"{dbuser.id}.{dbuser.username}"
                 ips = snapshot.get(email)
-                if ips and len(ips) > dbuser.xray_max_ip:
+                subnets = sorted({_ip_to_subnet(ip) for ip in ips}) if ips else []
+                if len(subnets) > dbuser.xray_max_ip:
                     logger.warning(
-                        "Xray max_ip exceeded for user %s (%d/%d IPs: %s); "
+                        "Xray max_ip exceeded for user %s (%d/%d subnets: %s; IPs: %s); "
                         "suspending Xray access for %ds",
                         dbuser.username,
-                        len(ips),
+                        len(subnets),
                         dbuser.xray_max_ip,
+                        ", ".join(subnets),
                         ", ".join(sorted(ips)),
                         XRAY_MAX_IP_COOLDOWN,
                     )

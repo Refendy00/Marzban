@@ -6,6 +6,7 @@ module ensures both sides observe the same dictionaries instead of executing
 the job module twice.
 """
 
+import ipaddress
 import re
 import threading
 import time
@@ -26,6 +27,16 @@ blocked_until: Dict[int, float] = {}
 
 def is_ignored_ip(ip: str) -> bool:
     return not ip or ip in ("127.0.0.1", "::1", "0.0.0.0", "::")
+
+
+def ip_to_subnet(ip: str) -> str:
+    """Group IPs by /16 (IPv4) or /48 (IPv6) so mobile CGNAT rotation counts as 1."""
+    try:
+        addr = ipaddress.ip_address(ip)
+        prefix = 16 if addr.version == 4 else 48
+        return str(ipaddress.ip_network(f"{addr}/{prefix}", strict=False))
+    except ValueError:
+        return ip
 
 
 def observe_xray_log(line: str) -> None:
