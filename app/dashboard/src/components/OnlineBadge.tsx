@@ -17,7 +17,22 @@ export const OnlineBadge: FC<UserStatusProps> = ({ lastOnline }) => {
   const currentTimeInSeconds = Math.floor(Date.now() / 1000);
   const unixTime = convertDateFormat(lastOnline);
 
-  if (unixTime !== null && currentTimeInSeconds - unixTime <= 60) {
+  // Never connected yet: hollow ring (just like original Marzban)
+  if (!lastOnline || unixTime === null) {
+    return (
+      <Box
+        role="status"
+        aria-label="Not connected yet"
+        bg="transparent"
+        border="1.5px solid #9CA3AF"
+        _dark={{ borderColor: "#6B7280" }}
+        className="circle"
+      />
+    );
+  }
+
+  // Online within last 60s: pulsing green dot
+  if (currentTimeInSeconds - unixTime <= 60) {
     return (
       <Box
         role="status"
@@ -29,12 +44,13 @@ export const OnlineBadge: FC<UserStatusProps> = ({ lastOnline }) => {
     );
   }
 
+  // Previously connected, currently offline: solid muted dot
   return (
     <Box
       role="status"
       aria-label="Offline"
       bg="#9CA3AF"
-      _dark={{ bg: "#8F8FA0" }}
+      _dark={{ bg: "#6B7280" }}
       className="circle"
     />
   );
