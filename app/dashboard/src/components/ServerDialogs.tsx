@@ -1036,6 +1036,7 @@ export const XrayServerDialog: FC = () => {
   const [data, setData] = useState<XrayServerData | null>(null);
   const [loading, setLoading] = useState(false);
   const [restarting, setRestarting] = useState(false);
+  const [unblocking, setUnblocking] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -1080,6 +1081,32 @@ export const XrayServerDialog: FC = () => {
       });
     } finally {
       setRestarting(false);
+    }
+  };
+
+  const unblockUser = async (userId: number, username: string) => {
+    setUnblocking(userId);
+    try {
+      await fetch("/xray-server/unblock", {
+        method: "POST",
+        body: { user_id: userId, username },
+      });
+      toast({
+        title: `Cooldown ${username || `user-${userId}`} dilepas`,
+        status: "success",
+        duration: 3000,
+        isClosable: true,
+      });
+      await load();
+    } catch {
+      toast({
+        title: `Gagal melepas cooldown ${username || `user-${userId}`}`,
+        status: "error",
+        duration: 3000,
+        isClosable: true,
+      });
+    } finally {
+      setUnblocking(null);
     }
   };
 
@@ -1563,12 +1590,36 @@ export const XrayServerDialog: FC = () => {
                                 {user.username}
                               </Text>
                               {user.cooldown_remaining_seconds > 0 && (
-                                <StatusPill
-                                  label={`Cooldown ${formatDuration(
-                                    user.cooldown_remaining_seconds
-                                  )}`}
-                                  variant="restarting"
-                                />
+                                <HStack spacing={1.5}>
+                                  <StatusPill
+                                    label={`Cooldown ${formatDuration(
+                                      user.cooldown_remaining_seconds
+                                    )}`}
+                                    variant="restarting"
+                                  />
+                                  <Button
+                                    size="xs"
+                                    px={2}
+                                    borderRadius="6px"
+                                    bg="#EEF1FF"
+                                    color="#4338CA"
+                                    _hover={{ bg: "#5865F2", color: "#FFFDFF" }}
+                                    _dark={{
+                                      bg: "#3F447D",
+                                      color: "#AEB4F4",
+                                      _hover: {
+                                        bg: "#5865F2",
+                                        color: "#FFFDFF",
+                                      },
+                                    }}
+                                    isLoading={unblocking === user.user_id}
+                                    onClick={() =>
+                                      unblockUser(user.user_id, user.username)
+                                    }
+                                  >
+                                    Lepas
+                                  </Button>
+                                </HStack>
                               )}
                             </Flex>
                             <Text

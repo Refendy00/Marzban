@@ -18,6 +18,7 @@ from app.models.server import (
     XrayNodeSummary,
     XrayOnlineUser,
     XrayServerStatus,
+    XrayUnblockRequest,
 )
 from app.utils import responses
 from app.utils.ssh_service import (
@@ -26,7 +27,7 @@ from app.utils.ssh_service import (
     unblock_ssh_ip,
     update_ssh_banner,
 )
-from app.utils.xray_online import online_snapshot
+from app.utils.xray_online import active_ips as xray_active_ips, blocked_until as xray_blocked_until, lock as xray_online_lock, online_snapshot
 
 router = APIRouter(tags=["Server"], prefix="/api", responses={401: responses._401})
 
@@ -237,3 +238,34 @@ def get_xray_server(
         outbounds=outbounds,
         nodes=nodes,
     )
+
+
+
+@router.post("/xray-server/unblock", responses={403: responses._403, 404: responses._404})
+def unblock_xray_server_user(
+    payload: XrayUnblockRequest,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Clear an Xray user's IP-limit cooldown and restore them to Xray immediately."""
+    dbuser = None
+    if payload.user_id is not None:
+        dbuser = db.query(db_models.User).filter(db_models.User.id == payload.user_id).first()
+    elif payload.username:
+        dbuser = db.query(db_models.User).filter(db_models.User.username == payload.username).first()
+    else:
+        raise HTTPException(status_code=400, detail="user_id atau username wajib diisi")
+
+    if not dbuser:
+        raise HTTPException(status_code=404, detail="User tidak ditemukan")
+
+    email = f"{dbuser.id}.{dbuser.username}"
+    with xray_online_lock:
+        was_blocked = xray_blocked_until.pop(dbuser.id, None) is not None
+        xray_active_ips.pop(email, None)
+
+    status_val = getattr(dbuser.status, "value", str(dbuser.status))
+    if xray.core.started and status_val == "active":
+        xray.operations.add_user(dbuser)
+
+    return {"user_id": dbuser.id, "username": dbuser.username, "unblocked": was_blocked}

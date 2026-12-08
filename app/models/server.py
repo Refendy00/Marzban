@@ -75,6 +75,11 @@ class SSHUnblockRequest(BaseModel):
     ip: Optional[str] = Field(default=None, min_length=1, max_length=128)
 
 
+class XrayUnblockRequest(BaseModel):
+    user_id: Optional[int] = None
+    username: Optional[str] = Field(default=None, min_length=1, max_length=128)
+
+
 class XrayHostSummary(BaseModel):
     remark: str
     address: str
