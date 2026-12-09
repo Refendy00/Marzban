@@ -227,12 +227,44 @@ def _save_google_state(state: dict) -> None:
         raise
 
 
+def _google_oauth_config() -> dict:
+    state = _load_google_state()
+    return {
+        "client_id": GOOGLE_DRIVE_CLIENT_ID or state.get("client_id") or "",
+        "client_secret": GOOGLE_DRIVE_CLIENT_SECRET
+        or state.get("client_secret")
+        or "",
+        "redirect_uri": GOOGLE_DRIVE_REDIRECT_URI
+        or state.get("redirect_uri")
+        or "",
+    }
+
+
 def google_configured() -> bool:
+    config = _google_oauth_config()
     return bool(
-        GOOGLE_DRIVE_CLIENT_ID
-        and GOOGLE_DRIVE_CLIENT_SECRET
-        and GOOGLE_DRIVE_REDIRECT_URI
+        config["client_id"] and config["client_secret"] and config["redirect_uri"]
     )
+
+
+def save_google_oauth_config(
+    client_id: str, client_secret: str, redirect_uri: str
+) -> dict:
+    client_id = client_id.strip()
+    client_secret = client_secret.strip()
+    redirect_uri = redirect_uri.strip()
+    if not client_id or not client_secret or not redirect_uri.startswith("https://"):
+        raise BackupError("Client ID, Client Secret, and HTTPS Redirect URI are required")
+    state = _load_google_state()
+    state.update(
+        {
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "redirect_uri": redirect_uri,
+        }
+    )
+    _save_google_state(state)
+    return google_status()
 
 
 def google_status() -> dict:
@@ -243,25 +275,23 @@ def google_status() -> dict:
         "email": state.get("email"),
         "name": state.get("name"),
         "folder_name": "Bvpn Backups",
-        "redirect_uri": GOOGLE_DRIVE_REDIRECT_URI or None,
+        "redirect_uri": _google_oauth_config()["redirect_uri"] or None,
     }
 
 
 def google_auth_url() -> str:
     if not google_configured():
-        raise BackupError(
-            "Google Drive OAuth is not configured. Set GOOGLE_DRIVE_CLIENT_ID, "
-            "GOOGLE_DRIVE_CLIENT_SECRET, and GOOGLE_DRIVE_REDIRECT_URI."
-        )
+        raise BackupError("Google Drive OAuth is not configured yet")
     state = secrets.token_urlsafe(32)
     saved = _load_google_state()
     saved["oauth_state"] = state
     saved["oauth_state_created_at"] = datetime.now(timezone.utc).isoformat()
     _save_google_state(saved)
+    oauth = _google_oauth_config()
     query = urlencode(
         {
-            "client_id": GOOGLE_DRIVE_CLIENT_ID,
-            "redirect_uri": GOOGLE_DRIVE_REDIRECT_URI,
+            "client_id": oauth["client_id"],
+            "redirect_uri": oauth["redirect_uri"],
             "response_type": "code",
             "scope": "openid email profile https://www.googleapis.com/auth/drive.file",
             "access_type": "offline",
@@ -285,12 +315,13 @@ def google_exchange_code(code: str, state: str) -> dict:
     saved = _load_google_state()
     if not state or not secrets.compare_digest(state, saved.get("oauth_state") or ""):
         raise BackupError("Invalid Google OAuth state")
+    oauth = _google_oauth_config()
     token = _google_token_request(
         {
             "code": code,
-            "client_id": GOOGLE_DRIVE_CLIENT_ID,
-            "client_secret": GOOGLE_DRIVE_CLIENT_SECRET,
-            "redirect_uri": GOOGLE_DRIVE_REDIRECT_URI,
+            "client_id": oauth["client_id"],
+            "client_secret": oauth["client_secret"],
+            "redirect_uri": oauth["redirect_uri"],
             "grant_type": "authorization_code",
         }
     )
@@ -336,10 +367,11 @@ def _google_access_token() -> str:
                 return state["access_token"]
         except ValueError:
             pass
+    oauth = _google_oauth_config()
     token = _google_token_request(
         {
-            "client_id": GOOGLE_DRIVE_CLIENT_ID,
-            "client_secret": GOOGLE_DRIVE_CLIENT_SECRET,
+            "client_id": oauth["client_id"],
+            "client_secret": oauth["client_secret"],
             "refresh_token": state["refresh_token"],
             "grant_type": "refresh_token",
         }
@@ -461,7 +493,21 @@ def google_delete_backup(file_id: str) -> None:
 
 
 def google_disconnect() -> None:
-    try:
-        _google_state_path().unlink()
-    except FileNotFoundError:
-        pass
+    state = _load_google_state()
+    for key in (
+        "refresh_token",
+        "access_token",
+        "access_token_expires_at",
+        "folder_id",
+        "email",
+        "name",
+        "oauth_state",
+    ):
+        state.pop(key, None)
+    if state:
+        _save_google_state(state)
+    else:
+        try:
+            _google_state_path().unlink()
+        except FileNotFoundError:
+            pass

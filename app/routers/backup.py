@@ -26,6 +26,7 @@ from app.utils.panel_backup import (
     google_list_backups,
     google_status,
     google_upload_backup,
+    save_google_oauth_config,
     list_local_backups,
     local_backup_path,
 )
@@ -38,6 +39,12 @@ router = APIRouter(tags=["Backup"], prefix="/api", responses={401: responses._40
 
 class CreateBackupRequest(BaseModel):
     upload_google: bool = False
+
+
+class GoogleOAuthConfigRequest(BaseModel):
+    client_id: str
+    client_secret: str
+    redirect_uri: str
 
 
 def _error(err: Exception) -> HTTPException:
@@ -156,6 +163,19 @@ async def upload_restore_panel_backup(
             return _restore_archive(path)
         except BackupError as err:
             raise _error(err) from err
+
+
+@router.put("/backup/google/config", responses={403: responses._403})
+def configure_google_drive(
+    payload: GoogleOAuthConfigRequest,
+    admin: Admin = Depends(Admin.check_sudo_admin),
+):
+    try:
+        return save_google_oauth_config(
+            payload.client_id, payload.client_secret, payload.redirect_uri
+        )
+    except BackupError as err:
+        raise _error(err) from err
 
 
 @router.get("/backup/google/connect", responses={403: responses._403})

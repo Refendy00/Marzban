@@ -4,6 +4,7 @@ import {
   Button,
   chakra,
   HStack,
+  Input,
   Modal,
   ModalBody,
   ModalCloseButton,
@@ -46,6 +47,8 @@ const formatSize = (size: number) => {
   return `${(size / 1024 / 1024).toFixed(1)} MB`;
 };
 
+const apiBase = String(import.meta.env.VITE_BASE_API || "/api").replace(/\/$/, "");
+
 const errorMessage = (error: any, fallback: string) =>
   error?.response?._data?.detail || error?.data?.detail || error?.message || fallback;
 
@@ -56,6 +59,11 @@ export const BackupDialog: FC = () => {
   const [googleFiles, setGoogleFiles] = useState<GoogleBackup[]>([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState("");
+  const [googleClientId, setGoogleClientId] = useState("");
+  const [googleClientSecret, setGoogleClientSecret] = useState("");
+  const [googleRedirectUri, setGoogleRedirectUri] = useState(
+    `${window.location.origin}/api/backup/google/callback`
+  );
   const fileInput = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
@@ -63,6 +71,7 @@ export const BackupDialog: FC = () => {
     try {
       const result = await fetch("/backup");
       setStatus(result);
+      if (result.google.redirect_uri) setGoogleRedirectUri(result.google.redirect_uri);
       if (result.google.connected) {
         const files = await fetch("/backup/google/files");
         setGoogleFiles(files.files || []);
@@ -110,6 +119,21 @@ export const BackupDialog: FC = () => {
       uploadGoogle ? "Backup created and uploaded to Google Drive" : "Backup created"
     );
 
+  const saveGoogleConfig = () =>
+    run(
+      "google-config",
+      () =>
+        fetch("/backup/google/config", {
+          method: "PUT",
+          body: {
+            client_id: googleClientId,
+            client_secret: googleClientSecret,
+            redirect_uri: googleRedirectUri,
+          },
+        }),
+      "Google OAuth configuration saved"
+    );
+
   const connectGoogle = async () => {
     setBusy("connect");
     try {
@@ -137,7 +161,7 @@ export const BackupDialog: FC = () => {
     setBusy(`download-${name}`);
     try {
       const response = await window.fetch(
-        `${import.meta.env.VITE_BASE_API}/backup/download/${encodeURIComponent(name)}`,
+        `${apiBase}/backup/download/${encodeURIComponent(name)}`,
         { headers: { Authorization: `Bearer ${getAuthToken()}` } }
       );
       if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
@@ -178,7 +202,7 @@ export const BackupDialog: FC = () => {
       "upload-restore",
       async () => {
         const response = await window.fetch(
-          `${import.meta.env.VITE_BASE_API}/backup/upload-restore`,
+          `${apiBase}/backup/upload-restore`,
           {
             method: "POST",
             headers: { Authorization: `Bearer ${getAuthToken()}` },
@@ -223,10 +247,37 @@ export const BackupDialog: FC = () => {
                         ? "Login with Google to upload backups automatically."
                         : "Google OAuth client is not configured on this panel yet."}
                   </Text>
-                  {!status?.google.configured && status?.google.redirect_uri && (
-                    <Text fontSize="xs" opacity={0.65} mt={1}>
-                      Redirect URI: {status.google.redirect_uri}
-                    </Text>
+                  {!status?.google.connected && (
+                    <VStack align="stretch" spacing={2} mt={3}>
+                      <Input
+                        size="sm"
+                        placeholder="Google OAuth Client ID"
+                        value={googleClientId}
+                        onChange={(event) => setGoogleClientId(event.target.value)}
+                      />
+                      <Input
+                        size="sm"
+                        type="password"
+                        placeholder="Google OAuth Client Secret"
+                        value={googleClientSecret}
+                        onChange={(event) => setGoogleClientSecret(event.target.value)}
+                      />
+                      <Input
+                        size="sm"
+                        placeholder="Redirect URI"
+                        value={googleRedirectUri}
+                        onChange={(event) => setGoogleRedirectUri(event.target.value)}
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={saveGoogleConfig}
+                        isLoading={busy === "google-config"}
+                        isDisabled={!googleClientId || !googleClientSecret || !googleRedirectUri}
+                      >
+                        Save Google OAuth
+                      </Button>
+                    </VStack>
                   )}
                 </Box>
                 <Badge colorScheme={status?.google.connected ? "green" : "gray"}>
