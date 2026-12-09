@@ -1,7 +1,7 @@
 """Enforce per-user Xray Max Devices (distinct client IPs).
 
 Tracks distinct non-loopback client IPs per Xray user from Xray's access log
-stream (using trustedXForwardedFor behind Caddy/Nginx) plus Xray's online-IP
+stream (using trustedXForwardedFor behind Nginx) plus Xray's online-IP
 stats API when available. When a user with `xray_max_ip > 0` exceeds their
 limit within the sliding active window, they are temporarily removed from Xray
 inbounds for `XRAY_MAX_IP_COOLDOWN` seconds and automatically restored once

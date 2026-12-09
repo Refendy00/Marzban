@@ -127,7 +127,7 @@ class XRayConfig(dict):
             self["routing"]["rules"].insert(0, rule)
 
     def _apply_trusted_xff(self):
-        """Trust X-Forwarded-For from local reverse proxies (Caddy/Nginx) on loopback inbounds."""
+        """Trust X-Forwarded-For from the local Nginx reverse proxy on loopback inbounds."""
         for inbound in self.get("inbounds", []):
             listen = inbound.get("listen")
             if listen not in ("127.0.0.1", "::1", "localhost"):

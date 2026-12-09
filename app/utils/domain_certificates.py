@@ -1,18 +1,17 @@
 """Domain inventory and TLS certificate maintenance for the Bvpn panel.
 
 The panel does not own the public TLS terminator. In the supported Bvpn
-deployment Caddy runs on the host and manages certificates automatically.
-This module therefore has a deliberately narrow job:
+deployment Nginx runs on the host and Certbot manages certificates through
+the restricted Nginx helper. This module therefore has a deliberately narrow job:
 
 * discover configured public domains from Host Settings (plus the panel /
   subscription domain and optional operator-provided extras);
 * read the certificate each domain currently serves on TCP 443;
-* ask Caddy, through its loopback-only admin API, to reload its existing
-  configuration when a certificate is inside the renewal window.
+* ask the loopback-only Nginx helper to renew certificates that are inside
+  the renewal window with Certbot, then reload Nginx.
 
-Reloading the existing Caddy configuration makes CertMagic manage/renew
-certificates that are due. Healthy certificates are intentionally skipped,
-so a monthly check does not force unnecessary ACME issuance.
+Healthy certificates are intentionally skipped, so a monthly check does not
+force unnecessary ACME issuance.
 """
 
 from __future__ import annotations
@@ -27,9 +26,6 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
-from urllib.parse import urlparse
-
-import requests
 from cryptography import x509
 from cryptography.x509.oid import NameOID
 
@@ -37,8 +33,8 @@ from app.db import models as db_models
 from app.utils.domain_manager_state import load_manager_state
 from app.utils.domain_names import dns_addresses as _dns_addresses
 from app.utils.domain_names import normalize_domain, split_domains as _split_domains
+from app.utils.nginx_helper import nginx_status, renew_nginx_certificates
 from config import (
-    CADDY_ADMIN_URL,
     DOMAIN_AUTO_RENEW,
     DOMAIN_CERT_STATE_FILE,
     DOMAIN_EXTRA_DOMAINS,
@@ -233,50 +229,6 @@ def check_domains(db) -> List[dict]:
         return list(executor.map(check_certificate, domains))
 
 
-def _caddy_admin_base() -> Optional[str]:
-    parsed = urlparse(CADDY_ADMIN_URL)
-    if parsed.scheme != "http":
-        return None
-    if parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
-        return None
-    return CADDY_ADMIN_URL.rstrip("/")
-
-
-def caddy_status() -> dict:
-    base = _caddy_admin_base()
-    if not base:
-        return {
-            "available": False,
-            "provider": "Caddy",
-            "error": "CADDY_ADMIN_URL harus HTTP loopback",
-        }
-    try:
-        response = requests.get(f"{base}/config/", timeout=3)
-        if response.status_code == 200:
-            return {"available": True, "provider": "Caddy", "error": None}
-        return {
-            "available": False,
-            "provider": "Caddy",
-            "error": f"Caddy admin API merespons HTTP {response.status_code}",
-        }
-    except requests.RequestException as err:
-        return {"available": False, "provider": "Caddy", "error": str(err)}
-
-
-def _reload_caddy() -> None:
-    base = _caddy_admin_base()
-    if not base:
-        raise RuntimeError("Caddy admin API tidak dikonfigurasi sebagai loopback")
-    config_response = requests.get(f"{base}/config/", timeout=5)
-    config_response.raise_for_status()
-    reload_response = requests.post(
-        f"{base}/load",
-        json=config_response.json(),
-        headers={"Cache-Control": "must-revalidate"},
-        timeout=30,
-    )
-    reload_response.raise_for_status()
-
 
 def domain_status(db) -> dict:
     state = load_state()
@@ -288,7 +240,7 @@ def domain_status(db) -> dict:
         "last_renew_at": state.get("last_renew_at"),
         "last_result": state.get("last_result"),
         "next_auto_check_at": _iso(next_monthly_check()),
-        "certificate_manager": caddy_status(),
+        "certificate_manager": nginx_status(),
     }
 
 
@@ -326,27 +278,33 @@ def renew_certificates(db, domain: Optional[str] = None) -> dict:
         state["last_check_at"] = _iso(_utcnow())
 
         if due:
-            manager = caddy_status()
+            manager = nginx_status()
             if not manager["available"]:
                 for item in due:
                     results.append(
                         {
                             "domain": item["domain"],
                             "status": "failed",
-                            "message": manager["error"] or "Caddy tidak tersedia",
+                            "message": manager["error"] or "Helper Nginx tidak tersedia",
                             "not_after": item["not_after"],
                         }
                     )
             else:
                 try:
-                    _reload_caddy()
+                    helper_result = renew_nginx_certificates(
+                        [item["domain"] for item in due]
+                    )
+                    helper_by_domain = {
+                        item["domain"]: item
+                        for item in helper_result.get("results") or []
+                    }
                     state["last_renew_at"] = _iso(_utcnow())
                     before_expiry = {
                         item["domain"]: item["not_after"] for item in due
                     }
                     after_by_domain = {}
-                    # Caddy may finish ACME issuance asynchronously. Poll
-                    # briefly so the UI can distinguish renewed from pending.
+                    # Poll briefly so the UI can distinguish a certificate that
+                    # is already served by Nginx from one still pending.
                     for _ in range(6):
                         time.sleep(5)
                         after_by_domain = {
@@ -359,6 +317,18 @@ def renew_certificates(db, domain: Optional[str] = None) -> dict:
                         ):
                             break
                     for item in due:
+                        helper_item = helper_by_domain.get(item["domain"], {})
+                        if helper_item.get("status") == "failed":
+                            results.append(
+                                {
+                                    "domain": item["domain"],
+                                    "status": "failed",
+                                    "message": helper_item.get("message")
+                                    or "Certbot gagal memperbarui certificate",
+                                    "not_after": item["not_after"],
+                                }
+                            )
+                            continue
                         after = after_by_domain.get(item["domain"], item)
                         renewed = after.get("not_after") not in (
                             None,
@@ -371,8 +341,8 @@ def renew_certificates(db, domain: Optional[str] = None) -> dict:
                                 "message": (
                                     "Certificate baru sudah aktif"
                                     if renewed
-                                    else "Renew diminta ke Caddy; certificate "
-                                    "baru belum terlihat"
+                                    else "Renew selesai di Certbot; certificate "
+                                    "baru belum terlihat di Nginx"
                                 ),
                                 "not_after": after.get("not_after"),
                             }

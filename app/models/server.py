@@ -155,7 +155,7 @@ class DomainCertificateStatus(BaseModel):
 
 class CertificateManagerStatus(BaseModel):
     available: bool = False
-    provider: str = "Caddy"
+    provider: str = "Nginx + Certbot"
     error: Optional[str] = None
 
 
@@ -205,7 +205,7 @@ class DomainManagerInbound(BaseModel):
     domain: str = ""
     host_domain: Optional[str] = None
     core_domain: Optional[str] = None
-    caddy_managed: bool = False
+    nginx_managed: bool = False
 
 
 class DomainManagerStatus(BaseModel):
@@ -214,7 +214,7 @@ class DomainManagerStatus(BaseModel):
     ssh_domain: str = ""
     inbounds: List[DomainManagerInbound] = []
     dns_addresses: Dict[str, List[str]] = {}
-    caddy_available: bool = False
+    nginx_available: bool = False
     warnings: List[str] = []
     updated_at: Optional[str] = None
     last_result: Optional[str] = None

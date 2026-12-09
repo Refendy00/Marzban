@@ -5,12 +5,12 @@ hand:
 
 * Host Settings rows (client links / copy config),
 * Xray Core Configuration inbound host/SNI fields, and
-* Caddy host routes (through its loopback admin API).
+* Nginx host routes (through the restricted loopback Nginx helper).
 
 The inbound list is read from the live Xray configuration, so every current
 protocol/inbound gets its own domain field automatically.  Inbounds that
-share a domain are grouped into one Caddy route; inbounds with different
-domains get separate routes.
+share a domain are grouped into one Nginx server block; inbounds with
+different domains get separate server blocks.
 """
 
 from __future__ import annotations
@@ -23,10 +23,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Set
-from urllib.parse import urlparse
-
 import commentjson
-import requests
 
 from app.utils.domain_manager_state import (
     load_manager_state,
@@ -34,8 +31,8 @@ from app.utils.domain_manager_state import (
     save_manager_state,
 )
 from app.utils.domain_names import dns_addresses, normalize_domain, split_domains
+from app.utils.nginx_helper import apply_nginx, nginx_status
 from config import (
-    CADDY_ADMIN_URL,
     DOMAIN_PANEL_DOMAIN,
     DOMAIN_PANEL_UPSTREAM,
     DOMAIN_SSH_UPSTREAM,
@@ -54,52 +51,6 @@ class DomainManagerError(ValueError):
 def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat()
 
-
-def _caddy_base() -> Optional[str]:
-    parsed = urlparse(CADDY_ADMIN_URL)
-    if parsed.scheme != "http":
-        return None
-    if parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
-        return None
-    return CADDY_ADMIN_URL.rstrip("/")
-
-
-def _get_caddy_config() -> dict:
-    base = _caddy_base()
-    if not base:
-        raise DomainManagerError("CADDY_ADMIN_URL harus HTTP loopback")
-    response = requests.get(f"{base}/config/", timeout=5)
-    response.raise_for_status()
-    config = response.json()
-    if not isinstance(config, dict):
-        raise DomainManagerError("Konfigurasi Caddy tidak valid")
-    return config
-
-
-def _load_caddy_config(config: dict) -> None:
-    base = _caddy_base()
-    if not base:
-        raise DomainManagerError("CADDY_ADMIN_URL harus HTTP loopback")
-    response = requests.post(
-        f"{base}/load",
-        json=config,
-        headers={"Cache-Control": "must-revalidate"},
-        timeout=30,
-    )
-    response.raise_for_status()
-
-
-def _caddy_route_hosts(config: dict) -> Set[str]:
-    hosts: Set[str] = set()
-    servers = (((config.get("apps") or {}).get("http") or {}).get("servers") or {})
-    for server in servers.values():
-        for route in server.get("routes") or []:
-            for matcher in route.get("match") or []:
-                for host in matcher.get("host") or []:
-                    domain = normalize_domain(host)
-                    if domain:
-                        hosts.add(domain)
-    return hosts
 
 
 def _host_rows(db) -> list:
@@ -219,7 +170,7 @@ def _inbound_infos(db, xray_module, state: dict) -> List[dict]:
                 "domain": domain,
                 "host_domain": host_domain,
                 "core_domain": core_domain,
-                "caddy_managed": bool(network in _HTTP_NETWORKS and path and port),
+                "nginx_managed": bool(network in _HTTP_NETWORKS and path and port),
             }
         )
     return infos
@@ -259,13 +210,13 @@ def _all_domains(panel: str, alias: Optional[str], ssh: str, inbound_domains: di
 def manager_status(db, xray_module) -> dict:
     current = _current_domains(db, xray_module)
     warnings: List[str] = []
-    caddy_available = False
-    caddy_hosts: Set[str] = set()
-    try:
-        caddy_hosts = _caddy_route_hosts(_get_caddy_config())
-        caddy_available = True
-    except Exception as err:
-        warnings.append(f"Caddy admin API tidak tersedia: {err}")
+    helper = nginx_status()
+    nginx_available = bool(helper.get("available"))
+    nginx_hosts = set(helper.get("managed_domains") or [])
+    if not nginx_available:
+        warnings.append(
+            f"Helper Nginx tidak tersedia: {helper.get('error') or 'tidak terhubung'}"
+        )
 
     for item in current["inbounds"]:
         if item["host_domain"] and item["core_domain"] and item["host_domain"] != item["core_domain"]:
@@ -273,11 +224,11 @@ def manager_status(db, xray_module) -> dict:
                 f"{item['tag']}: Host Settings memakai {item['host_domain']}, "
                 f"Core Configuration memakai {item['core_domain']}."
             )
-        if caddy_available and item["caddy_managed"] and item["domain"] not in caddy_hosts:
-            warnings.append(f"{item['tag']}: route Caddy untuk {item['domain']} belum ada.")
+        if nginx_available and item["nginx_managed"] and item["domain"] not in nginx_hosts:
+            warnings.append(f"{item['tag']}: route Nginx untuk {item['domain']} belum ada.")
     for label, domain in (("Panel", current["panel_domain"]), ("SSH", current["ssh_domain"])):
-        if caddy_available and domain and domain not in caddy_hosts:
-            warnings.append(f"{label}: route Caddy untuk {domain} belum ada.")
+        if nginx_available and domain and domain not in nginx_hosts:
+            warnings.append(f"{label}: route Nginx untuk {domain} belum ada.")
 
     unique_domains = _all_domains(
         current["panel_domain"],
@@ -291,7 +242,7 @@ def manager_status(db, xray_module) -> dict:
         "ssh_domain": current["ssh_domain"],
         "inbounds": current["inbounds"],
         "dns_addresses": {domain: dns_addresses(domain) for domain in sorted(unique_domains)},
-        "caddy_available": caddy_available,
+        "nginx_available": nginx_available,
         "warnings": warnings,
         "updated_at": current["state"].get("updated_at"),
         "last_result": current["state"].get("last_result"),
@@ -350,10 +301,10 @@ def _validate(db, xray_module, payload: dict) -> dict:
         if panel and panel == desired["inbound_domains"].get(item["tag"]):
             errors.append(f"Panel domain tidak boleh sama dengan domain {item['tag']}.")
 
-    # Same domain + same HTTP path would make Caddy routing ambiguous.
+    # Same domain + same HTTP path would make Nginx routing ambiguous.
     path_owners: Dict[tuple, str] = {}
     for item in current["inbounds"]:
-        if not item["caddy_managed"]:
+        if not item["nginx_managed"]:
             continue
         key = (desired["inbound_domains"].get(item["tag"]), item["path"].rstrip("*"))
         owner = path_owners.get(key)
@@ -403,16 +354,18 @@ def _validate(db, xray_module, payload: dict) -> dict:
                 "Pastikan domain memang mengarah ke VPS ini."
             )
 
-    caddy_config = None
-    try:
-        caddy_config = _get_caddy_config()
-        unmanaged = (_caddy_route_hosts(caddy_config) & desired_domains) - old_domains
+    helper = nginx_status()
+    if helper.get("available"):
+        unmanaged = (set(helper.get("unmanaged_domains") or []) & desired_domains) - old_domains
         for domain in sorted(unmanaged):
             errors.append(
-                f"Domain {domain} sudah dipakai route Caddy lain yang tidak dikelola Domain Manager."
+                f"Domain {domain} sudah dipakai konfigurasi Nginx lain yang tidak dikelola Domain Manager."
             )
-    except Exception as err:
-        message = f"Caddy admin API tidak tersedia: {err}"
+    else:
+        message = (
+            "Helper Nginx tidak tersedia: "
+            f"{helper.get('error') or 'tidak terhubung'}"
+        )
         if changes:
             errors.append(message)
         else:
@@ -423,7 +376,7 @@ def _validate(db, xray_module, payload: dict) -> dict:
             f"Domain panel lama {desired['panel_alias_domain']} tetap dipertahankan sebagai alias."
         )
     if not changes:
-        warnings.append("Tidak ada domain yang berubah; Apply akan menyinkronkan Host Settings, Core Configuration, dan Caddy.")
+        warnings.append("Tidak ada domain yang berubah; Apply akan menyinkronkan Host Settings, Core Configuration, dan Nginx.")
 
     return {
         "current": current,
@@ -433,7 +386,7 @@ def _validate(db, xray_module, payload: dict) -> dict:
         "errors": errors,
         "dns_addresses": dns,
         "old_domains": old_domains,
-        "caddy_config": caddy_config,
+        "nginx_status": helper,
     }
 
 
@@ -452,107 +405,6 @@ def preview_domains(db, xray_module, payload: dict) -> dict:
         "can_apply": not result["errors"],
     }
 
-
-def _reverse_proxy(upstream: str) -> dict:
-    return {"handler": "reverse_proxy", "upstreams": [{"dial": upstream}]}
-
-
-def _managed_route(hosts: List[str], group: dict) -> dict:
-    subroutes = []
-    for path, upstream in sorted(group.get("xray") or [], key=lambda item: len(item[0]), reverse=True):
-        match_path = path if path.endswith("*") else f"{path}*"
-        subroutes.append(
-            {
-                "match": [{"path": [match_path]}],
-                "handle": [_reverse_proxy(upstream)],
-            }
-        )
-    if group.get("ssh"):
-        fallback = _reverse_proxy(DOMAIN_SSH_UPSTREAM)
-    elif group.get("panel"):
-        fallback = _reverse_proxy(DOMAIN_PANEL_UPSTREAM)
-    else:
-        fallback = {
-            "handler": "static_response",
-            "body": "Bvpn Xray",
-            "status_code": 200,
-        }
-    subroutes.append({"handle": [fallback]})
-    return {
-        "match": [{"host": hosts}],
-        "handle": [{"handler": "subroute", "routes": subroutes}],
-        "terminal": True,
-    }
-
-
-def _find_server(servers: dict, listen: str) -> dict:
-    for server in servers.values():
-        if listen in (server.get("listen") or []):
-            return server
-    name = f"bvpn-{listen.strip(':')}"
-    suffix = 1
-    while name in servers:
-        suffix += 1
-        name = f"bvpn-{listen.strip(':')}-{suffix}"
-    servers[name] = {"listen": [listen], "routes": []}
-    return servers[name]
-
-
-def transform_caddy_config(config: dict, desired: dict, inbounds: List[dict], old_domains: Set[str]) -> dict:
-    """Return a Caddy config with only Domain Manager routes replaced."""
-    result = copy.deepcopy(config)
-    apps = result.setdefault("apps", {})
-    http = apps.setdefault("http", {})
-    servers = http.setdefault("servers", {})
-
-    desired_domains = _all_domains(
-        desired["panel_domain"],
-        desired["panel_alias_domain"],
-        desired["ssh_domain"],
-        desired["inbound_domains"],
-    )
-    remove_domains = set(old_domains) | desired_domains
-
-    groups_443: Dict[str, dict] = defaultdict(lambda: {"xray": []})
-    groups_80: Dict[str, dict] = defaultdict(lambda: {"xray": []})
-    groups_443[desired["panel_domain"]]["panel"] = True
-    groups_443[desired["ssh_domain"]]["ssh"] = True
-    groups_80[desired["ssh_domain"]]["ssh"] = True
-    for item in inbounds:
-        if not item["caddy_managed"]:
-            continue
-        domain = desired["inbound_domains"][item["tag"]]
-        groups_443[domain]["xray"].append((item["path"], item["upstream"]))
-        groups_80[domain]["xray"].append((item["path"], item["upstream"]))
-
-    for listen, groups in ((":443", groups_443), (":80", groups_80)):
-        server = _find_server(servers, listen)
-        kept_routes = []
-        for route in server.get("routes") or []:
-            hosts = {
-                domain
-                for matcher in route.get("match") or []
-                for domain in (normalize_domain(host) for host in matcher.get("host") or [])
-                if domain
-            }
-            if hosts & remove_domains:
-                continue
-            kept_routes.append(route)
-        managed_routes = []
-        for domain in sorted(groups):
-            hosts = [domain]
-            if listen == ":443" and domain == desired["panel_domain"] and desired["panel_alias_domain"]:
-                hosts.append(desired["panel_alias_domain"])
-            managed_routes.append(_managed_route(hosts, groups[domain]))
-        server["routes"] = managed_routes + kept_routes
-        logs = server.get("logs")
-        if isinstance(logs, dict) and isinstance(logs.get("skip_hosts"), list):
-            skip_hosts = [host for host in logs["skip_hosts"] if normalize_domain(host) not in remove_domains]
-            for domain in sorted(desired_domains):
-                if domain not in skip_hosts:
-                    skip_hosts.append(domain)
-            logs["skip_hosts"] = skip_hosts
-    return result
 
 
 def patch_core_config(payload: dict, inbound_domains: Dict[str, str]) -> dict:
@@ -681,14 +533,14 @@ def _update_host_rows(db, current: dict, desired: dict) -> List[int]:
         if rows:
             # Existing rows are custom/bug-host entries.  Add one managed row
             # instead of overwriting operator-defined hosts.
-            if item["caddy_managed"]:
+            if item["nginx_managed"]:
                 create_host(tag, f"{tag} TLS", new_domain, 443, "tls", item["path"], new_domain, new_domain)
                 create_host(tag, f"{tag} NTLS", new_domain, 80, "none", item["path"], new_domain, new_domain)
             else:
                 security = "tls" if item["tls"] in {"tls", "reality"} else "none"
                 create_host(tag, tag, new_domain, item["port"], security, item["path"] or None, new_domain, new_domain)
         else:
-            if item["caddy_managed"]:
+            if item["nginx_managed"]:
                 create_host(tag, f"{tag} TLS", new_domain, 443, "tls", item["path"], new_domain, new_domain)
                 create_host(tag, f"{tag} NTLS", new_domain, 80, "none", item["path"], new_domain, new_domain)
             else:
@@ -754,6 +606,25 @@ def _restart_xray(xray_module) -> None:
     raise DomainManagerError("Xray core gagal start setelah perubahan domain")
 
 
+def _nginx_payload(desired: dict, inbounds: List[dict], old_domains: Set[str]) -> dict:
+    return {
+        "desired": desired,
+        "inbounds": [
+            {
+                "tag": item["tag"],
+                "network": item["network"],
+                "path": item["path"],
+                "upstream": item["upstream"],
+                "nginx_managed": item["nginx_managed"],
+            }
+            for item in inbounds
+        ],
+        "old_domains": sorted(old_domains),
+        "panel_upstream": DOMAIN_PANEL_UPSTREAM,
+        "ssh_upstream": DOMAIN_SSH_UPSTREAM,
+    }
+
+
 def apply_domains(db, xray_module, payload: dict) -> dict:
     if not _apply_lock.acquire(blocking=False):
         raise DomainManagerError("Domain Manager sedang menerapkan perubahan lain")
@@ -763,21 +634,27 @@ def apply_domains(db, xray_module, payload: dict) -> dict:
     core_bytes = None
     old_xray_config = xray_module.config
     old_state = load_manager_state() if manager_state_exists() else None
-    caddy_snapshot = None
-    caddy_attempted = False
+    nginx_attempted = False
+    rollback_nginx_payload = None
     try:
         validation = _validate(db, xray_module, payload)
         if validation["errors"]:
             raise DomainManagerError(" ".join(validation["errors"]))
         current = validation["current"]
         desired = validation["desired"]
-        caddy_snapshot = validation["caddy_config"] or _get_caddy_config()
-        new_caddy_config = transform_caddy_config(
-            caddy_snapshot,
-            desired,
-            current["inbounds"],
-            validation["old_domains"],
+        nginx_payload = _nginx_payload(
+            desired, current["inbounds"], validation["old_domains"]
         )
+        rollback_desired = {
+            "panel_domain": current["panel_domain"],
+            "panel_alias_domain": current["panel_alias_domain"],
+            "ssh_domain": current["ssh_domain"],
+            "inbound_domains": current["inbound_domains"],
+        }
+        if rollback_desired["panel_domain"] and rollback_desired["ssh_domain"]:
+            rollback_nginx_payload = _nginx_payload(
+                rollback_desired, current["inbounds"], validation["old_domains"]
+            )
 
         core_bytes = core_path.read_bytes()
         core_payload = commentjson.loads(core_bytes.decode("utf-8"))
@@ -813,8 +690,8 @@ def apply_domains(db, xray_module, payload: dict) -> dict:
         }
         save_manager_state(new_state)
 
-        caddy_attempted = True
-        _load_caddy_config(new_caddy_config)
+        nginx_attempted = True
+        apply_nginx(nginx_payload)
 
         return {
             "panel_domain": desired["panel_domain"],
@@ -845,11 +722,11 @@ def apply_domains(db, xray_module, payload: dict) -> dict:
             save_manager_state(old_state)
         except Exception as rollback_err:
             rollback_errors.append(f"Domain Manager state: {rollback_err}")
-        if caddy_attempted and caddy_snapshot is not None:
+        if nginx_attempted and rollback_nginx_payload is not None:
             try:
-                _load_caddy_config(caddy_snapshot)
+                apply_nginx(rollback_nginx_payload)
             except Exception as rollback_err:
-                rollback_errors.append(f"Caddy: {rollback_err}")
+                rollback_errors.append(f"Nginx: {rollback_err}")
         if rollback_errors:
             raise DomainManagerError(
                 f"{err} Rollback sebagian gagal: {'; '.join(rollback_errors)}"
@@ -861,10 +738,11 @@ def apply_domains(db, xray_module, payload: dict) -> dict:
         _apply_lock.release()
 
 
-def ensure_caddy_routes(db, xray_module) -> bool:
-    """Re-apply managed Caddy routes after a Caddy restart.
 
-    Returns True when Caddy was reloaded.  No-op until Domain Manager has
+def ensure_nginx_routes(db, xray_module) -> bool:
+    """Re-apply managed Nginx routes if the helper state/config drifted.
+
+    Returns True when Nginx was reloaded.  No-op until Domain Manager has
     been applied at least once.
     """
     if not manager_state_exists():
@@ -897,13 +775,9 @@ def ensure_caddy_routes(db, xray_module) -> bool:
             )
             if domain
         )
-        config = _get_caddy_config()
-        transformed = transform_caddy_config(
-            config, desired, current["inbounds"], old_domains
+        result = apply_nginx(
+            _nginx_payload(desired, current["inbounds"], old_domains)
         )
-        if json.dumps(config, sort_keys=True) == json.dumps(transformed, sort_keys=True):
-            return False
-        _load_caddy_config(transformed)
-        return True
+        return bool(result.get("changed"))
     finally:
         _apply_lock.release()

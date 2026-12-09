@@ -62,7 +62,7 @@ type DomainManagerInbound = {
   path: string;
   port?: number | null;
   domain: string;
-  caddy_managed: boolean;
+  nginx_managed: boolean;
 };
 
 type DomainManagerData = {
@@ -71,7 +71,7 @@ type DomainManagerData = {
   ssh_domain: string;
   inbounds: DomainManagerInbound[];
   dns_addresses: Record<string, string[]>;
-  caddy_available: boolean;
+  nginx_available: boolean;
   warnings: string[];
   updated_at?: string | null;
   last_result?: string | null;
@@ -266,10 +266,10 @@ export const DomainDialog: FC = () => {
     }
     const summary = currentPreview.changes.length
       ? currentPreview.changes.join("\n")
-      : "No domain changes. Host Settings, Core Configuration, and Caddy will be synchronized.";
+      : "No domain changes. Host Settings, Core Configuration, and Nginx will be synchronized.";
     if (
       !window.confirm(
-        `${summary}\n\nApply these domains to Host Settings, Core Configuration, and Caddy?`
+        `${summary}\n\nApply these domains to Host Settings, Core Configuration, and Nginx?`
       )
     ) {
       return;
@@ -514,7 +514,7 @@ export const DomainDialog: FC = () => {
                     <Box>
                       <Text fontWeight="700">One place for every public domain</Text>
                       <Text fontSize="13px">
-                        Apply updates Host Settings, Xray Core Configuration, and Caddy routes together.
+                        Apply updates Host Settings, Xray Core Configuration, and Nginx routes together.
                         Create DNS records for new domains before applying.
                       </Text>
                     </Box>
@@ -587,7 +587,7 @@ export const DomainDialog: FC = () => {
                               </Text>
                             </Box>
                             <Text fontSize="12px" color="#687086">
-                              {item.caddy_managed ? "Caddy route managed" : "Direct inbound"}
+                              {item.nginx_managed ? "Nginx route managed" : "Direct inbound"}
                             </Text>
                           </Flex>
                           <Input
@@ -683,7 +683,7 @@ export const DomainDialog: FC = () => {
                       color="#FFFFFF"
                       _hover={{ bg: "#4752C4" }}
                       isLoading={applying}
-                      isDisabled={previewing || !manager.caddy_available}
+                      isDisabled={previewing || !manager.nginx_available}
                       onClick={applyManager}
                     >
                       Apply Domains
@@ -733,7 +733,7 @@ export const DomainDialog: FC = () => {
                       </Text>
                       <Text fontSize="12px" color="#687086" noOfLines={2}>
                         {data.certificate_manager.error ||
-                          "Renew diproses melalui Caddy di host"}
+                          "Renew diproses melalui Nginx + Certbot di host"}
                       </Text>
                     </Box>
                     <Box {...cardProps} p={4}>

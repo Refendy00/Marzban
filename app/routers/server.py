@@ -381,7 +381,7 @@ def apply_domain_manager(
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.check_sudo_admin),
 ):
-    """Apply domains to Host Settings, Xray core config, and Caddy routes."""
+    """Apply domains to Host Settings, Xray core config, and Nginx routes."""
     try:
         return apply_domains(db, xray, payload.model_dump())
     except DomainManagerError as err:

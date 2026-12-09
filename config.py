@@ -155,9 +155,9 @@ JOB_RECORD_SSH_USAGES_INTERVAL = config("JOB_RECORD_SSH_USAGES_INTERVAL", cast=i
 SSH_SERVICE_API_URL = config("SSH_SERVICE_API_URL", default="http://127.0.0.1:8881")
 SSH_SERVICE_SECRET = config("SSH_SERVICE_SECRET", default="")
 
-# Domain menu / TLS certificate maintenance. Caddy remains the certificate
-# manager; the panel only reads served certificates and asks Caddy's
-# loopback admin API to reload when a certificate enters the renewal window.
+# Domain menu / TLS certificate maintenance. Nginx terminates TLS on the
+# host; the panel talks to a restricted loopback helper that renders only
+# Bvpn-managed Nginx routes and renews certificates with Certbot.
 DOMAIN_PANEL_DOMAIN = config("DOMAIN_PANEL_DOMAIN", default="")
 DOMAIN_EXTRA_DOMAINS = config("DOMAIN_EXTRA_DOMAINS", default="")
 DOMAIN_AUTO_RENEW = config("DOMAIN_AUTO_RENEW", cast=bool, default=True)
@@ -170,7 +170,10 @@ DOMAIN_PANEL_UPSTREAM = config(
     "DOMAIN_PANEL_UPSTREAM", default=f"127.0.0.1:{UVICORN_PORT}"
 )
 DOMAIN_SSH_UPSTREAM = config("DOMAIN_SSH_UPSTREAM", default="127.0.0.1:8880")
-CADDY_ADMIN_URL = config("CADDY_ADMIN_URL", default="http://127.0.0.1:2019")
+DOMAIN_NGINX_HELPER_URL = config(
+    "DOMAIN_NGINX_HELPER_URL", default="http://127.0.0.1:2020"
+)
+DOMAIN_NGINX_HELPER_SECRET = config("DOMAIN_NGINX_HELPER_SECRET", default="")
 
 # Domain Manager persists the operator-selected panel domain beside the
 # database.  On startup it wins over the bootstrap env value so subscription

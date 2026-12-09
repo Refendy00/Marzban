@@ -1,8 +1,8 @@
 """Monthly TLS certificate check for configured Bvpn domains.
 
-Caddy already renews managed certificates automatically. This job is the
-panel-visible monthly safety check requested by the operator: it checks all
-configured domains and asks Caddy to reload only when a certificate is due.
+Certbot renews managed certificates through the Nginx helper. This job is
+the panel-visible monthly safety check requested by the operator: it checks
+all configured domains and renews only certificates that are due.
 A delayed startup check covers a panel that was offline on the first day of
 the month.
 """
@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 from app import logger, scheduler, xray
 from app.db import GetDB
 from app.utils.domain_certificates import auto_renew_due, load_state
-from app.utils.domain_manager import ensure_caddy_routes
+from app.utils.domain_manager import ensure_nginx_routes
 
 
 def check_domain_certificates():
@@ -52,10 +52,10 @@ def _startup_check_if_stale():
 def ensure_domain_manager_routes():
     try:
         with GetDB() as db:
-            if ensure_caddy_routes(db, xray):
-                logger.info("Domain Manager Caddy routes re-applied")
+            if ensure_nginx_routes(db, xray):
+                logger.info("Domain Manager Nginx routes re-applied")
     except Exception:
-        logger.exception("Failed to ensure Domain Manager Caddy routes")
+        logger.exception("Failed to ensure Domain Manager Nginx routes")
 
 
 scheduler.add_job(
@@ -64,7 +64,7 @@ scheduler.add_job(
     minutes=5,
     coalesce=True,
     max_instances=1,
-    id="domain_manager_caddy_routes",
+    id="domain_manager_nginx_routes",
     replace_existing=True,
 )
 scheduler.add_job(
