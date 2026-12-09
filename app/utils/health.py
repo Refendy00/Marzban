@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import ipaddress
 import os
 import socket
 import ssl
@@ -12,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import psutil
+import requests
 
 from app import __version__, xray
 from app.db import models as db_models
@@ -24,6 +26,42 @@ from app.utils.ssh_service import fetch_ssh_server_status
 from app.utils.system import realtime_bandwidth
 from app.utils.telegram_settings import telegram_status
 from app.utils.xray_online import online_snapshot
+
+
+_public_ip_cache = {"value": "", "expires_at": 0.0}
+
+
+def _public_ip(host_value: str) -> str:
+    """Return a global IP, resolving NAT/private host addresses via DNS/API."""
+    try:
+        if host_value and ipaddress.ip_address(host_value).is_global:
+            return host_value
+    except ValueError:
+        pass
+    now = time.monotonic()
+    if _public_ip_cache["value"] and _public_ip_cache["expires_at"] > now:
+        return str(_public_ip_cache["value"])
+    candidates = []
+    state = load_manager_state()
+    for domain in (state.get("panel_domain"), state.get("ssh_domain")):
+        if domain:
+            try:
+                candidates.append(socket.gethostbyname(domain))
+            except OSError:
+                pass
+    for url in ("https://api4.ipify.org", "https://ipv4.icanhazip.com"):
+        try:
+            candidates.append(requests.get(url, timeout=2).text.strip())
+        except requests.RequestException:
+            pass
+    for candidate in candidates:
+        try:
+            if ipaddress.ip_address(candidate).is_global:
+                _public_ip_cache.update({"value": candidate, "expires_at": now + 3600})
+                return candidate
+        except ValueError:
+            continue
+    return host_value or ""
 
 
 def _iso(value: Optional[datetime]) -> Optional[str]:
@@ -234,7 +272,7 @@ def health_status(db) -> dict:
             "hostname": host.get("hostname") or "",
             "os": host.get("os") or "",
             "kernel": host.get("kernel") or "",
-            "public_ip": host.get("public_ip") or "",
+            "public_ip": _public_ip(host.get("public_ip") or ""),
             "uptime_seconds": int(host.get("uptime_seconds") or 0),
             "cpu_cores": int(host.get("cpu_cores") or 0),
             "cpu_percent": float(host.get("cpu_percent") or 0),
