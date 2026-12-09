@@ -17,14 +17,10 @@ from app.models.server import (
     DomainManagerUpdate,
     DomainRenewRequest,
     DomainRenewResponse,
-    ConnectionTestStatus,
-    HealthStatus,
     SSHBannerUpdate,
     SSHKickRequest,
     SSHUnblockRequest,
     SSHServerStatus,
-    UserActivityAction,
-    UserActivityStatus,
     XrayHostSummary,
     XrayInboundStatus,
     XrayNodeSummary,
@@ -45,7 +41,6 @@ from app.utils.domain_manager import (
     manager_status,
     preview_domains,
 )
-from app.utils.health import health_status, test_connections, user_activity
 from app.utils.ssh_service import (
     fetch_ssh_server_status,
     kick_ssh_user_result,
@@ -391,99 +386,3 @@ def apply_domain_manager(
         return apply_domains(db, xray, payload.model_dump())
     except DomainManagerError as err:
         raise HTTPException(status_code=409, detail=str(err))
-
-
-@router.get(
-    "/health",
-    response_model=HealthStatus,
-    responses={403: responses._403},
-)
-def get_health(
-    db: Session = Depends(get_db),
-    admin: Admin = Depends(Admin.check_sudo_admin),
-):
-    """Return server health, analytics, service, user, and security summaries."""
-    return health_status(db)
-
-
-@router.post(
-    "/health/test-connections",
-    response_model=ConnectionTestStatus,
-    responses={403: responses._403},
-)
-def post_health_connection_tests(
-    admin: Admin = Depends(Admin.check_sudo_admin),
-):
-    """Test public SSH/Xray WebSocket routes on ports 80 and 443."""
-    return test_connections()
-
-
-@router.get(
-    "/user-activity",
-    response_model=UserActivityStatus,
-    responses={403: responses._403},
-)
-def get_user_activity(
-    db: Session = Depends(get_db),
-    admin: Admin = Depends(Admin.check_sudo_admin),
-):
-    """Return per-user SSH/Xray activity for the accordion dashboard view."""
-    return user_activity(db)
-
-
-@router.post("/user-activity/kick", responses={403: responses._403, 404: responses._404})
-def kick_user_activity(
-    payload: UserActivityAction,
-    db: Session = Depends(get_db),
-    admin: Admin = Depends(Admin.check_sudo_admin),
-):
-    """Kick SSH sessions and force Xray account re-registration for one user."""
-    dbuser = (
-        db.query(db_models.User)
-        .filter(db_models.User.username == payload.username)
-        .first()
-    )
-    if not dbuser:
-        raise HTTPException(status_code=404, detail="User tidak ditemukan")
-    ssh_result = kick_ssh_user_result(payload.username) or {"kicked": 0}
-    email = f"{dbuser.id}.{dbuser.username}"
-    with xray_online_lock:
-        xray_active_ips.pop(email, None)
-    status_val = getattr(dbuser.status, "value", str(dbuser.status))
-    if xray.core.started and status_val == "active":
-        xray.operations.remove_user(dbuser)
-        xray.operations.add_user(dbuser)
-    return {
-        "username": payload.username,
-        "ssh_kicked": int(ssh_result.get("kicked") or 0),
-        "xray_reset": bool(xray.core.started and status_val == "active"),
-    }
-
-
-@router.post("/user-activity/unblock", responses={403: responses._403, 404: responses._404})
-def unblock_user_activity(
-    payload: UserActivityAction,
-    db: Session = Depends(get_db),
-    admin: Admin = Depends(Admin.check_sudo_admin),
-):
-    """Clear SSH and Xray cooldowns for one user."""
-    dbuser = (
-        db.query(db_models.User)
-        .filter(db_models.User.username == payload.username)
-        .first()
-    )
-    if not dbuser:
-        raise HTTPException(status_code=404, detail="User tidak ditemukan")
-    ssh_result = unblock_ssh_ip(username=payload.username) or {"unblocked": False}
-    email = f"{dbuser.id}.{dbuser.username}"
-    with xray_online_lock:
-        xray_unblocked = xray_blocked_until.pop(dbuser.id, None) is not None
-        xray_active_ips.pop(email, None)
-    status_val = getattr(dbuser.status, "value", str(dbuser.status))
-    if xray.core.started and status_val == "active":
-        xray.operations.add_user(dbuser)
-    return {
-        "username": payload.username,
-        "ssh_unblocked": bool(ssh_result.get("unblocked")),
-        "xray_unblocked": xray_unblocked,
-    }

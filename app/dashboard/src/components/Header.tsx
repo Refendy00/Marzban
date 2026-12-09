@@ -86,7 +86,6 @@ export const Header: FC<HeaderProps> = () => {
     onShowingDomain,
     onShowingBackup,
     onShowingTelegram,
-    onShowingHealth,
   } = useDashboard();
   const { t } = useTranslation();
   const { colorMode, toggleColorMode } = useColorMode();
@@ -294,17 +293,6 @@ export const Header: FC<HeaderProps> = () => {
                     </Box>
                     <Text fontSize="15px" fontWeight="600" lineHeight="22px">
                       {t("header.telegram")}
-                    </Text>
-                  </Box>
-                  <Box
-                    {...navItemProps}
-                    onClick={() => handleAction(() => onShowingHealth(true))}
-                  >
-                    <Box color="#4F46E5" _dark={{ color: "#BEC2FF" }} display="flex">
-                      <MaterialIcon name="monitoring" size={22} />
-                    </Box>
-                    <Text fontSize="15px" fontWeight="600" lineHeight="22px">
-                      {t("header.healthActivity")}
                     </Text>
                   </Box>
                 </VStack>

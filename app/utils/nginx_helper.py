@@ -90,10 +90,3 @@ def ensure_nginx_routes() -> dict:
 
 def nginx_logs() -> dict:
     return _request("GET", "/logs", timeout=5)
-
-
-def host_health() -> dict:
-    try:
-        return _request("GET", "/health", timeout=10)
-    except NginxHelperError as err:
-        return {"available": False, "error": str(err), "services": []}

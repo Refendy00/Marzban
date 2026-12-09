@@ -19,15 +19,11 @@ from __future__ import annotations
 import hmac
 import json
 import os
-import platform
 import re
-import socket
-import time
 import shutil
 import subprocess
 import threading
 from collections import defaultdict, deque
-from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Set, Tuple
@@ -513,177 +509,6 @@ def load_state() -> Optional[dict]:
         return None
 
 
-
-def _read_text(path: str) -> str:
-    try:
-        return Path(path).read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return ""
-
-
-def _os_name() -> str:
-    values = {}
-    for line in _read_text("/etc/os-release").splitlines():
-        if "=" in line:
-            key, value = line.split("=", 1)
-            values[key] = value.strip().strip('"')
-    return values.get("PRETTY_NAME") or values.get("NAME") or platform.system()
-
-
-def _cpu_percent() -> float:
-    def sample():
-        fields = _read_text("/proc/stat").splitlines()[0].split()[1:]
-        numbers = [int(value) for value in fields]
-        idle = numbers[3] + (numbers[4] if len(numbers) > 4 else 0)
-        return sum(numbers), idle
-    try:
-        total1, idle1 = sample()
-        time.sleep(0.15)
-        total2, idle2 = sample()
-        total_delta = total2 - total1
-        if total_delta <= 0:
-            return 0.0
-        return round(max(0.0, min(100.0, (1 - (idle2 - idle1) / total_delta) * 100)), 1)
-    except (OSError, ValueError, IndexError):
-        return 0.0
-
-
-def _memory() -> dict:
-    values = {}
-    for line in _read_text("/proc/meminfo").splitlines():
-        parts = line.split()
-        if len(parts) >= 2:
-            values[parts[0].rstrip(":")] = int(parts[1]) * 1024
-    total = values.get("MemTotal", 0)
-    available = values.get("MemAvailable", values.get("MemFree", 0))
-    swap_total = values.get("SwapTotal", 0)
-    swap_free = values.get("SwapFree", 0)
-    return {
-        "total": total,
-        "used": max(0, total - available),
-        "available": available,
-        "percent": round((total - available) * 100 / total, 1) if total else 0,
-        "swap_total": swap_total,
-        "swap_used": max(0, swap_total - swap_free),
-        "swap_percent": round((swap_total - swap_free) * 100 / swap_total, 1) if swap_total else 0,
-    }
-
-
-def _public_ip() -> str:
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        sock.connect(("8.8.8.8", 80))
-        return sock.getsockname()[0]
-    except OSError:
-        return ""
-    finally:
-        sock.close()
-
-
-def _service_status(unit: str, label: str) -> dict:
-    result = {
-        "name": label,
-        "unit": unit,
-        "active": False,
-        "state": "unknown",
-        "uptime_seconds": 0,
-        "memory_bytes": 0,
-        "cpu_seconds": 0,
-        "pid": 0,
-    }
-    if not shutil.which("systemctl"):
-        result["state"] = "unavailable"
-        return result
-    try:
-        completed = _run(
-            [
-                "systemctl", "show", unit,
-                "--property=ActiveState,SubState,ExecMainStartTimestamp,MainPID,MemoryCurrent,CPUUsageNSec",
-                "--no-pager",
-            ],
-            timeout=10,
-        )
-    except Exception:
-        return result
-    values = {}
-    for line in (completed.stdout or "").splitlines():
-        if "=" in line:
-            key, value = line.split("=", 1)
-            values[key] = value
-    active_state = values.get("ActiveState") or "unknown"
-    result["state"] = values.get("SubState") or active_state
-    result["active"] = active_state == "active"
-    try:
-        result["pid"] = int(values.get("MainPID") or 0)
-    except ValueError:
-        pass
-    try:
-        memory = int(values.get("MemoryCurrent") or 0)
-        result["memory_bytes"] = memory if memory < 2**63 else 0
-    except ValueError:
-        pass
-    try:
-        result["cpu_seconds"] = round(int(values.get("CPUUsageNSec") or 0) / 1_000_000_000, 1)
-    except ValueError:
-        pass
-    started = values.get("ExecMainStartTimestamp") or ""
-    for fmt in ("%a %Y-%m-%d %H:%M:%S %Z", "%Y-%m-%d %H:%M:%S %Z"):
-        try:
-            parsed = datetime.strptime(started, fmt).replace(tzinfo=timezone.utc)
-            result["uptime_seconds"] = max(
-                0, int((datetime.now(timezone.utc) - parsed).total_seconds())
-            )
-            break
-        except ValueError:
-            continue
-    return result
-
-
-def host_health() -> dict:
-    """Read-only host metrics for the panel Health page.
-
-    Only fixed /proc files and a fixed allowlist of systemd units are read;
-    the panel cannot ask this helper to inspect arbitrary paths or units.
-    """
-    uptime = 0
-    try:
-        uptime = int(float(_read_text("/proc/uptime").split()[0]))
-    except (ValueError, IndexError):
-        pass
-    load = [0.0, 0.0, 0.0]
-    try:
-        load = [float(value) for value in _read_text("/proc/loadavg").split()[:3]]
-    except ValueError:
-        pass
-    disk = shutil.disk_usage("/")
-    services = [
-        _service_status("nginx", "Nginx"),
-        _service_status("certbot.timer", "Certbot Timer"),
-        _service_status("bvpn-ssh", "SSH Service"),
-        _service_status("bvpn-slowdns", "SlowDNS"),
-        _service_status("bvpn-nginx-helper", "Nginx Helper"),
-    ]
-    return {
-        "available": True,
-        "hostname": socket.gethostname(),
-        "os": _os_name(),
-        "kernel": platform.release(),
-        "public_ip": _public_ip(),
-        "uptime_seconds": uptime,
-        "cpu_cores": os.cpu_count() or 0,
-        "cpu_percent": _cpu_percent(),
-        "load_average": load,
-        "memory": _memory(),
-        "disk": {
-            "total": disk.total,
-            "used": disk.used,
-            "free": disk.free,
-            "percent": round(disk.used * 100 / disk.total, 1) if disk.total else 0,
-        },
-        "services": services,
-    }
-
-
 def status() -> dict:
     state = load_state()
     managed = sorted(desired_domains(state)) if state else []
@@ -900,8 +725,6 @@ class Handler(BaseHTTPRequestHandler):
             with _lock:
                 if method == "GET" and self.path == "/status":
                     result = status()
-                elif method == "GET" and self.path == "/health":
-                    result = host_health()
                 elif method == "GET" and self.path == "/logs":
                     result = nginx_logs()
                 elif method == "POST" and self.path == "/apply":

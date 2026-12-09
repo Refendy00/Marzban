@@ -29,8 +29,6 @@ class SSHAuthStatus(BaseModel):
     window_seconds: int = 60
     block_seconds: int = 600
     blocked: List[SSHBlockedIP] = []
-    total_failures: int = 0
-    total_blocked: int = 0
 
 
 class SSHSessionsStatus(BaseModel):
@@ -250,29 +248,3 @@ class DomainManagerApplyResponse(BaseModel):
     warnings: List[str] = []
     new_panel_url: str
     applied_at: str
-
-
-class HealthStatus(BaseModel):
-    generated_at: Optional[str] = None
-    server: Dict = {}
-    services: List[Dict] = []
-    traffic: Dict = {}
-    users: Dict = {}
-    security: Dict = {}
-    warnings: List[Dict] = []
-
-
-class ConnectionTestStatus(BaseModel):
-    generated_at: Optional[str] = None
-    ok: bool = False
-    results: List[Dict] = []
-
-
-class UserActivityStatus(BaseModel):
-    generated_at: Optional[str] = None
-    summary: Dict = {}
-    users: List[Dict] = []
-
-
-class UserActivityAction(BaseModel):
-    username: str = Field(min_length=1, max_length=128)

@@ -123,19 +123,6 @@ class NginxHelperTests(unittest.TestCase):
             ["[error.log] first", "[error.log] second", "[access.log] request"],
         )
 
-    def test_host_health_returns_fixed_server_metrics(self):
-        result = self.helper.host_health()
-        self.assertTrue(result["available"])
-        self.assertIn("hostname", result)
-        self.assertIn("os", result)
-        self.assertIn("kernel", result)
-        self.assertIn("memory", result)
-        self.assertIn("disk", result)
-        self.assertEqual(
-            [service["unit"] for service in result["services"]],
-            ["nginx", "certbot.timer", "bvpn-ssh", "bvpn-slowdns", "bvpn-nginx-helper"],
-        )
-
     def test_scan_unmanaged_domains(self):
         sites = Path(self.temp.name) / "sites-enabled"
         sites.mkdir(parents=True)

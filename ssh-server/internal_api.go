@@ -102,10 +102,8 @@ func (rt *sshRuntimeStatus) snapshot(trackers *TrackerRegistry) map[string]any {
 	sort.Slice(users, func(i, j int) bool { return users[i].Username < users[j].Username })
 
 	blocked := []BlockedAuthIP{}
-	var totalFailures, totalBlocked int64
 	if rt != nil && rt.limiter != nil {
 		blocked = rt.limiter.BlockedSnapshot()
-		totalFailures, totalBlocked = rt.limiter.FailureTotals()
 	}
 
 	uptimeSeconds := int64(0)
@@ -128,8 +126,6 @@ func (rt *sshRuntimeStatus) snapshot(trackers *TrackerRegistry) map[string]any {
 			"window_seconds":        60,
 			"block_seconds":         int64(authBlockDuration.Seconds()),
 			"blocked":               blocked,
-			"total_failures":        totalFailures,
-			"total_blocked":         totalBlocked,
 		},
 		"banner": banner,
 		"sessions": map[string]any{
