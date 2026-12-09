@@ -1,54 +1,27 @@
-import { PagePanel, PagePanelBody, PagePanelFooter, PagePanelHeader } from "./PagePanel";
+import { PagePanel, PagePanelBody } from "./PagePanel";
 import {
-  Badge,
   Box,
   Button,
-  chakra,
   Checkbox,
-  CircularProgress,
+  Flex,
   HStack,
   IconButton,
   Input,
   Select,
   SimpleGrid,
-  Tab,
-  TabList,
-  TabPanel,
-  TabPanels,
-  Tabs,
+  Spinner,
   Text,
-  Tooltip,
-  useToast,
   VStack,
+  useToast,
 } from "@chakra-ui/react";
-import {
-  ArrowPathIcon,
-  ArrowsPointingInIcon,
-  ArrowsPointingOutIcon,
-  Cog6ToothIcon,
-} from "@heroicons/react/24/outline";
-import classNames from "classnames";
 import { useCoreSettings } from "contexts/CoreSettingsContext";
 import { useDashboard } from "contexts/DashboardContext";
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { fetch } from "service/http";
-import { Icon } from "./Icon";
+import { formatBytes } from "utils/formatByte";
 import { JsonEditor } from "./JsonEditor";
 import "./JsonEditor/themes.js";
-
-const UsageIcon = chakra(Cog6ToothIcon, {
-  baseStyle: { w: 5, h: 5 },
-});
-export const ReloadIcon = chakra(ArrowPathIcon, {
-  baseStyle: { w: 4, h: 4 },
-});
-export const FullScreenIcon = chakra(ArrowsPointingOutIcon, {
-  baseStyle: { w: 4, h: 4 },
-});
-export const ExitFullScreenIcon = chakra(ArrowsPointingInIcon, {
-  baseStyle: { w: 3, h: 3 },
-});
+import { MaterialIcon } from "./MaterialIcon";
 
 type OverviewData = {
   system?: any;
@@ -64,7 +37,10 @@ type Backup = {
 };
 
 type LogSource = "all" | "xray" | "ssh" | "panel" | "nginx";
-type LogData = Record<Exclude<LogSource, "all">, { lines: string[]; error?: string | null }>;
+type LogData = Record<
+  Exclude<LogSource, "all">,
+  { lines: string[]; error?: string | null }
+>;
 
 const emptyLogs: LogData = {
   xray: { lines: [] },
@@ -73,14 +49,128 @@ const emptyLogs: LogData = {
   nginx: { lines: [] },
 };
 
+const cardProps = {
+  bg: "#F7F8FC",
+  border: "1px solid #D5DAE6",
+  borderRadius: "12px",
+  _dark: {
+    bg: "#171B26",
+    borderColor: "#32384A",
+  },
+};
+
+const innerCardProps = {
+  bg: "#FFFFFF",
+  border: "1px solid #E2E6F0",
+  borderRadius: "10px",
+  _dark: {
+    bg: "#12151E",
+    borderColor: "#282D3D",
+  },
+};
+
+const secondaryBtnProps = {
+  h: "34px",
+  px: 3,
+  fontSize: "12.5px",
+  fontWeight: "600",
+  borderRadius: "8px",
+  bg: "#FFFFFF",
+  border: "1px solid #D5DAE6",
+  color: "#4A5065",
+  transition: "all 120ms ease-out",
+  _hover: { bg: "#EEF1F8", color: "#141824" },
+  _dark: {
+    bg: "#1B1F2A",
+    borderColor: "#32384A",
+    color: "#C6C5D7",
+    _hover: { bg: "#262A35", color: "#DFE2F1" },
+  },
+};
+
+const refreshBtnProps = {
+  h: "36px",
+  px: 3.5,
+  fontSize: "13px",
+  fontWeight: "600",
+  borderRadius: "8px",
+  bg: "#EEF1F8",
+  border: "1px solid #D5DAE6",
+  color: "#141824",
+  transition: "all 120ms ease-out",
+  _hover: { bg: "#E2E6F0" },
+  _dark: {
+    bg: "#262A35",
+    borderColor: "#32384A",
+    color: "#DFE2F1",
+    _hover: { bg: "#353945" },
+  },
+};
+
+const inputProps = {
+  h: "34px",
+  fontSize: "12.5px",
+  borderRadius: "8px",
+  bg: "#FFFFFF",
+  borderColor: "#D5DAE6",
+  _hover: { borderColor: "#9AA3B8" },
+  _focus: {
+    borderColor: "#5865F2",
+    boxShadow: "0 0 0 1px #5865F2",
+  },
+  _dark: {
+    bg: "#12151E",
+    borderColor: "#32384A",
+    color: "#E4E7F5",
+    _placeholder: { color: "#687086" },
+    _hover: { borderColor: "#485069" },
+    _focus: {
+      borderColor: "#5865F2",
+      boxShadow: "0 0 0 1px #5865F2",
+    },
+  },
+};
+
+const selectProps = {
+  h: "36px",
+  fontSize: "13px",
+  borderRadius: "8px",
+  bg: "#FFFFFF",
+  borderColor: "#D5DAE6",
+  color: "#141824",
+  icon: <MaterialIcon name="expand_more" size={18} />,
+  iconColor: "#687086",
+  _hover: { borderColor: "#9AA3B8" },
+  _focus: {
+    borderColor: "#5865F2",
+    boxShadow: "0 0 0 1px #5865F2",
+  },
+  _dark: {
+    bg: "#12151E",
+    borderColor: "#32384A",
+    color: "#E4E7F5",
+    iconColor: "#9AA3B8",
+    _hover: { borderColor: "#485069" },
+  },
+  sx: {
+    ".chakra-ui-dark &": {
+      colorScheme: "dark",
+    },
+    ".chakra-ui-dark & option": {
+      background: "#1B1F2A",
+      color: "#E4E7F5",
+    },
+  },
+};
+
 const formatUptime = (seconds?: number) => {
   if (!seconds) return "-";
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  if (days) return `${days}d ${hours}h`;
-  if (hours) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
+  if (days) return `${days} hari ${hours} jam`;
+  if (hours) return `${hours} jam ${minutes} mnt`;
+  return `${minutes} menit`;
 };
 
 const errorMessage = (error: any, fallback: string) => {
@@ -92,37 +182,77 @@ const errorMessage = (error: any, fallback: string) => {
   return error?.message || fallback;
 };
 
-const StatusCard: FC<{
+const ServiceCard: FC<{
+  icon: string;
   label: string;
   online?: boolean;
-  value: string;
-  detail: string;
-}> = ({ label, online, value, detail }) => (
-  <Box
-    border="1px solid"
-    borderColor="gray.200"
-    _dark={{ borderColor: "gray.700", bg: "gray.800" }}
-    borderRadius="lg"
-    p={4}
-  >
-    <HStack justifyContent="space-between">
-      <Text fontSize="xs" fontWeight="bold" textTransform="uppercase" opacity={0.65}>
-        {label}
+  statusText?: string;
+  line1: string;
+  line2: string;
+}> = ({ icon, label, online, statusText, line1, line2 }) => (
+  <Box {...cardProps} p={4}>
+    <Flex justify="space-between" align="center" gap={2} mb={3}>
+      <HStack spacing={2.5} minW={0}>
+        <Flex
+          w="34px"
+          h="34px"
+          borderRadius="8px"
+          align="center"
+          justify="center"
+          flexShrink={0}
+          bg={online ? "#DCFCE7" : "#FEE2E2"}
+          color={online ? "#15803D" : "#B91C1C"}
+          _dark={{
+            bg: online ? "#005236" : "#93000A",
+            color: online ? "#6FFBBE" : "#FFDAD6",
+          }}
+        >
+          <MaterialIcon name={icon} size={18} />
+        </Flex>
+        <Text fontSize="13.5px" fontWeight="700" isTruncated>
+          {label}
+        </Text>
+      </HStack>
+      <Box
+        px={2}
+        py="2px"
+        borderRadius="full"
+        fontSize="10.5px"
+        fontWeight="700"
+        textTransform="uppercase"
+        flexShrink={0}
+        bg={online ? "#DCFCE7" : "#FEE2E2"}
+        color={online ? "#15803D" : "#B91C1C"}
+        _dark={{
+          bg: online ? "#005236" : "#93000A",
+          color: online ? "#6FFBBE" : "#FFDAD6",
+        }}
+      >
+        {statusText || (online ? "Online" : "Offline")}
+      </Box>
+    </Flex>
+
+    <Box {...innerCardProps} px={3} py={2.5}>
+      <Text fontSize="13px" fontWeight="600" isTruncated>
+        {line1}
       </Text>
-      <Badge colorScheme={online ? "green" : "red"}>{online ? "Online" : "Offline"}</Badge>
-    </HStack>
-    <Text fontSize="xl" fontWeight="bold" mt={2}>
-      {value}
-    </Text>
-    <Text fontSize="sm" opacity={0.72} whiteSpace="pre-line">
-      {detail}
-    </Text>
+      <Text fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }} mt={0.5} isTruncated>
+        {line2}
+      </Text>
+    </Box>
   </Box>
 );
 
-const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
+const logTagColor = (line: string) => {
+  if (line.startsWith("[xray]")) return "#818CF8";
+  if (line.startsWith("[ssh]")) return "#34D399";
+  if (line.startsWith("[panel]")) return "#38BDF8";
+  if (line.startsWith("[nginx]")) return "#FBBF24";
+  return "#9AA3B8";
+};
+
+export const CoreSettingsModal: FC = () => {
   const toast = useToast();
-  const { t } = useTranslation();
   const { isEditingCore } = useDashboard();
   const {
     fetchCoreSettings,
@@ -134,7 +264,7 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
     restartCore,
   } = useCoreSettings();
 
-  const [tabIndex, setTabIndex] = useState(0);
+  const [tab, setTab] = useState<"overview" | "xray" | "logs">("overview");
   const [overview, setOverview] = useState<OverviewData>({});
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [editorValue, setEditorValue] = useState<any>(null);
@@ -143,7 +273,9 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
   const [validating, setValidating] = useState(false);
   const [rollingBack, setRollingBack] = useState(false);
   const [restarting, setRestarting] = useState(false);
-  const [validation, setValidation] = useState<string | null>(null);
+  const [validation, setValidation] = useState<{ ok: boolean; text: string } | null>(
+    null
+  );
 
   const [logs, setLogs] = useState<LogData>(emptyLogs);
   const [logSource, setLogSource] = useState<LogSource>("xray");
@@ -195,7 +327,7 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
       setLogsUpdatedAt(new Date());
     } catch (error: any) {
       toast({
-        title: errorMessage(error, "Failed to load logs"),
+        title: errorMessage(error, "Gagal memuat log layanan"),
         status: "error",
         isClosable: true,
         position: "top",
@@ -218,11 +350,11 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
   }, [config]);
 
   useEffect(() => {
-    if (!isEditingCore || tabIndex !== 2 || logsPaused) return;
+    if (!isEditingCore || tab !== "logs" || logsPaused) return;
     loadLogs();
     const timer = window.setInterval(loadLogs, 3000);
     return () => window.clearInterval(timer);
-  }, [isEditingCore, tabIndex, logsPaused, loadLogs]);
+  }, [isEditingCore, tab, logsPaused, loadLogs]);
 
   const parsedEditor = useMemo(() => {
     if (editorValue === null || editorValue === undefined) return null;
@@ -253,7 +385,10 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
     return sources.flatMap((source) => {
       const marker = clearedMarkers[source];
       const markerIndex = marker ? logs[source].lines.lastIndexOf(marker) : -1;
-      const lines = markerIndex >= 0 ? logs[source].lines.slice(markerIndex + 1) : logs[source].lines;
+      const lines =
+        markerIndex >= 0
+          ? logs[source].lines.slice(markerIndex + 1)
+          : logs[source].lines;
       const labelled = lines.map((line) => `[${source}] ${line}`);
       if (logs[source].error) labelled.push(`[${source}] ${logs[source].error}`);
       return query
@@ -268,16 +403,19 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
     }
   }, [visibleLogs, autoScroll]);
 
-  const close = () => {
-    if (isDirty && !window.confirm("Discard unsaved Xray configuration changes?")) {
-      return;
+  const handleRefresh = () => {
+    loadOverview();
+    if (tab === "xray") {
+      fetchCoreSettings();
+      loadBackups();
+    } else if (tab === "logs") {
+      loadLogs();
     }
-    onClose();
   };
 
   const validate = async () => {
     if (!parsedEditor) {
-      setValidation("Invalid JSON");
+      setValidation({ ok: false, text: "Format JSON tidak valid" });
       return;
     }
     setValidating(true);
@@ -286,11 +424,15 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
         method: "POST",
         body: parsedEditor,
       });
-      setValidation(
-        `Valid · ${result.inbound_count} inbounds · ${result.outbound_count} outbounds · ${result.routing_rule_count} routing rules`
-      );
+      setValidation({
+        ok: true,
+        text: `Valid · ${result.inbound_count} inbound · ${result.outbound_count} outbound · ${result.routing_rule_count} routing rule`,
+      });
     } catch (error: any) {
-      setValidation(errorMessage(error, "Configuration is invalid"));
+      setValidation({
+        ok: false,
+        text: errorMessage(error, "Konfigurasi tidak valid"),
+      });
     } finally {
       setValidating(false);
     }
@@ -299,7 +441,7 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
   const save = async () => {
     if (!parsedEditor) {
       toast({
-        title: "Invalid JSON",
+        title: "Format JSON tidak valid",
         status: "error",
         isClosable: true,
         position: "top",
@@ -309,7 +451,7 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
     try {
       await updateConfig(parsedEditor as any);
       toast({
-        title: t("core.successMessage"),
+        title: "Konfigurasi Xray berhasil disimpan",
         status: "success",
         isClosable: true,
         position: "top",
@@ -319,7 +461,7 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
       loadOverview();
     } catch (error: any) {
       toast({
-        title: errorMessage(error, t("core.generalErrorMessage")),
+        title: errorMessage(error, "Gagal menyimpan konfigurasi Xray"),
         status: "error",
         isClosable: true,
         position: "top",
@@ -331,7 +473,7 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
     if (!selectedBackup) return;
     if (
       !window.confirm(
-        `Rollback Xray configuration to ${selectedBackup}? Current configuration will be backed up first.`
+        `Kembalikan konfigurasi Xray ke ${selectedBackup}? Konfigurasi saat ini akan di-backup otomatis terlebih dahulu.`
       )
     ) {
       return;
@@ -343,7 +485,7 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
         body: { name: selectedBackup },
       });
       toast({
-        title: "Xray configuration rolled back",
+        title: "Konfigurasi Xray berhasil di-rollback",
         status: "success",
         isClosable: true,
         position: "top",
@@ -353,7 +495,7 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
       loadOverview();
     } catch (error: any) {
       toast({
-        title: errorMessage(error, "Rollback failed"),
+        title: errorMessage(error, "Rollback gagal"),
         status: "error",
         isClosable: true,
         position: "top",
@@ -364,14 +506,18 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
   };
 
   const restart = async () => {
-    if (!window.confirm("Restart Xray core now? Active Xray connections will drop briefly.")) {
+    if (
+      !window.confirm(
+        "Restart Xray Core sekarang? Koneksi Xray yang aktif akan terputus sebentar."
+      )
+    ) {
       return;
     }
     setRestarting(true);
     try {
       await restartCore();
       toast({
-        title: "Xray core restarted",
+        title: "Xray Core berhasil di-restart",
         status: "success",
         isClosable: true,
         position: "top",
@@ -379,7 +525,7 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
       loadOverview();
     } catch (error: any) {
       toast({
-        title: errorMessage(error, "Failed to restart Xray core"),
+        title: errorMessage(error, "Gagal me-restart Xray Core"),
         status: "error",
         isClosable: true,
         position: "top",
@@ -420,252 +566,587 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
 
   const xrayInbounds = overview.xray?.inbounds || [];
   const reachableInbounds = xrayInbounds.filter((item: any) => item.reachable).length;
-
-  return (
-    <>
-      <PagePanelBody>
-        <Tabs index={tabIndex} onChange={setTabIndex} colorScheme="primary">
-          <TabList overflowX="auto">
-            <Tab>Overview</Tab>
-            <Tab>Xray</Tab>
-            <Tab>Logs</Tab>
-          </TabList>
-          <TabPanels>
-            <TabPanel px={0}>
-              {overviewLoading && <CircularProgress isIndeterminate size="18px" mb={3} />}
-              <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
-                <StatusCard
-                  label="Xray Core"
-                  online={!!overview.xray?.online}
-                  value={overview.xray?.online ? "Online" : "Offline"}
-                  detail={`Version ${overview.xray?.version || version || "-"}\n${reachableInbounds}/${xrayInbounds.length} inbounds reachable`}
-                />
-                <StatusCard
-                  label="SSH Service"
-                  online={!!overview.ssh?.online}
-                  value={overview.ssh?.online ? "Online" : "Offline"}
-                  detail={`Uptime ${formatUptime(overview.ssh?.uptime_seconds)}\n${overview.ssh?.sessions?.total || 0} active sessions`}
-                />
-                <StatusCard
-                  label="Panel"
-                  online={!!overview.system}
-                  value={overview.system ? "Online" : "Offline"}
-                  detail={`Version ${overview.system?.version || "-"}\n${overview.system?.total_user || 0} users`}
-                />
-                <StatusCard
-                  label="Nginx"
-                  online={!!overview.domain?.nginx_available}
-                  value={overview.domain?.nginx_available ? "Online" : "Unavailable"}
-                  detail={"Ports 80 / 443\nNginx + Certbot"}
-                />
-              </SimpleGrid>
-            </TabPanel>
-
-            <TabPanel px={0}>
-              <HStack justifyContent="space-between" mb={3}>
-                <Text fontWeight="semibold">
-                  {t("core.configuration")} {isDirty && <Badge colorScheme="orange">Unsaved</Badge>}
-                </Text>
-                {version && <Badge textTransform="lowercase">v{version}</Badge>}
-              </HStack>
-              <Box position="relative" ref={editorRef} height="460px">
-                <JsonEditor
-                  json={config}
-                  onChange={(value) => {
-                    setEditorValue(value);
-                    setValidation(null);
-                  }}
-                />
-                <IconButton
-                  size="xs"
-                  aria-label="full screen"
-                  variant="ghost"
-                  position="absolute"
-                  top="2"
-                  right="4"
-                  onClick={toggleFullScreen}
-                >
-                  {!isFullScreen ? <FullScreenIcon /> : <ExitFullScreenIcon />}
-                </IconButton>
-              </Box>
-              {validation && (
-                <Text
-                  mt={3}
-                  fontSize="sm"
-                  color={validation.startsWith("Valid") ? "green.500" : "red.500"}
-                >
-                  {validation}
-                </Text>
-              )}
-              <HStack mt={4} alignItems="flex-end" flexWrap="wrap">
-                <Box flex="1" minW="240px">
-                  <Text fontSize="sm" fontWeight="semibold" mb={1}>
-                    Configuration backup
-                  </Text>
-                  <Select
-                    size="sm"
-                    value={selectedBackup}
-                    onChange={(event) => setSelectedBackup(event.target.value)}
-                    placeholder={backups.length ? undefined : "No backups yet"}
-                  >
-                    {backups.map((backup) => (
-                      <option key={backup.name} value={backup.name}>
-                        {backup.name} · {new Date(backup.created_at).toLocaleString()}
-                      </option>
-                    ))}
-                  </Select>
-                </Box>
-                <Button
-                  size="sm"
-                  onClick={rollback}
-                  isDisabled={!selectedBackup}
-                  isLoading={rollingBack}
-                >
-                  Rollback
-                </Button>
-              </HStack>
-            </TabPanel>
-
-            <TabPanel px={0}>
-              <VStack align="stretch" spacing={3}>
-                <HStack flexWrap="wrap">
-                  <Select
-                    size="sm"
-                    width="140px"
-                    value={logSource}
-                    onChange={(event) => setLogSource(event.target.value as LogSource)}
-                  >
-                    <option value="all">All</option>
-                    <option value="xray">Xray</option>
-                    <option value="ssh">SSH</option>
-                    <option value="panel">Panel</option>
-                    <option value="nginx">Nginx</option>
-                  </Select>
-                  <Input
-                    size="sm"
-                    flex="1"
-                    minW="180px"
-                    placeholder="Search logs"
-                    value={logSearch}
-                    onChange={(event) => setLogSearch(event.target.value)}
-                  />
-                  <Button size="sm" onClick={() => setLogsPaused((value) => !value)}>
-                    {logsPaused ? "Resume" : "Pause"}
-                  </Button>
-                  <Button size="sm" onClick={clearLogs}>
-                    Clear
-                  </Button>
-                  <Button size="sm" onClick={downloadLogs} isDisabled={!visibleLogs.length}>
-                    Download
-                  </Button>
-                </HStack>
-                <HStack justifyContent="space-between" flexWrap="wrap">
-                  <Checkbox
-                    size="sm"
-                    isChecked={autoScroll}
-                    onChange={(event) => setAutoScroll(event.target.checked)}
-                  >
-                    Auto-scroll
-                  </Checkbox>
-                  <Text fontSize="xs" opacity={0.65}>
-                    {visibleLogs.length} lines
-                    {logsUpdatedAt ? ` · updated ${logsUpdatedAt.toLocaleTimeString()}` : ""}
-                    {logsPaused ? " · paused" : ""}
-                  </Text>
-                </HStack>
-                <Box
-                  border="1px solid"
-                  borderColor="gray.300"
-                  bg="#F9F9F9"
-                  _dark={{ borderColor: "gray.500", bg: "#2e3440" }}
-                  borderRadius={5}
-                  height="420px"
-                  p={3}
-                  overflowY="auto"
-                  ref={logsDiv}
-                >
-                  {visibleLogs.length ? (
-                    visibleLogs.map((message, index) => (
-                      <Text
-                        fontSize="xs"
-                        fontFamily="mono"
-                        opacity={0.85}
-                        key={`${index}-${message}`}
-                        whiteSpace="pre-wrap"
-                        wordBreak="break-word"
-                      >
-                        {message}
-                      </Text>
-                    ))
-                  ) : (
-                    <Text fontSize="sm" opacity={0.65}>
-                      No log lines.
-                    </Text>
-                  )}
-                </Box>
-              </VStack>
-            </TabPanel>
-          </TabPanels>
-        </Tabs>
-      </PagePanelBody>
-      <PagePanelFooter>
-        <HStack w="full" justifyContent="space-between" flexWrap="wrap">
-          <Button
-            size="sm"
-            leftIcon={
-              <ReloadIcon className={classNames({ "animate-spin": restarting })} />
-            }
-            onClick={restart}
-            isLoading={restarting}
-          >
-            {t("core.restartCore")}
-          </Button>
-          <HStack>
-            <Button size="sm" variant="ghost" onClick={close}>
-              Close
-            </Button>
-            {tabIndex === 1 && (
-              <>
-                <Button size="sm" onClick={validate} isLoading={validating}>
-                  Validate
-                </Button>
-                <Button
-                  size="sm"
-                  colorScheme="primary"
-                  px="5"
-                  onClick={save}
-                  isDisabled={isLoading || isPostLoading || !isDirty}
-                  isLoading={isPostLoading}
-                >
-                  {t("core.save")}
-                </Button>
-              </>
-            )}
-          </HStack>
-        </HStack>
-      </PagePanelFooter>
-    </>
-  );
-};
-
-export const CoreSettingsModal: FC = () => {
-  const { isEditingCore } = useDashboard();
-  const onClose = useDashboard.setState.bind(null, { isEditingCore: false });
-  const { t } = useTranslation();
+  const memPercent =
+    overview.system?.mem_total > 0
+      ? Math.round((overview.system.mem_used / overview.system.mem_total) * 100)
+      : 0;
 
   return (
     <PagePanel isOpen={isEditingCore}>
-        <PagePanelHeader pt={6}>
-          <HStack gap={2}>
-            <Icon color="primary">
-              <UsageIcon color="white" />
-            </Icon>
-            <Text fontWeight="semibold" fontSize="lg">
-              {t("core.title")}
-            </Text>
+      {/* Header */}
+      <Flex
+        px={6}
+        py={4}
+        align="center"
+        justify="space-between"
+        gap={3}
+        flexWrap="wrap"
+        borderBottom="1px solid #D5DAE6"
+        _dark={{ borderColor: "#32384A" }}
+      >
+        <HStack spacing={3}>
+          <Flex
+            w="36px"
+            h="36px"
+            borderRadius="8px"
+            align="center"
+            justify="center"
+            bg="#EEF1FF"
+            color="#4338CA"
+            _dark={{ bg: "#3F447D", color: "#AEB4F4" }}
+          >
+            <MaterialIcon name="settings" size={20} />
+          </Flex>
+          <Text fontFamily="heading" fontSize="18px" fontWeight="600">
+            Core Settings
+          </Text>
+          {version && (
+            <Box
+              px={2.5}
+              py="2px"
+              borderRadius="full"
+              fontSize="11px"
+              fontWeight="700"
+              fontFamily="mono"
+              bg="#EEF1FF"
+              color="#4338CA"
+              _dark={{ bg: "#2B3052", color: "#AEB4F4" }}
+            >
+              Xray v{version}
+            </Box>
+          )}
+          {isDirty && (
+            <Box
+              px={2.5}
+              py="2px"
+              borderRadius="full"
+              fontSize="11px"
+              fontWeight="700"
+              bg="#FFEDD5"
+              color="#C2410C"
+              _dark={{ bg: "#BB5A00", color: "#FFFFFF" }}
+            >
+              Belum disimpan
+            </Box>
+          )}
+        </HStack>
+
+        <HStack spacing={2.5} flexWrap="wrap">
+          {/* Segmented Tab Switcher */}
+          <HStack
+            spacing={1}
+            p="3px"
+            borderRadius="10px"
+            bg="#EEF1F8"
+            border="1px solid #D5DAE6"
+            _dark={{ bg: "#12151E", borderColor: "#32384A" }}
+          >
+            {(
+              [
+                { id: "overview", label: "Overview" },
+                { id: "xray", label: "Xray Config" },
+                { id: "logs", label: "Live Logs" },
+              ] as const
+            ).map((item) => (
+              <Button
+                key={item.id}
+                size="sm"
+                h="30px"
+                px={3}
+                fontSize="12.5px"
+                fontWeight="600"
+                borderRadius="7px"
+                bg={tab === item.id ? "#5865F2" : "transparent"}
+                color={tab === item.id ? "#FFFFFF" : "#4A5065"}
+                _hover={{
+                  bg: tab === item.id ? "#4752C4" : "rgba(88,101,242,0.1)",
+                }}
+                _dark={{
+                  bg: tab === item.id ? "#5865F2" : "transparent",
+                  color: tab === item.id ? "#FFFFFF" : "#A6AEC4",
+                  _hover: {
+                    bg: tab === item.id ? "#4752C4" : "rgba(255,255,255,0.06)",
+                  },
+                }}
+                onClick={() => setTab(item.id)}
+              >
+                {item.label}
+              </Button>
+            ))}
           </HStack>
-        </PagePanelHeader>
-<CoreSettingModalContent onClose={onClose} />
-      </PagePanel>
+
+          <Button
+            {...secondaryBtnProps}
+            h="36px"
+            px={3.5}
+            fontSize="13px"
+            leftIcon={<MaterialIcon name="restart_alt" size={16} />}
+            isLoading={restarting}
+            onClick={restart}
+          >
+            Restart Xray
+          </Button>
+
+          <Button
+            {...refreshBtnProps}
+            leftIcon={<MaterialIcon name="refresh" size={16} />}
+            isLoading={overviewLoading}
+            onClick={handleRefresh}
+          >
+            Refresh
+          </Button>
+        </HStack>
+      </Flex>
+
+      <PagePanelBody px={6} py={5}>
+        {tab === "overview" ? (
+          <VStack align="stretch" spacing={4}>
+            {overviewLoading && !overview.system ? (
+              <Flex justify="center" py={12}>
+                <Spinner />
+              </Flex>
+            ) : (
+              <>
+                <SimpleGrid columns={{ base: 1, md: 2, xl: 4 }} spacing={3}>
+                  <ServiceCard
+                    icon="hub"
+                    label="Xray Core"
+                    online={Boolean(overview.xray?.online)}
+                    line1={`Versi ${overview.xray?.version || version || "-"}`}
+                    line2={`${reachableInbounds}/${xrayInbounds.length} inbound aktif`}
+                  />
+                  <ServiceCard
+                    icon="terminal"
+                    label="SSH Service"
+                    online={Boolean(overview.ssh?.online)}
+                    line1={`Uptime ${formatUptime(overview.ssh?.uptime_seconds)}`}
+                    line2={`${overview.ssh?.sessions?.total || 0} sesi online`}
+                  />
+                  <ServiceCard
+                    icon="dashboard"
+                    label="Bvpn Panel"
+                    online={Boolean(overview.system)}
+                    line1={`Versi ${overview.system?.version || "-"}`}
+                    line2={`${overview.system?.total_user || 0} total user`}
+                  />
+                  <ServiceCard
+                    icon="language"
+                    label="Nginx & SSL"
+                    online={Boolean(overview.domain?.nginx_available)}
+                    statusText={overview.domain?.nginx_available ? "Online" : "Offline"}
+                    line1="Port 80 / 443"
+                    line2="Reverse Proxy + Certbot"
+                  />
+                </SimpleGrid>
+
+                {/* Resource & Quick Links Card */}
+                {overview.system && (
+                  <Box {...cardProps} p={5}>
+                    <Flex
+                      justify="space-between"
+                      align={{ base: "stretch", md: "center" }}
+                      direction={{ base: "column", md: "row" }}
+                      gap={4}
+                    >
+                      <SimpleGrid columns={{ base: 1, sm: 3 }} spacing={4} flex="1">
+                        <Box {...innerCardProps} p={3.5}>
+                          <Text
+                            fontSize="11px"
+                            fontWeight="700"
+                            textTransform="uppercase"
+                            color="#687086"
+                            _dark={{ color: "#8E95A9" }}
+                          >
+                            CPU Usage
+                          </Text>
+                          <HStack spacing={2} align="baseline" mt={1}>
+                            <Text fontSize="16px" fontWeight="700">
+                              {overview.system.cpu_usage ?? 0}%
+                            </Text>
+                            <Text fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }}>
+                              {overview.system.cpu_cores || "-"} core
+                            </Text>
+                          </HStack>
+                        </Box>
+
+                        <Box {...innerCardProps} p={3.5}>
+                          <Text
+                            fontSize="11px"
+                            fontWeight="700"
+                            textTransform="uppercase"
+                            color="#687086"
+                            _dark={{ color: "#8E95A9" }}
+                          >
+                            RAM Usage
+                          </Text>
+                          <HStack spacing={2} align="baseline" mt={1}>
+                            <Text fontSize="16px" fontWeight="700">
+                              {memPercent}%
+                            </Text>
+                            <Text fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }}>
+                              {formatBytes(overview.system.mem_used || 0)} /{" "}
+                              {formatBytes(overview.system.mem_total || 0)}
+                            </Text>
+                          </HStack>
+                        </Box>
+
+                        <Box {...innerCardProps} p={3.5}>
+                          <Text
+                            fontSize="11px"
+                            fontWeight="700"
+                            textTransform="uppercase"
+                            color="#687086"
+                            _dark={{ color: "#8E95A9" }}
+                          >
+                            Backup Config Xray
+                          </Text>
+                          <HStack spacing={2} align="baseline" mt={1}>
+                            <Text fontSize="16px" fontWeight="700">
+                              {backups.length}
+                            </Text>
+                            <Text fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }}>
+                              titik rollback tersedia
+                            </Text>
+                          </HStack>
+                        </Box>
+                      </SimpleGrid>
+
+                      <HStack spacing={2} flexShrink={0}>
+                        <Button
+                          {...secondaryBtnProps}
+                          leftIcon={<MaterialIcon name="code" size={16} />}
+                          onClick={() => setTab("xray")}
+                        >
+                          Edit Xray Config
+                        </Button>
+                        <Button
+                          {...secondaryBtnProps}
+                          leftIcon={<MaterialIcon name="article" size={16} />}
+                          onClick={() => setTab("logs")}
+                        >
+                          Buka Live Logs
+                        </Button>
+                      </HStack>
+                    </Flex>
+                  </Box>
+                )}
+              </>
+            )}
+          </VStack>
+        ) : tab === "xray" ? (
+          <VStack align="stretch" spacing={4}>
+            {/* Editor Toolbar */}
+            <Flex
+              {...cardProps}
+              px={5}
+              py={3.5}
+              justify="space-between"
+              align={{ base: "stretch", md: "center" }}
+              direction={{ base: "column", md: "row" }}
+              gap={3}
+            >
+              <Box>
+                <HStack spacing={2} flexWrap="wrap">
+                  <Text fontSize="14px" fontWeight="700">
+                    Konfigurasi Xray Core (JSON)
+                  </Text>
+                  {validation && (
+                    <Box
+                      px={2.5}
+                      py="2px"
+                      borderRadius="6px"
+                      fontSize="11.5px"
+                      fontWeight="600"
+                      bg={validation.ok ? "#DCFCE7" : "#FEE2E2"}
+                      color={validation.ok ? "#15803D" : "#B91C1C"}
+                      _dark={{
+                        bg: validation.ok ? "#005236" : "#93000A",
+                        color: validation.ok ? "#6FFBBE" : "#FFDAD6",
+                      }}
+                    >
+                      {validation.text}
+                    </Box>
+                  )}
+                </HStack>
+                <Text fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }} mt={0.5}>
+                  Validasi JSON terlebih dahulu sebelum menyimpan agar Xray Core tetap berjalan lancar.
+                </Text>
+              </Box>
+
+              <HStack spacing={2} flexShrink={0} flexWrap="wrap">
+                <IconButton
+                  {...secondaryBtnProps}
+                  w="34px"
+                  px={0}
+                  aria-label="Layar penuh"
+                  icon={
+                    <MaterialIcon
+                      name={isFullScreen ? "fullscreen_exit" : "fullscreen"}
+                      size={18}
+                    />
+                  }
+                  onClick={toggleFullScreen}
+                />
+                <Button
+                  {...secondaryBtnProps}
+                  isLoading={validating}
+                  onClick={validate}
+                >
+                  Validasi
+                </Button>
+                <Button
+                  h="34px"
+                  px={4}
+                  fontSize="12.5px"
+                  fontWeight="600"
+                  borderRadius="8px"
+                  bg="#5865F2"
+                  color="#FFFFFF"
+                  _hover={{ bg: "#4752C4" }}
+                  _active={{ bg: "#3C45A5" }}
+                  isDisabled={isLoading || isPostLoading || !isDirty}
+                  isLoading={isPostLoading}
+                  onClick={save}
+                >
+                  Simpan & Terapkan
+                </Button>
+              </HStack>
+            </Flex>
+
+            {/* JSON Editor Box */}
+            <Box
+              {...cardProps}
+              p={2}
+              overflow="hidden"
+              position="relative"
+              ref={editorRef}
+              height="480px"
+            >
+              <JsonEditor
+                json={config}
+                onChange={(value) => {
+                  setEditorValue(value);
+                  setValidation(null);
+                }}
+              />
+            </Box>
+
+            {/* Rollback Card */}
+            <Flex
+              {...cardProps}
+              px={5}
+              py={4}
+              justify="space-between"
+              align={{ base: "stretch", md: "flex-end" }}
+              direction={{ base: "column", md: "row" }}
+              gap={3}
+            >
+              <Box flex="1" minW="240px">
+                <Text
+                  fontSize="11px"
+                  fontWeight="700"
+                  letterSpacing="0.04em"
+                  textTransform="uppercase"
+                  color="#687086"
+                  _dark={{ color: "#9AA3B8" }}
+                  mb={1.5}
+                >
+                  Rollback Backup Konfigurasi Xray
+                </Text>
+                <Select
+                  {...selectProps}
+                  value={selectedBackup}
+                  onChange={(event) => setSelectedBackup(event.target.value)}
+                  placeholder={backups.length ? undefined : "Belum ada backup konfigurasi"}
+                >
+                  {backups.map((backup) => (
+                    <option key={backup.name} value={backup.name}>
+                      {backup.name} · {new Date(backup.created_at).toLocaleString("id-ID")}
+                    </option>
+                  ))}
+                </Select>
+              </Box>
+              <Button
+                {...secondaryBtnProps}
+                h="36px"
+                px={4}
+                leftIcon={<MaterialIcon name="history" size={16} />}
+                onClick={rollback}
+                isDisabled={!selectedBackup}
+                isLoading={rollingBack}
+              >
+                Rollback
+              </Button>
+            </Flex>
+          </VStack>
+        ) : (
+          <VStack align="stretch" spacing={3.5}>
+            {/* Logs Filter & Actions Bar */}
+            <Box {...cardProps} p={4}>
+              <Flex
+                justify="space-between"
+                align={{ base: "stretch", lg: "center" }}
+                direction={{ base: "column", lg: "row" }}
+                gap={3}
+              >
+                {/* Source Filter Pills */}
+                <HStack
+                  spacing={1}
+                  p="3px"
+                  borderRadius="8px"
+                  bg="#EEF1F8"
+                  border="1px solid #D5DAE6"
+                  _dark={{ bg: "#12151E", borderColor: "#282D3D" }}
+                  flexWrap="wrap"
+                >
+                  {(
+                    [
+                      { id: "all", label: "Semua" },
+                      { id: "xray", label: "Xray" },
+                      { id: "ssh", label: "SSH" },
+                      { id: "panel", label: "Panel" },
+                      { id: "nginx", label: "Nginx" },
+                    ] as const
+                  ).map((src) => (
+                    <Button
+                      key={src.id}
+                      size="xs"
+                      h="28px"
+                      px={2.5}
+                      fontSize="12px"
+                      fontWeight="600"
+                      borderRadius="6px"
+                      bg={logSource === src.id ? "#5865F2" : "transparent"}
+                      color={logSource === src.id ? "#FFFFFF" : "#4A5065"}
+                      _hover={{
+                        bg: logSource === src.id ? "#4752C4" : "rgba(88,101,242,0.1)",
+                      }}
+                      _dark={{
+                        bg: logSource === src.id ? "#5865F2" : "transparent",
+                        color: logSource === src.id ? "#FFFFFF" : "#A6AEC4",
+                        _hover: {
+                          bg: logSource === src.id ? "#4752C4" : "rgba(255,255,255,0.06)",
+                        },
+                      }}
+                      onClick={() => setLogSource(src.id)}
+                    >
+                      {src.label}
+                    </Button>
+                  ))}
+                </HStack>
+
+                <HStack spacing={2} flex="1" justify="flex-end" flexWrap="wrap">
+                  <Input
+                    {...inputProps}
+                    maxW={{ base: "full", md: "260px" }}
+                    placeholder="Cari baris log..."
+                    value={logSearch}
+                    onChange={(event) => setLogSearch(event.target.value)}
+                  />
+                  <Button
+                    {...secondaryBtnProps}
+                    leftIcon={
+                      <MaterialIcon
+                        name={logsPaused ? "play_arrow" : "pause"}
+                        size={16}
+                      />
+                    }
+                    onClick={() => setLogsPaused((value) => !value)}
+                  >
+                    {logsPaused ? "Lanjut" : "Jeda"}
+                  </Button>
+                  <Button
+                    {...secondaryBtnProps}
+                    leftIcon={<MaterialIcon name="delete_sweep" size={16} />}
+                    onClick={clearLogs}
+                  >
+                    Bersihkan
+                  </Button>
+                  <Button
+                    {...secondaryBtnProps}
+                    leftIcon={<MaterialIcon name="download" size={16} />}
+                    onClick={downloadLogs}
+                    isDisabled={!visibleLogs.length}
+                  >
+                    Unduh
+                  </Button>
+                </HStack>
+              </Flex>
+
+              <Flex justify="space-between" align="center" mt={3} flexWrap="wrap" gap={2}>
+                <Checkbox
+                  size="sm"
+                  colorScheme="primary"
+                  isChecked={autoScroll}
+                  onChange={(event) => setAutoScroll(event.target.checked)}
+                >
+                  <Text fontSize="12.5px" color="#687086" _dark={{ color: "#9AA3B8" }}>
+                    Auto-scroll ke baris terbaru
+                  </Text>
+                </Checkbox>
+
+                <HStack spacing={2} fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }}>
+                  <Box
+                    w="7px"
+                    h="7px"
+                    borderRadius="full"
+                    bg={logsPaused ? "#F59E0B" : "#22C55E"}
+                  />
+                  <Text>
+                    {visibleLogs.length} baris
+                    {logsUpdatedAt
+                      ? ` · diperbarui ${logsUpdatedAt.toLocaleTimeString("id-ID")}`
+                      : ""}
+                    {logsPaused ? " · dijeda" : " · live"}
+                  </Text>
+                </HStack>
+              </Flex>
+            </Box>
+
+            {/* Terminal Console */}
+            <Box
+              border="1px solid #D5DAE6"
+              bg="#10131C"
+              _dark={{ borderColor: "#282D3D", bg: "#0D1017" }}
+              borderRadius="12px"
+              height="480px"
+              p={4}
+              overflowY="auto"
+              ref={logsDiv}
+            >
+              {visibleLogs.length ? (
+                visibleLogs.map((message, index) => {
+                  const tagEnd = message.indexOf("]");
+                  const tag = tagEnd > 0 ? message.slice(0, tagEnd + 1) : "";
+                  const rest = tagEnd > 0 ? message.slice(tagEnd + 1) : message;
+                  return (
+                    <Text
+                      fontSize="12px"
+                      fontFamily="mono"
+                      lineHeight="1.55"
+                      color="#D4D8E8"
+                      key={`${index}-${message.slice(0, 32)}`}
+                      whiteSpace="pre-wrap"
+                      wordBreak="break-word"
+                    >
+                      {tag && (
+                        <Box as="span" color={logTagColor(message)} fontWeight="700">
+                          {tag}
+                        </Box>
+                      )}
+                      {rest}
+                    </Text>
+                  );
+                })
+              ) : (
+                <Flex justify="center" align="center" h="full" color="#687086">
+                  <Text fontSize="13px">Belum ada baris log untuk ditampilkan.</Text>
+                </Flex>
+              )}
+            </Box>
+          </VStack>
+        )}
+      </PagePanelBody>
+    </PagePanel>
   );
 };
