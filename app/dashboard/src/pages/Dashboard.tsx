@@ -1,4 +1,4 @@
-import { Box, Flex } from "@chakra-ui/react";
+import { Flex } from "@chakra-ui/react";
 import { BackupDialog } from "components/BackupDialog";
 import { CoreSettingsModal } from "components/CoreSettingsModal";
 import { DeleteUserModal } from "components/DeleteUserModal";
@@ -14,35 +14,77 @@ import { ResetAllUsageModal } from "components/ResetAllUsageModal";
 import { ResetUserUsageModal } from "components/ResetUserUsageModal";
 import { RevokeSubscriptionModal } from "components/RevokeSubscriptionModal";
 import { SSHServerDialog, XrayServerDialog } from "components/ServerDialogs";
+import { Sidebar } from "components/Sidebar";
 import { TelegramDialog } from "components/TelegramDialog";
 import { UserDialog } from "components/UserDialog";
 import { UsersTable } from "components/UsersTable";
 import { fetchInbounds, useDashboard } from "contexts/DashboardContext";
-import { FC, useEffect } from "react";
+import { FC, useEffect, useState } from "react";
 import { Statistics } from "../components/Statistics";
 
+const SIDEBAR_STORAGE_KEY = "bvpn-sidebar-collapsed";
+
 export const Dashboard: FC = () => {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   useEffect(() => {
     useDashboard.getState().refetchUsers();
     fetchInbounds();
   }, []);
 
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
   return (
     <Flex
-      direction="column"
       minH="100vh"
-      maxW="1280px"
-      mx="auto"
-      px={{ base: 4, md: 6 }}
-      py={6}
-      gap={6}
+      w="full"
+      bg="#F4F6FB"
+      _dark={{ bg: "#0D111A" }}
     >
-      <Header />
-      <Flex as="main" flex="1" direction="column" gap={5}>
-        <Statistics />
-        <Filters />
-        <UsersTable />
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebarCollapsed}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
+
+      <Flex direction="column" flex="1" minW={0} minH="100vh">
+        <Header onOpenMobileMenu={() => setMobileMenuOpen(true)} />
+
+        <Flex
+          as="main"
+          flex="1"
+          direction="column"
+          w="full"
+          px={{ base: 4, lg: 6 }}
+          py={5}
+          gap={5}
+        >
+          <Statistics />
+          <Filters />
+          <UsersTable />
+        </Flex>
+
+        <Footer />
       </Flex>
+
       <UserDialog />
       <DeleteUserModal />
       <QRCodeDialog />
@@ -58,7 +100,6 @@ export const Dashboard: FC = () => {
       <BackupDialog />
       <TelegramDialog />
       <CoreSettingsModal />
-      <Footer />
     </Flex>
   );
 };
