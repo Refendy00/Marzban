@@ -38,6 +38,7 @@
   "header.xrayServer": "Xray Server",
   "header.domain": "Domain",
   "header.backup": "Backup",
+  "header.telegram": "Telegram",
   "hostsDialog.addHost": "Add host",
   "hostsDialog.advancedOptions": "Advanced options",
   "hostsDialog.allowinsecure": "Allow Insecure",

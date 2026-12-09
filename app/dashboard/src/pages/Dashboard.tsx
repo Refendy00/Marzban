@@ -14,6 +14,7 @@ import { ResetAllUsageModal } from "components/ResetAllUsageModal";
 import { ResetUserUsageModal } from "components/ResetUserUsageModal";
 import { RevokeSubscriptionModal } from "components/RevokeSubscriptionModal";
 import { SSHServerDialog, XrayServerDialog } from "components/ServerDialogs";
+import { TelegramDialog } from "components/TelegramDialog";
 import { UserDialog } from "components/UserDialog";
 import { UsersTable } from "components/UsersTable";
 import { fetchInbounds, useDashboard } from "contexts/DashboardContext";
@@ -55,6 +56,7 @@ export const Dashboard: FC = () => {
       <XrayServerDialog />
       <DomainDialog />
       <BackupDialog />
+      <TelegramDialog />
       <CoreSettingsModal />
       <Footer />
     </Flex>

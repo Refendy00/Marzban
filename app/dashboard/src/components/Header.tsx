@@ -85,6 +85,7 @@ export const Header: FC<HeaderProps> = () => {
     onShowingXrayServer,
     onShowingDomain,
     onShowingBackup,
+    onShowingTelegram,
   } = useDashboard();
   const { t } = useTranslation();
   const { colorMode, toggleColorMode } = useColorMode();
@@ -281,6 +282,17 @@ export const Header: FC<HeaderProps> = () => {
                     </Box>
                     <Text fontSize="15px" fontWeight="600" lineHeight="22px">
                       {t("header.backup")}
+                    </Text>
+                  </Box>
+                  <Box
+                    {...navItemProps}
+                    onClick={() => handleAction(() => onShowingTelegram(true))}
+                  >
+                    <Box color="#4F46E5" _dark={{ color: "#BEC2FF" }} display="flex">
+                      <MaterialIcon name="send" size={22} />
+                    </Box>
+                    <Text fontSize="15px" fontWeight="600" lineHeight="22px">
+                      {t("header.telegram")}
                     </Text>
                   </Box>
                 </VStack>
