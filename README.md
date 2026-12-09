@@ -27,11 +27,10 @@ Internet :80/:443
         `-- Xray WebSocket inbounds
 
 Raw SSH :143 -> Bvpn SSH service
-SlowDNS UDP :53 -> DNSTT :5300 -> raw SSH :143
 ```
 
 The panel and Xray run in one Docker container. Nginx, Certbot, the restricted
-Nginx helper, the Go SSH service, and SlowDNS run on the host because they need
+Nginx helper and the Go SSH service run on the host because they need
 direct access to public ports, UDP, certificates, and firewall/NAT rules.
 
 Runtime state is stored under `/var/lib/bvpn`, including the SQLite database,
