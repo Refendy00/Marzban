@@ -562,9 +562,6 @@ export const SSHServerDialog: FC = () => {
     ["Internal API", data?.listeners.internal_api],
   ].filter(([, value]) => value);
 
-  const startedTime = formatTimeOnly(data?.started_at);
-  const startedDate = formatDateOnly(data?.started_at);
-
   return (
     <PagePanel isOpen={isShowingSSHServer}>
       <ModalTopHeader
@@ -613,35 +610,57 @@ export const SSHServerDialog: FC = () => {
               </Alert>
             )}
 
-            {/* Compact Short 4-Card Status Strip */}
+            {/* Compact Short 4-Card Status Strip (identical height to Xray Server) */}
             <SimpleGrid columns={{ base: 2, lg: 4 }} spacing={3}>
               <CompactStatCard
                 icon={data?.online ? "check_circle" : "error"}
                 tone={data?.online ? "success" : "error"}
                 label="Status"
                 value={data?.online ? "Online" : "Offline"}
-                subtext={startedTime ? `Sejak ${startedTime}` : undefined}
               />
               <CompactStatCard
                 icon="schedule"
                 tone="primary"
                 label="Uptime"
                 value={formatDuration(data?.uptime_seconds || 0)}
-                subtext={startedDate}
               />
               <CompactStatCard
                 icon="group"
                 tone="primary"
                 label="Sesi Online"
-                value={data?.sessions.total || 0}
-                subtext={`${data?.sessions.users.length || 0} user aktif`}
+                value={
+                  <HStack spacing={1.5} align="baseline">
+                    <Text as="span">{data?.sessions.total || 0}</Text>
+                    <Text
+                      as="span"
+                      fontSize="12px"
+                      fontWeight="400"
+                      color="#687086"
+                      _dark={{ color: "#8F8FA0" }}
+                    >
+                      {data?.sessions.users.length || 0} user aktif
+                    </Text>
+                  </HStack>
+                }
               />
               <CompactStatCard
                 icon="timer"
                 tone="neutral"
                 label="Cooldown"
-                value={data?.cooldown?.count || 0}
-                subtext="Batas IP"
+                value={
+                  <HStack spacing={1.5} align="baseline">
+                    <Text as="span">{data?.cooldown?.count || 0}</Text>
+                    <Text
+                      as="span"
+                      fontSize="12px"
+                      fontWeight="400"
+                      color="#687086"
+                      _dark={{ color: "#8F8FA0" }}
+                    >
+                      batas IP
+                    </Text>
+                  </HStack>
+                }
               />
             </SimpleGrid>
 
