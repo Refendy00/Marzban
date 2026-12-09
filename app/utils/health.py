@@ -62,8 +62,9 @@ def _process_status(name: str, process: Optional[psutil.Process], version: str =
             }
         )
         try:
-            result["connections"] = len(process.net_connections(kind="inet"))
-        except (psutil.AccessDenied, psutil.NoSuchProcess):
+            connections = getattr(process, "net_connections", None) or process.connections
+            result["connections"] = len(connections(kind="inet"))
+        except Exception:
             pass
     except (psutil.NoSuchProcess, psutil.AccessDenied):
         pass
