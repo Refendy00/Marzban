@@ -226,6 +226,20 @@ const statusStyle = (status: DomainCertificate["certificate_status"]) => {
   };
 };
 
+const calcValidityPercent = (item: DomainCertificate): number => {
+  if (item.days_remaining === null || item.days_remaining === undefined) return 0;
+  if (item.days_remaining <= 0) return 0;
+  if (item.not_before && item.not_after) {
+    const start = new Date(item.not_before).getTime();
+    const end = new Date(item.not_after).getTime();
+    const totalDays = (end - start) / (1000 * 60 * 60 * 24);
+    if (!Number.isNaN(totalDays) && totalDays > 0) {
+      return Math.max(0, Math.min(100, Math.round((item.days_remaining / totalDays) * 100)));
+    }
+  }
+  return Math.max(0, Math.min(100, Math.round((item.days_remaining / 90) * 100)));
+};
+
 const DnsBadge: FC<{ ips?: string[] }> = ({ ips }) => {
   const hasIps = Boolean(ips && ips.length > 0);
   return (
@@ -1089,178 +1103,407 @@ export const DomainDialog: FC = () => {
               </Alert>
             )}
             {loading && !data ? (
-              <Flex justify="center" py={10}>
+              <Flex justify="center" py={12}>
                 <Spinner />
               </Flex>
             ) : data ? (
               <>
+                {/* 3 Uniform Stat Cards matching SSH & Xray Server */}
                 <SimpleGrid columns={{ base: 1, md: 3 }} spacing={3}>
-                  <Box {...cardProps} p={4}>
-                    <Text fontSize="11px" fontWeight="700" textTransform="uppercase" color="#687086">
-                      Total domain
-                    </Text>
-                    <Text fontSize="22px" fontWeight="700">
-                      {data.domains.length}
-                    </Text>
-                    <Text fontSize="12px" color="#687086">
-                      {dueCount} masuk masa renew
-                    </Text>
-                  </Box>
-                  <Box {...cardProps} p={4}>
-                    <Text fontSize="11px" fontWeight="700" textTransform="uppercase" color="#687086">
-                      Certificate manager
-                    </Text>
-                    <Text fontSize="16px" fontWeight="700">
-                      {data.certificate_manager.provider}{" "}
-                      {data.certificate_manager.available ? "aktif" : "tidak terhubung"}
-                    </Text>
-                    <Text fontSize="12px" color="#687086" noOfLines={2}>
-                      {data.certificate_manager.error ||
-                        "Renew diproses melalui Nginx + Certbot di host"}
-                    </Text>
-                  </Box>
-                  <Box {...cardProps} p={4}>
-                    <Flex justify="space-between" align="center" gap={3}>
-                      <Box>
-                        <Text fontSize="11px" fontWeight="700" textTransform="uppercase" color="#687086">
-                          Auto renew
-                        </Text>
-                        <Text fontSize="16px" fontWeight="700">
-                          Setiap bulan
-                        </Text>
-                      </Box>
-                      <Switch
-                        colorScheme="primary"
-                        isChecked={data.auto_renew}
-                        isDisabled={savingAuto}
-                        onChange={(event) =>
-                          setAutoRenew(event.target.checked)
-                        }
-                      />
+                  <Flex {...cardProps} px={4} py={3.5} align="center" gap={3.5}>
+                    <Flex
+                      w="38px"
+                      h="38px"
+                      borderRadius="10px"
+                      align="center"
+                      justify="center"
+                      flexShrink={0}
+                      bg={dueCount > 0 ? "#FFEDD5" : "#DCFCE7"}
+                      color={dueCount > 0 ? "#C2410C" : "#15803D"}
+                      _dark={{
+                        bg: dueCount > 0 ? "rgba(187,90,0,0.35)" : "#005236",
+                        color: dueCount > 0 ? "#FDBA74" : "#6FFBBE",
+                      }}
+                    >
+                      <MaterialIcon name="verified_user" size={20} />
                     </Flex>
-                    <Text fontSize="12px" color="#687086">
-                      Berikutnya {formatDate(data.next_auto_check_at)} UTC
-                    </Text>
-                  </Box>
+                    <Box minW={0}>
+                      <Text
+                        fontSize="11px"
+                        fontWeight="700"
+                        letterSpacing="0.04em"
+                        textTransform="uppercase"
+                        color="#687086"
+                        _dark={{ color: "#8E95A9" }}
+                      >
+                        Total Domain
+                      </Text>
+                      <HStack spacing={2} align="baseline" mt={0.5}>
+                        <Text fontSize="16px" fontWeight="700" lineHeight="1.2">
+                          {data.domains.length}
+                        </Text>
+                        <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }} isTruncated>
+                          {dueCount > 0 ? `${dueCount} perlu renew` : "semua aman"}
+                        </Text>
+                      </HStack>
+                    </Box>
+                  </Flex>
+
+                  <Flex {...cardProps} px={4} py={3.5} align="center" gap={3.5}>
+                    <Flex
+                      w="38px"
+                      h="38px"
+                      borderRadius="10px"
+                      align="center"
+                      justify="center"
+                      flexShrink={0}
+                      bg={data.certificate_manager.available ? "#DCFCE7" : "#FEE2E2"}
+                      color={data.certificate_manager.available ? "#15803D" : "#B91C1C"}
+                      _dark={{
+                        bg: data.certificate_manager.available ? "#005236" : "#93000A",
+                        color: data.certificate_manager.available ? "#6FFBBE" : "#FFDAD6",
+                      }}
+                    >
+                      <MaterialIcon name="security" size={20} />
+                    </Flex>
+                    <Box minW={0}>
+                      <Text
+                        fontSize="11px"
+                        fontWeight="700"
+                        letterSpacing="0.04em"
+                        textTransform="uppercase"
+                        color="#687086"
+                        _dark={{ color: "#8E95A9" }}
+                      >
+                        Certificate Manager
+                      </Text>
+                      <HStack spacing={2} align="baseline" mt={0.5}>
+                        <Text fontSize="16px" fontWeight="700" lineHeight="1.2" isTruncated>
+                          {data.certificate_manager.provider}
+                        </Text>
+                        <Text
+                          fontSize="12.5px"
+                          fontWeight="600"
+                          color={data.certificate_manager.available ? "#15803D" : "#B91C1C"}
+                          _dark={{
+                            color: data.certificate_manager.available ? "#6FFBBE" : "#FFDAD6",
+                          }}
+                        >
+                          {data.certificate_manager.available ? "Aktif" : "Offline"}
+                        </Text>
+                      </HStack>
+                    </Box>
+                  </Flex>
+
+                  <Flex {...cardProps} px={4} py={3.5} align="center" justify="space-between" gap={3}>
+                    <Flex align="center" gap={3.5} minW={0}>
+                      <Flex
+                        w="38px"
+                        h="38px"
+                        borderRadius="10px"
+                        align="center"
+                        justify="center"
+                        flexShrink={0}
+                        bg="#EEF1FF"
+                        color="#4338CA"
+                        _dark={{ bg: "#3F447D", color: "#AEB4F4" }}
+                      >
+                        <MaterialIcon name="autorenew" size={20} />
+                      </Flex>
+                      <Box minW={0}>
+                        <Text
+                          fontSize="11px"
+                          fontWeight="700"
+                          letterSpacing="0.04em"
+                          textTransform="uppercase"
+                          color="#687086"
+                          _dark={{ color: "#8E95A9" }}
+                        >
+                          Auto Renew
+                        </Text>
+                        <HStack spacing={2} align="baseline" mt={0.5}>
+                          <Text fontSize="16px" fontWeight="700" lineHeight="1.2">
+                            {data.auto_renew ? "Aktif" : "Nonaktif"}
+                          </Text>
+                          <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }} isTruncated>
+                            tiap bulan
+                          </Text>
+                        </HStack>
+                      </Box>
+                    </Flex>
+                    <Switch
+                      colorScheme="primary"
+                      isChecked={data.auto_renew}
+                      isDisabled={savingAuto}
+                      onChange={(event) => setAutoRenew(event.target.checked)}
+                    />
+                  </Flex>
                 </SimpleGrid>
 
+                {data.certificate_manager.error && (
+                  <Flex
+                    px={4}
+                    py={3}
+                    borderRadius="10px"
+                    align="center"
+                    gap={2.5}
+                    bg="#FEE2E2"
+                    border="1px solid #FCA5A5"
+                    color="#991B1B"
+                    _dark={{
+                      bg: "rgba(147, 0, 10, 0.25)",
+                      borderColor: "rgba(255, 218, 214, 0.25)",
+                      color: "#FFDAD6",
+                    }}
+                  >
+                    <MaterialIcon name="error" size={18} />
+                    <Text fontSize="13px">{data.certificate_manager.error}</Text>
+                  </Flex>
+                )}
+
+                {/* Compact Renew Bar */}
                 <Flex
                   {...cardProps}
-                  p={4}
+                  px={5}
+                  py={3.5}
                   justify="space-between"
                   align={{ base: "stretch", md: "center" }}
                   direction={{ base: "column", md: "row" }}
                   gap={3}
                 >
-                  <Box>
-                    <Text fontWeight="700">Renew certificate</Text>
-                    <Text fontSize="13px" color="#687086">
-                      Hanya domain dengan sisa {data.renew_before_days} hari
-                      atau kurang yang di-renew. Pemeriksaan terakhir:{" "}
-                      {formatDate(data.last_check_at)}.
+                  <Box minW={0}>
+                    <Text fontSize="13.5px" fontWeight="700">
+                      Pembaruan Sertifikat SSL
+                    </Text>
+                    <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }} mt={0.5}>
+                      Otomatis melewati domain yang masih aman (hanya renew sisa ≤ {data.renew_before_days} hari).
+                      {" · "}Cek terakhir: {formatDate(data.last_check_at)}
+                      {data.auto_renew && data.next_auto_check_at
+                        ? ` · Auto-cek berikutnya: ${formatDate(data.next_auto_check_at)} UTC`
+                        : ""}
                     </Text>
                     {data.last_result && (
-                      <Text fontSize="12px" color="#687086" mt={1}>
+                      <Text fontSize="12px" color="#687086" _dark={{ color: "#7D859B" }} mt={0.5}>
                         Hasil terakhir: {data.last_result}
                       </Text>
                     )}
                   </Box>
-                  <HStack spacing={2}>
-                    <Button
-                      {...secondaryBtnProps}
-                      isLoading={loading}
-                      onClick={load}
-                    >
-                      Periksa
-                    </Button>
-                    <Button
-                      {...buttonProps}
-                      bg="#5865F2"
-                      color="#FFFFFF"
-                      _hover={{ bg: "#4752C4" }}
-                      isLoading={renewing === "all"}
-                      isDisabled={Boolean(renewing)}
-                      onClick={() => renew()}
-                    >
-                      Renew Semua
-                    </Button>
-                  </HStack>
+                  <Button
+                    {...buttonProps}
+                    flexShrink={0}
+                    bg="#5865F2"
+                    color="#FFFFFF"
+                    _hover={{ bg: "#4752C4" }}
+                    _active={{ bg: "#3C45A5" }}
+                    leftIcon={<MaterialIcon name="autorenew" size={16} />}
+                    isLoading={renewing === "all"}
+                    isDisabled={Boolean(renewing)}
+                    onClick={() => renew()}
+                  >
+                    Renew Semua
+                  </Button>
                 </Flex>
 
+                {/* Certificate Cards Grid */}
                 {data.domains.length === 0 ? (
-                  <Alert status="info" borderRadius="10px">
-                    <AlertIcon />
-                    Belum ada domain di Host Settings.
-                  </Alert>
+                  <Box {...cardProps} p={8} textAlign="center">
+                    <Text fontSize="14px" fontWeight="600" color="#687086" _dark={{ color: "#8E95A9" }}>
+                      Belum ada domain yang terdeteksi untuk pemeriksaan SSL.
+                    </Text>
+                  </Box>
                 ) : (
-                  data.domains.map((item) => {
-                    const status = statusStyle(item.certificate_status);
-                    return (
-                      <Box key={item.domain} {...cardProps} p={4}>
-                        <Flex
-                          justify="space-between"
-                          align={{ base: "stretch", md: "flex-start" }}
-                          direction={{ base: "column", md: "row" }}
-                          gap={3}
-                        >
-                          <Box minW={0}>
-                            <HStack spacing={2} flexWrap="wrap">
-                              <Text fontWeight="700" wordBreak="break-all">
-                                {item.domain}
-                              </Text>
-                              <Box
-                                as="span"
-                                px={2.5}
-                                py="2px"
-                                borderRadius="full"
-                                fontSize="11px"
-                                fontWeight="700"
-                                textTransform="uppercase"
-                                bg={status.bg}
-                                color={status.color}
-                                _dark={status._dark}
-                              >
-                                {status.label}
-                              </Box>
-                            </HStack>
-                            <Text fontSize="12px" color="#687086" mt={1}>
-                              {item.roles.join(", ")} ·{" "}
-                              {item.sources.join(" · ")}
-                            </Text>
-                            <Text fontSize="13px" mt={2}>
-                              {item.days_remaining === null ||
-                              item.days_remaining === undefined
-                                ? "Masa berlaku tidak terbaca"
-                                : item.days_remaining < 0
-                                ? `Kedaluwarsa ${Math.abs(
-                                    item.days_remaining
-                                  )} hari lalu`
-                                : `Sisa ${item.days_remaining} hari`}
-                              {" · "}berakhir {formatDate(item.not_after)}
-                            </Text>
-                            <Text fontSize="12px" color="#687086">
-                              Issuer: {item.issuer || "-"} · DNS:{" "}
-                              {item.dns_addresses.join(", ") || "tidak resolve"}
-                            </Text>
-                            {item.error && (
-                              <Text fontSize="12px" color="#B91C1C" mt={1}>
-                                {item.error}
-                              </Text>
-                            )}
-                          </Box>
-                          <Button
-                            {...secondaryBtnProps}
-                            flexShrink={0}
-                            isLoading={renewing === item.domain}
-                            isDisabled={Boolean(renewing)}
-                            onClick={() => renew(item.domain)}
+                  <SimpleGrid columns={{ base: 1, xl: 2 }} spacing={3}>
+                    {data.domains.map((item) => {
+                      const status = statusStyle(item.certificate_status);
+                      const pct = calcValidityPercent(item);
+                      const barColor =
+                        item.certificate_status === "valid"
+                          ? "#16A34A"
+                          : item.certificate_status === "expiring"
+                          ? "#F59E0B"
+                          : "#EF4444";
+                      const barColorDark =
+                        item.certificate_status === "valid"
+                          ? "#4ADE80"
+                          : item.certificate_status === "expiring"
+                          ? "#FBBF24"
+                          : "#F87171";
+
+                      return (
+                        <Box key={item.domain} {...cardProps} p={4}>
+                          {/* Card Header: Domain + Status + Renew */}
+                          <Flex
+                            justify="space-between"
+                            align="flex-start"
+                            gap={3}
+                            mb={2.5}
                           >
-                            Renew
-                          </Button>
-                        </Flex>
-                      </Box>
-                    );
-                  })
+                            <Box minW={0}>
+                              <HStack spacing={2} flexWrap="wrap">
+                                <Text
+                                  fontSize="14px"
+                                  fontWeight="700"
+                                  fontFamily="mono"
+                                  wordBreak="break-all"
+                                >
+                                  {item.domain}
+                                </Text>
+                                <Box
+                                  as="span"
+                                  px={2}
+                                  py="2px"
+                                  borderRadius="full"
+                                  fontSize="10.5px"
+                                  fontWeight="700"
+                                  textTransform="uppercase"
+                                  bg={status.bg}
+                                  color={status.color}
+                                  _dark={status._dark}
+                                >
+                                  {status.label}
+                                </Box>
+                              </HStack>
+
+                              <HStack spacing={1.5} mt={1.5} flexWrap="wrap">
+                                {item.roles.map((role) => (
+                                  <Box
+                                    key={role}
+                                    px={2}
+                                    py="1px"
+                                    borderRadius="5px"
+                                    fontSize="10.5px"
+                                    fontWeight="600"
+                                    bg="#EEF1FF"
+                                    color="#4338CA"
+                                    _dark={{
+                                      bg: "rgba(88,101,242,0.16)",
+                                      color: "#AEB4F4",
+                                    }}
+                                  >
+                                    {role}
+                                  </Box>
+                                ))}
+                                {item.sources.length > 0 && (
+                                  <Text
+                                    fontSize="11.5px"
+                                    color="#687086"
+                                    _dark={{ color: "#8E95A9" }}
+                                  >
+                                    {item.sources.join(" · ")}
+                                  </Text>
+                                )}
+                              </HStack>
+                            </Box>
+
+                            <Button
+                              {...secondaryBtnProps}
+                              h="30px"
+                              px={3}
+                              fontSize="12px"
+                              flexShrink={0}
+                              isLoading={renewing === item.domain}
+                              isDisabled={Boolean(renewing)}
+                              onClick={() => renew(item.domain)}
+                            >
+                              Renew
+                            </Button>
+                          </Flex>
+
+                          {/* Validity Bar */}
+                          <Box
+                            {...innerCardProps}
+                            px={3.5}
+                            py={2.5}
+                            mb={2.5}
+                          >
+                            <Flex
+                              justify="space-between"
+                              align="center"
+                              gap={2}
+                              mb={1.5}
+                              flexWrap="wrap"
+                            >
+                              <Text
+                                fontSize="12.5px"
+                                fontWeight="700"
+                                color={barColor}
+                                _dark={{ color: barColorDark }}
+                              >
+                                {item.days_remaining === null ||
+                                item.days_remaining === undefined
+                                  ? "Masa berlaku tidak terbaca"
+                                  : item.days_remaining < 0
+                                  ? `Kedaluwarsa ${Math.abs(item.days_remaining)} hari lalu`
+                                  : `Sisa ${item.days_remaining} hari`}
+                              </Text>
+                              <Text
+                                fontSize="11.5px"
+                                color="#687086"
+                                _dark={{ color: "#8E95A9" }}
+                              >
+                                Berakhir {formatDate(item.not_after)}
+                              </Text>
+                            </Flex>
+                            <Box
+                              w="100%"
+                              h="5px"
+                              borderRadius="full"
+                              overflow="hidden"
+                              bg="#E2E6F0"
+                              _dark={{ bg: "#232734" }}
+                            >
+                              <Box
+                                h="100%"
+                                w={`${pct}%`}
+                                borderRadius="full"
+                                bg={barColor}
+                                _dark={{ bg: barColorDark }}
+                                transition="width 250ms ease"
+                              />
+                            </Box>
+                          </Box>
+
+                          {/* Footer: Issuer + DNS */}
+                          <Flex
+                            justify="space-between"
+                            align="center"
+                            gap={2}
+                            flexWrap="wrap"
+                          >
+                            <Text
+                              fontSize="12px"
+                              color="#687086"
+                              _dark={{ color: "#8E95A9" }}
+                              isTruncated
+                            >
+                              Issuer: {item.issuer || "-"}
+                            </Text>
+                            <DnsBadge ips={item.dns_addresses} />
+                          </Flex>
+
+                          {item.error && (
+                            <Flex
+                              mt={2.5}
+                              px={3}
+                              py={2}
+                              borderRadius="8px"
+                              align="center"
+                              gap={2}
+                              bg="#FEE2E2"
+                              color="#991B1B"
+                              _dark={{
+                                bg: "rgba(147, 0, 10, 0.3)",
+                                color: "#FFDAD6",
+                              }}
+                            >
+                              <MaterialIcon name="error" size={15} />
+                              <Text fontSize="12px">{item.error}</Text>
+                            </Flex>
+                          )}
+                        </Box>
+                      );
+                    })}
+                  </SimpleGrid>
                 )}
               </>
             ) : null}
