@@ -4,6 +4,7 @@ import {
   AlertIcon,
   Box,
   Button,
+  Collapse,
   Flex,
   Grid,
   GridItem,
@@ -436,6 +437,7 @@ export const SSHServerDialog: FC = () => {
   const [savingBanner, setSavingBanner] = useState(false);
   const [kicking, setKicking] = useState("");
   const [unblocking, setUnblocking] = useState("");
+  const [expandedUser, setExpandedUser] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -662,29 +664,52 @@ export const SSHServerDialog: FC = () => {
                   </Flex>
 
                   {data?.sessions.users.length ? (
-                    <VStack align="stretch" spacing={2.5}>
+                    <VStack align="stretch" spacing={2}>
                       {data.sessions.users.map((user) => {
                         const maxIp = user.sessions[0]?.max_ip;
+                        const isOpen = expandedUser === user.username;
                         return (
                           <Box
                             key={user.username}
-                            p={3.5}
                             borderRadius="10px"
                             bg="#FFFFFF"
                             border="1px solid #D5DAE6"
                             _dark={{ bg: "#1B1F2A", borderColor: "#262C3D" }}
+                            overflow="hidden"
                           >
                             <Flex
+                              px={3.5}
+                              py={2.5}
                               justify="space-between"
                               align="center"
                               gap={2}
-                              wrap="wrap"
-                              pb={2}
-                              mb={2}
-                              borderBottom="1px solid #EEF1F8"
-                              _dark={{ borderColor: "#262C3D" }}
+                              cursor="pointer"
+                              transition="background 120ms ease-out"
+                              _hover={{ bg: "#F4F6FB" }}
+                              _dark={{ _hover: { bg: "#232836" } }}
+                              onClick={() =>
+                                setExpandedUser(isOpen ? null : user.username)
+                              }
                             >
-                              <HStack spacing={2.5} wrap="wrap">
+                              <HStack spacing={2.5} minW={0} wrap="wrap">
+                                <Box
+                                  display="inline-flex"
+                                  color="#687086"
+                                  _dark={{ color: "#8F8FA0" }}
+                                  transform={
+                                    isOpen ? "rotate(180deg)" : "rotate(0deg)"
+                                  }
+                                  transition="transform 150ms ease"
+                                >
+                                  <MaterialIcon name="expand_more" size={18} />
+                                </Box>
+                                <Box
+                                  w="7px"
+                                  h="7px"
+                                  borderRadius="full"
+                                  bg="#4EDEA3"
+                                  flexShrink={0}
+                                />
                                 <Text
                                   fontSize="14px"
                                   fontWeight="600"
@@ -709,6 +734,7 @@ export const SSHServerDialog: FC = () => {
                                 px={3}
                                 h="26px"
                                 borderRadius="6px"
+                                flexShrink={0}
                                 bg="#FEE2E2"
                                 color="#B91C1C"
                                 _hover={{ bg: "#FECACA" }}
@@ -718,44 +744,60 @@ export const SSHServerDialog: FC = () => {
                                   _hover: { bg: "#B31922" },
                                 }}
                                 isLoading={kicking === user.username}
-                                onClick={() => kickUser(user.username)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  kickUser(user.username);
+                                }}
                               >
                                 Kick
                               </Button>
                             </Flex>
 
-                            {user.sessions.length > 0 && (
-                              <VStack align="stretch" spacing={1.5}>
-                                {user.sessions.map((session) => (
-                                  <Flex
-                                    key={session.id}
-                                    justify="space-between"
-                                    align="center"
-                                    gap={3}
-                                    fontSize="12px"
-                                  >
-                                    <Text
-                                      fontFamily="mono"
-                                      color="#141824"
-                                      _dark={{ color: "#C6C5D7" }}
-                                      isTruncated
-                                      title={session.remote_addr || "-"}
+                            <Collapse in={isOpen} animateOpacity>
+                              {user.sessions.length > 0 && (
+                                <VStack
+                                  align="stretch"
+                                  spacing={1.5}
+                                  px={4}
+                                  py={2.5}
+                                  bg="#F7F8FC"
+                                  borderTop="1px dashed #D5DAE6"
+                                  _dark={{
+                                    bg: "#161A25",
+                                    borderColor: "#262C3D",
+                                  }}
+                                >
+                                  {user.sessions.map((session) => (
+                                    <Flex
+                                      key={session.id}
+                                      justify="space-between"
+                                      align="center"
+                                      gap={3}
+                                      fontSize="12px"
                                     >
-                                      {session.remote_addr || "-"}
-                                    </Text>
-                                    <Text
-                                      color="#687086"
-                                      _dark={{ color: "#8F8FA0" }}
-                                      whiteSpace="nowrap"
-                                      flexShrink={0}
-                                      className="tabular-nums"
-                                    >
-                                      {formatDateTime(session.connected_at)}
-                                    </Text>
-                                  </Flex>
-                                ))}
-                              </VStack>
-                            )}
+                                      <Text
+                                        fontFamily="mono"
+                                        color="#141824"
+                                        _dark={{ color: "#C6C5D7" }}
+                                        isTruncated
+                                        title={session.remote_addr || "-"}
+                                      >
+                                        {session.remote_addr || "-"}
+                                      </Text>
+                                      <Text
+                                        color="#687086"
+                                        _dark={{ color: "#8F8FA0" }}
+                                        whiteSpace="nowrap"
+                                        flexShrink={0}
+                                        className="tabular-nums"
+                                      >
+                                        {formatDateTime(session.connected_at)}
+                                      </Text>
+                                    </Flex>
+                                  ))}
+                                </VStack>
+                              )}
+                            </Collapse>
                           </Box>
                         );
                       })}
