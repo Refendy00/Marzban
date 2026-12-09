@@ -6,7 +6,6 @@ import { DomainDialog } from "components/DomainDialog";
 import { Filters } from "components/Filters";
 import { Footer } from "components/Footer";
 import { Header } from "components/Header";
-import { HostsDialog } from "components/HostsDialog";
 import { NodesDialog } from "components/NodesModal";
 import { NodesUsage } from "components/NodesUsage";
 import { QRCodeDialog } from "components/QRCodeDialog";
@@ -122,7 +121,6 @@ export const Dashboard: FC = () => {
       <UserDialog />
       <DeleteUserModal />
       <QRCodeDialog />
-      <HostsDialog />
       <ResetUserUsageModal />
       <RevokeSubscriptionModal />
       <ResetAllUsageModal />

@@ -9,6 +9,8 @@ import {
   Grid,
   GridItem,
   HStack,
+  Input,
+  Select,
   SimpleGrid,
   Spinner,
   Text,
@@ -1069,26 +1071,81 @@ export const SSHServerDialog: FC = () => {
   );
 };
 
+type FullProxyHost = {
+  remark: string;
+  address: string;
+  port?: number | null;
+  sni?: string | null;
+  host?: string | null;
+  path?: string | null;
+  security: string;
+  alpn?: string;
+  fingerprint?: string;
+  allowinsecure?: boolean | null;
+  is_disabled?: boolean | null;
+  mux_enable?: boolean | null;
+  fragment_setting?: string | null;
+  noise_setting?: string | null;
+  random_user_agent?: boolean | null;
+  use_sni_as_host?: boolean | null;
+};
+
+const hostFieldInputProps = {
+  size: "sm" as const,
+  h: "34px",
+  borderRadius: "8px",
+  fontSize: "12px",
+  bg: "#FFFFFF",
+  borderColor: "#D5DAE6",
+  color: "#141824",
+  _focus: { borderColor: "#5865F2", boxShadow: "0 0 0 1px #5865F2" },
+  _dark: {
+    bg: "#0D111A",
+    borderColor: "#32384A",
+    color: "#E4E7F5",
+    _focus: { borderColor: "#BEC2FF", boxShadow: "0 0 0 1px #BEC2FF" },
+  },
+};
+
 export const XrayServerDialog: FC = () => {
-  const {
-    isShowingXrayServer,
-    isEditingHosts,
-    onEditingHosts,
-  } = useDashboard();
+  const { isShowingXrayServer, refetchUsers } = useDashboard();
   const toast = useToast();
   const [data, setData] = useState<XrayServerData | null>(null);
+  const [allHosts, setAllHosts] = useState<Record<string, FullProxyHost[]>>({});
   const [loading, setLoading] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const [unblocking, setUnblocking] = useState<number | null>(null);
   const [expandedInbound, setExpandedInbound] = useState<string | null>(null);
   const [togglingHost, setTogglingHost] = useState<string>("");
+  const [editingTarget, setEditingTarget] = useState<{
+    inboundTag: string;
+    index: number; // -1 means adding a new host
+  } | null>(null);
+  const [hostDraft, setHostDraft] = useState<FullProxyHost>({
+    remark: "",
+    address: "",
+    port: 443,
+    sni: "",
+    host: "",
+    path: "",
+    security: "tls",
+    alpn: "none",
+    fingerprint: "none",
+    is_disabled: false,
+  });
+  const [savingHost, setSavingHost] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      setData(await fetch<XrayServerData>("/xray-server"));
+      const [xrayRes, hostsRes] = await Promise.all([
+        fetch<XrayServerData>("/xray-server"),
+        fetch<Record<string, FullProxyHost[]>>("/hosts").catch(() => ({})),
+      ]);
+      setData(xrayRes);
+      setAllHosts(hostsRes || {});
     } catch {
       setError("Gagal mengambil status Xray Server dari panel.");
     } finally {
@@ -1100,19 +1157,164 @@ export const XrayServerDialog: FC = () => {
     if (isShowingXrayServer) load();
   }, [isShowingXrayServer, load]);
 
-  useEffect(() => {
-    if (isShowingXrayServer && !isEditingHosts) {
-      load();
+  const startEditHost = (inboundTag: string, index: number) => {
+    const existing = allHosts[inboundTag]?.[index];
+    const fallback = data?.inbounds.find((i) => i.tag === inboundTag)?.hosts[
+      index
+    ];
+    const src = existing || fallback;
+    setExpandedInbound(inboundTag);
+    setEditingTarget({ inboundTag, index });
+    setHostDraft({
+      remark: src?.remark || "",
+      address: src?.address || "",
+      port: src?.port ?? 443,
+      sni: src?.sni || "",
+      host: (existing?.host as string) || "",
+      path: src?.path || "",
+      security: src?.security || "inbound_default",
+      alpn: existing?.alpn || "none",
+      fingerprint: existing?.fingerprint || "none",
+      allowinsecure: existing?.allowinsecure ?? null,
+      is_disabled: Boolean(src?.is_disabled),
+      mux_enable: existing?.mux_enable ?? null,
+      fragment_setting: existing?.fragment_setting ?? null,
+      noise_setting: existing?.noise_setting ?? null,
+      random_user_agent: existing?.random_user_agent ?? null,
+      use_sni_as_host: existing?.use_sni_as_host ?? null,
+    });
+  };
+
+  const startAddHost = (inbound: XrayServerData["inbounds"][number]) => {
+    setExpandedInbound(inbound.tag);
+    setEditingTarget({ inboundTag: inbound.tag, index: -1 });
+    const firstAddr = inbound.hosts[0]?.address || "";
+    setHostDraft({
+      remark: `[{USERNAME}] ${inbound.tag}`,
+      address: firstAddr,
+      port: 443,
+      sni: firstAddr,
+      host: "",
+      path: inbound.path || "",
+      security: "tls",
+      alpn: "none",
+      fingerprint: "none",
+      is_disabled: false,
+    });
+  };
+
+  const saveHostDraft = async () => {
+    if (!editingTarget) return;
+    if (!hostDraft.remark.trim() || !hostDraft.address.trim()) {
+      toast({
+        title: "Remark dan Address wajib diisi",
+        status: "warning",
+        duration: 2500,
+        isClosable: true,
+      });
+      return;
     }
-  }, [isEditingHosts, isShowingXrayServer, load]);
+    setSavingHost(true);
+    try {
+      const latest = await fetch<Record<string, FullProxyHost[]>>("/hosts");
+      const { inboundTag, index } = editingTarget;
+      const list = Array.isArray(latest?.[inboundTag])
+        ? [...latest[inboundTag]]
+        : [];
+      const cleaned: FullProxyHost = {
+        ...hostDraft,
+        remark: hostDraft.remark.trim(),
+        address: hostDraft.address.trim(),
+        port:
+          hostDraft.port !== null &&
+          hostDraft.port !== undefined &&
+          String(hostDraft.port) !== ""
+            ? Number(hostDraft.port)
+            : null,
+        sni: hostDraft.sni?.trim() || null,
+        host: hostDraft.host?.trim() || null,
+        path: hostDraft.path?.trim() || null,
+        security: hostDraft.security || "inbound_default",
+        alpn: hostDraft.alpn || "none",
+        fingerprint: hostDraft.fingerprint || "none",
+      };
+      if (index === -1) {
+        list.push(cleaned);
+      } else {
+        list[index] = { ...(list[index] || {}), ...cleaned };
+      }
+      await fetch("/hosts", {
+        method: "PUT",
+        body: { ...latest, [inboundTag]: list },
+      });
+      setEditingTarget(null);
+      toast({
+        title: index === -1 ? "Host ditambahkan" : "Host disimpan",
+        status: "success",
+        duration: 2500,
+        isClosable: true,
+      });
+      refetchUsers();
+      await load();
+    } catch {
+      toast({
+        title: "Gagal menyimpan host",
+        status: "error",
+        duration: 3000,
+        isClosable: true,
+      });
+    } finally {
+      setSavingHost(false);
+    }
+  };
+
+  const deleteHost = async (inboundTag: string, index: number, remark: string) => {
+    if (!window.confirm(`Hapus host "${remark || inboundTag}"?`)) return;
+    const key = `del:${inboundTag}:${index}`;
+    setTogglingHost(key);
+    try {
+      const latest = await fetch<Record<string, FullProxyHost[]>>("/hosts");
+      const list = Array.isArray(latest?.[inboundTag])
+        ? latest[inboundTag].filter((_, i) => i !== index)
+        : [];
+      await fetch("/hosts", {
+        method: "PUT",
+        body: { ...latest, [inboundTag]: list },
+      });
+      if (
+        editingTarget &&
+        editingTarget.inboundTag === inboundTag &&
+        editingTarget.index === index
+      ) {
+        setEditingTarget(null);
+      }
+      toast({
+        title: "Host dihapus",
+        status: "success",
+        duration: 2500,
+        isClosable: true,
+      });
+      refetchUsers();
+      await load();
+    } catch {
+      toast({
+        title: "Gagal menghapus host",
+        status: "error",
+        duration: 3000,
+        isClosable: true,
+      });
+    } finally {
+      setTogglingHost("");
+    }
+  };
 
   const toggleHostDisabled = async (inboundTag: string, hostIndex: number) => {
     const key = `${inboundTag}:${hostIndex}`;
     setTogglingHost(key);
     try {
-      const allHosts = await fetch<Record<string, any[]>>("/hosts");
-      const list = Array.isArray(allHosts?.[inboundTag])
-        ? [...allHosts[inboundTag]]
+      const latest = await fetch<Record<string, FullProxyHost[]>>("/hosts");
+      const list = Array.isArray(latest?.[inboundTag])
+        ? [...latest[inboundTag]]
         : null;
       if (!list || !list[hostIndex]) {
         throw new Error("Host tidak ditemukan");
@@ -1121,7 +1323,7 @@ export const XrayServerDialog: FC = () => {
       list[hostIndex] = { ...list[hostIndex], is_disabled: nextDisabled };
       await fetch("/hosts", {
         method: "PUT",
-        body: { ...allHosts, [inboundTag]: list },
+        body: { ...latest, [inboundTag]: list },
       });
       toast({
         title: nextDisabled ? "Host dinonaktifkan" : "Host diaktifkan",
@@ -1129,6 +1331,7 @@ export const XrayServerDialog: FC = () => {
         duration: 2500,
         isClosable: true,
       });
+      refetchUsers();
       await load();
     } catch {
       toast({
@@ -1515,13 +1718,13 @@ export const XrayServerDialog: FC = () => {
                                     color: "#BEC2FF",
                                     _hover: { bg: "#5865F2", color: "#FFFFFF" },
                                   }}
-                                  leftIcon={<MaterialIcon name="edit" size={13} />}
+                                  leftIcon={<MaterialIcon name="add" size={14} />}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    onEditingHosts(true);
+                                    startAddHost(inbound);
                                   }}
                                 >
-                                  Edit Host
+                                  Host
                                 </Button>
                               </HStack>
                             </Flex>
@@ -1555,7 +1758,7 @@ export const XrayServerDialog: FC = () => {
                           <Collapse in={isOpen} animateOpacity>
                             <Box
                               px={4}
-                              py={2.5}
+                              py={3}
                               bg="#FFFFFF"
                               borderTop="1px dashed #D5DAE6"
                               _dark={{
@@ -1567,74 +1770,458 @@ export const XrayServerDialog: FC = () => {
                                 <VStack align="stretch" spacing={2}>
                                   {inbound.hosts.map((host, idx) => {
                                     const key = `${inbound.tag}:${idx}`;
+                                    const delKey = `del:${inbound.tag}:${idx}`;
+                                    const isEditingThis =
+                                      editingTarget?.inboundTag ===
+                                        inbound.tag &&
+                                      editingTarget?.index === idx;
                                     return (
-                                      <Flex
-                                        key={`${host.remark}-${idx}`}
-                                        justify="space-between"
-                                        align="center"
-                                        gap={3}
-                                        wrap="wrap"
-                                        opacity={host.is_disabled ? 0.55 : 1}
-                                      >
-                                        <Box minW={0}>
-                                          <Text
-                                            fontSize="12px"
-                                            fontWeight="600"
-                                            color="#141824"
-                                            _dark={{ color: "#DFE2F1" }}
-                                            noOfLines={1}
-                                          >
-                                            {host.remark || "(tanpa remark)"}
-                                          </Text>
-                                          <Text
-                                            fontFamily="mono"
-                                            fontSize="11px"
-                                            color="#687086"
-                                            _dark={{ color: "#8F8FA0" }}
-                                          >
-                                            {host.address}:
-                                            {host.port || inbound.port || "-"} ·{" "}
-                                            {host.security}
-                                            {host.path ? ` · ${host.path}` : ""}
-                                          </Text>
-                                        </Box>
-
-                                        <Button
-                                          size="xs"
-                                          h="24px"
-                                          px={2.5}
-                                          borderRadius="full"
-                                          fontSize="11px"
-                                          fontWeight="600"
-                                          bg={
-                                            host.is_disabled
-                                              ? "#EEF1F8"
-                                              : "#DCFCE7"
-                                          }
-                                          color={
-                                            host.is_disabled
-                                              ? "#4A5065"
-                                              : "#15803D"
-                                          }
-                                          _hover={{ opacity: 0.85 }}
-                                          _dark={{
-                                            bg: host.is_disabled
-                                              ? "#262A35"
-                                              : "#005236",
-                                            color: host.is_disabled
-                                              ? "#8F8FA0"
-                                              : "#6FFBBE",
-                                          }}
-                                          isLoading={togglingHost === key}
-                                          onClick={() =>
-                                            toggleHostDisabled(inbound.tag, idx)
-                                          }
+                                      <Box key={`${host.remark}-${idx}`}>
+                                        <Flex
+                                          justify="space-between"
+                                          align="center"
+                                          gap={3}
+                                          wrap="wrap"
+                                          py={1}
+                                          opacity={host.is_disabled ? 0.55 : 1}
                                         >
-                                          {host.is_disabled
-                                            ? "Nonaktif"
-                                            : "Aktif"}
-                                        </Button>
-                                      </Flex>
+                                          <Box minW={0}>
+                                            <Text
+                                              fontSize="12px"
+                                              fontWeight="600"
+                                              color="#141824"
+                                              _dark={{ color: "#DFE2F1" }}
+                                              noOfLines={1}
+                                            >
+                                              {host.remark || "(tanpa remark)"}
+                                            </Text>
+                                            <Text
+                                              fontFamily="mono"
+                                              fontSize="11px"
+                                              color="#687086"
+                                              _dark={{ color: "#8F8FA0" }}
+                                            >
+                                              {host.address}:
+                                              {host.port || inbound.port || "-"} ·{" "}
+                                              {host.security}
+                                              {host.path ? ` · ${host.path}` : ""}
+                                              {host.sni ? ` · SNI ${host.sni}` : ""}
+                                            </Text>
+                                          </Box>
+
+                                          <HStack spacing={1.5}>
+                                            <Button
+                                              size="xs"
+                                              h="24px"
+                                              px={2.5}
+                                              borderRadius="full"
+                                              fontSize="11px"
+                                              fontWeight="600"
+                                              bg={
+                                                host.is_disabled
+                                                  ? "#EEF1F8"
+                                                  : "#DCFCE7"
+                                              }
+                                              color={
+                                                host.is_disabled
+                                                  ? "#4A5065"
+                                                  : "#15803D"
+                                              }
+                                              _hover={{ opacity: 0.85 }}
+                                              _dark={{
+                                                bg: host.is_disabled
+                                                  ? "#262A35"
+                                                  : "#005236",
+                                                color: host.is_disabled
+                                                  ? "#8F8FA0"
+                                                  : "#6FFBBE",
+                                              }}
+                                              isLoading={togglingHost === key}
+                                              onClick={() =>
+                                                toggleHostDisabled(
+                                                  inbound.tag,
+                                                  idx
+                                                )
+                                              }
+                                            >
+                                              {host.is_disabled
+                                                ? "Nonaktif"
+                                                : "Aktif"}
+                                            </Button>
+
+                                            <Button
+                                              size="xs"
+                                              h="24px"
+                                              px={2}
+                                              borderRadius="6px"
+                                              bg="#EEF1F8"
+                                              color="#4A5065"
+                                              _hover={{
+                                                bg: "#E2E6F0",
+                                                color: "#141824",
+                                              }}
+                                              _dark={{
+                                                bg: "#262A35",
+                                                color: "#C6C5D7",
+                                                _hover: {
+                                                  bg: "#353945",
+                                                  color: "#FFFFFF",
+                                                },
+                                              }}
+                                              onClick={() =>
+                                                isEditingThis
+                                                  ? setEditingTarget(null)
+                                                  : startEditHost(
+                                                      inbound.tag,
+                                                      idx
+                                                    )
+                                              }
+                                            >
+                                              {isEditingThis ? "Batal" : "Edit"}
+                                            </Button>
+
+                                            <Button
+                                              size="xs"
+                                              h="24px"
+                                              px={2}
+                                              borderRadius="6px"
+                                              bg="#FEE2E2"
+                                              color="#B91C1C"
+                                              _hover={{ bg: "#FECACA" }}
+                                              _dark={{
+                                                bg: "rgba(147, 0, 10, 0.55)",
+                                                color: "#FFB4AB",
+                                                _hover: {
+                                                  bg: "#93000A",
+                                                  color: "#FFDAD6",
+                                                },
+                                              }}
+                                              isLoading={
+                                                togglingHost === delKey
+                                              }
+                                              onClick={() =>
+                                                deleteHost(
+                                                  inbound.tag,
+                                                  idx,
+                                                  host.remark
+                                                )
+                                              }
+                                            >
+                                              <MaterialIcon
+                                                name="delete"
+                                                size={14}
+                                              />
+                                            </Button>
+                                          </HStack>
+                                        </Flex>
+
+                                        {isEditingThis && (
+                                          <Box
+                                            mt={2}
+                                            p={3.5}
+                                            borderRadius="10px"
+                                            bg="#F7F8FC"
+                                            border="1px solid #D5DAE6"
+                                            _dark={{
+                                              bg: "#131722",
+                                              borderColor: "#262C3D",
+                                            }}
+                                          >
+                                            <SimpleGrid
+                                              columns={{
+                                                base: 1,
+                                                sm: 2,
+                                                lg: 3,
+                                              }}
+                                              spacing={3}
+                                            >
+                                              <Box>
+                                                <Text
+                                                  fontSize="11px"
+                                                  fontWeight="600"
+                                                  mb={1}
+                                                  color="#687086"
+                                                  _dark={{ color: "#8F8FA0" }}
+                                                >
+                                                  Remark
+                                                </Text>
+                                                <Input
+                                                  {...hostFieldInputProps}
+                                                  value={hostDraft.remark}
+                                                  onChange={(e) =>
+                                                    setHostDraft((d) => ({
+                                                      ...d,
+                                                      remark: e.target.value,
+                                                    }))
+                                                  }
+                                                />
+                                              </Box>
+                                              <Box>
+                                                <Text
+                                                  fontSize="11px"
+                                                  fontWeight="600"
+                                                  mb={1}
+                                                  color="#687086"
+                                                  _dark={{ color: "#8F8FA0" }}
+                                                >
+                                                  Address / Domain
+                                                </Text>
+                                                <Input
+                                                  {...hostFieldInputProps}
+                                                  fontFamily="mono"
+                                                  value={hostDraft.address}
+                                                  onChange={(e) =>
+                                                    setHostDraft((d) => ({
+                                                      ...d,
+                                                      address: e.target.value,
+                                                    }))
+                                                  }
+                                                />
+                                              </Box>
+                                              <Box>
+                                                <Text
+                                                  fontSize="11px"
+                                                  fontWeight="600"
+                                                  mb={1}
+                                                  color="#687086"
+                                                  _dark={{ color: "#8F8FA0" }}
+                                                >
+                                                  Port
+                                                </Text>
+                                                <Input
+                                                  {...hostFieldInputProps}
+                                                  type="number"
+                                                  fontFamily="mono"
+                                                  value={hostDraft.port ?? ""}
+                                                  onChange={(e) =>
+                                                    setHostDraft((d) => ({
+                                                      ...d,
+                                                      port: e.target.value
+                                                        ? Number(e.target.value)
+                                                        : null,
+                                                    }))
+                                                  }
+                                                />
+                                              </Box>
+                                              <Box>
+                                                <Text
+                                                  fontSize="11px"
+                                                  fontWeight="600"
+                                                  mb={1}
+                                                  color="#687086"
+                                                  _dark={{ color: "#8F8FA0" }}
+                                                >
+                                                  Security
+                                                </Text>
+                                                <Select
+                                                  {...hostFieldInputProps}
+                                                  value={hostDraft.security}
+                                                  onChange={(e) =>
+                                                    setHostDraft((d) => ({
+                                                      ...d,
+                                                      security: e.target.value,
+                                                    }))
+                                                  }
+                                                >
+                                                  <option value="inbound_default">
+                                                    inbound_default
+                                                  </option>
+                                                  <option value="tls">tls</option>
+                                                  <option value="none">none</option>
+                                                </Select>
+                                              </Box>
+                                              <Box>
+                                                <Text
+                                                  fontSize="11px"
+                                                  fontWeight="600"
+                                                  mb={1}
+                                                  color="#687086"
+                                                  _dark={{ color: "#8F8FA0" }}
+                                                >
+                                                  Path
+                                                </Text>
+                                                <Input
+                                                  {...hostFieldInputProps}
+                                                  fontFamily="mono"
+                                                  value={hostDraft.path || ""}
+                                                  onChange={(e) =>
+                                                    setHostDraft((d) => ({
+                                                      ...d,
+                                                      path: e.target.value,
+                                                    }))
+                                                  }
+                                                />
+                                              </Box>
+                                              <Box>
+                                                <Text
+                                                  fontSize="11px"
+                                                  fontWeight="600"
+                                                  mb={1}
+                                                  color="#687086"
+                                                  _dark={{ color: "#8F8FA0" }}
+                                                >
+                                                  SNI
+                                                </Text>
+                                                <Input
+                                                  {...hostFieldInputProps}
+                                                  fontFamily="mono"
+                                                  value={hostDraft.sni || ""}
+                                                  onChange={(e) =>
+                                                    setHostDraft((d) => ({
+                                                      ...d,
+                                                      sni: e.target.value,
+                                                    }))
+                                                  }
+                                                />
+                                              </Box>
+                                              <Box>
+                                                <Text
+                                                  fontSize="11px"
+                                                  fontWeight="600"
+                                                  mb={1}
+                                                  color="#687086"
+                                                  _dark={{ color: "#8F8FA0" }}
+                                                >
+                                                  Host Header
+                                                </Text>
+                                                <Input
+                                                  {...hostFieldInputProps}
+                                                  fontFamily="mono"
+                                                  value={hostDraft.host || ""}
+                                                  onChange={(e) =>
+                                                    setHostDraft((d) => ({
+                                                      ...d,
+                                                      host: e.target.value,
+                                                    }))
+                                                  }
+                                                />
+                                              </Box>
+                                              <Box>
+                                                <Text
+                                                  fontSize="11px"
+                                                  fontWeight="600"
+                                                  mb={1}
+                                                  color="#687086"
+                                                  _dark={{ color: "#8F8FA0" }}
+                                                >
+                                                  ALPN
+                                                </Text>
+                                                <Select
+                                                  {...hostFieldInputProps}
+                                                  value={hostDraft.alpn || "none"}
+                                                  onChange={(e) =>
+                                                    setHostDraft((d) => ({
+                                                      ...d,
+                                                      alpn: e.target.value,
+                                                    }))
+                                                  }
+                                                >
+                                                  <option value="none">none</option>
+                                                  <option value="h2">h2</option>
+                                                  <option value="http/1.1">
+                                                    http/1.1
+                                                  </option>
+                                                  <option value="h2,http/1.1">
+                                                    h2,http/1.1
+                                                  </option>
+                                                  <option value="h3">h3</option>
+                                                  <option value="h3,h2">
+                                                    h3,h2
+                                                  </option>
+                                                  <option value="h3,h2,http/1.1">
+                                                    h3,h2,http/1.1
+                                                  </option>
+                                                </Select>
+                                              </Box>
+                                              <Box>
+                                                <Text
+                                                  fontSize="11px"
+                                                  fontWeight="600"
+                                                  mb={1}
+                                                  color="#687086"
+                                                  _dark={{ color: "#8F8FA0" }}
+                                                >
+                                                  Fingerprint
+                                                </Text>
+                                                <Select
+                                                  {...hostFieldInputProps}
+                                                  value={
+                                                    hostDraft.fingerprint ||
+                                                    "none"
+                                                  }
+                                                  onChange={(e) =>
+                                                    setHostDraft((d) => ({
+                                                      ...d,
+                                                      fingerprint:
+                                                        e.target.value,
+                                                    }))
+                                                  }
+                                                >
+                                                  <option value="none">none</option>
+                                                  <option value="chrome">
+                                                    chrome
+                                                  </option>
+                                                  <option value="firefox">
+                                                    firefox
+                                                  </option>
+                                                  <option value="safari">
+                                                    safari
+                                                  </option>
+                                                  <option value="ios">ios</option>
+                                                  <option value="android">
+                                                    android
+                                                  </option>
+                                                  <option value="edge">edge</option>
+                                                  <option value="random">
+                                                    random
+                                                  </option>
+                                                  <option value="randomized">
+                                                    randomized
+                                                  </option>
+                                                </Select>
+                                              </Box>
+                                            </SimpleGrid>
+
+                                            <Flex
+                                              justify="flex-end"
+                                              gap={2}
+                                              mt={3}
+                                            >
+                                              <Button
+                                                size="xs"
+                                                h="30px"
+                                                px={3}
+                                                borderRadius="7px"
+                                                bg="transparent"
+                                                border="1px solid #D5DAE6"
+                                                color="#4A5065"
+                                                _dark={{
+                                                  borderColor: "#32384A",
+                                                  color: "#C6C5D7",
+                                                }}
+                                                onClick={() =>
+                                                  setEditingTarget(null)
+                                                }
+                                              >
+                                                Batal
+                                              </Button>
+                                              <Button
+                                                size="xs"
+                                                h="30px"
+                                                px={3.5}
+                                                borderRadius="7px"
+                                                bg="#5865F2"
+                                                color="#FFFFFF"
+                                                _hover={{ bg: "#4752D6" }}
+                                                isLoading={savingHost}
+                                                onClick={saveHostDraft}
+                                              >
+                                                Simpan Host
+                                              </Button>
+                                            </Flex>
+                                          </Box>
+                                        )}
+                                      </Box>
                                     );
                                   })}
                                 </VStack>
@@ -1647,6 +2234,206 @@ export const XrayServerDialog: FC = () => {
                                   Belum ada host dikonfigurasi untuk inbound ini.
                                 </Text>
                               )}
+
+                              {editingTarget?.inboundTag === inbound.tag &&
+                                editingTarget?.index === -1 && (
+                                  <Box
+                                    mt={3}
+                                    p={3.5}
+                                    borderRadius="10px"
+                                    bg="#F7F8FC"
+                                    border="1px solid #5865F2"
+                                    _dark={{
+                                      bg: "#131722",
+                                      borderColor: "#5865F2",
+                                    }}
+                                  >
+                                    <Text
+                                      fontSize="12px"
+                                      fontWeight="600"
+                                      mb={2.5}
+                                      color="#141824"
+                                      _dark={{ color: "#E4E7F5" }}
+                                    >
+                                      Tambah Host Baru ({inbound.tag})
+                                    </Text>
+                                    <SimpleGrid
+                                      columns={{ base: 1, sm: 2, lg: 3 }}
+                                      spacing={3}
+                                    >
+                                      <Box>
+                                        <Text
+                                          fontSize="11px"
+                                          fontWeight="600"
+                                          mb={1}
+                                          color="#687086"
+                                          _dark={{ color: "#8F8FA0" }}
+                                        >
+                                          Remark
+                                        </Text>
+                                        <Input
+                                          {...hostFieldInputProps}
+                                          value={hostDraft.remark}
+                                          onChange={(e) =>
+                                            setHostDraft((d) => ({
+                                              ...d,
+                                              remark: e.target.value,
+                                            }))
+                                          }
+                                        />
+                                      </Box>
+                                      <Box>
+                                        <Text
+                                          fontSize="11px"
+                                          fontWeight="600"
+                                          mb={1}
+                                          color="#687086"
+                                          _dark={{ color: "#8F8FA0" }}
+                                        >
+                                          Address / Domain
+                                        </Text>
+                                        <Input
+                                          {...hostFieldInputProps}
+                                          fontFamily="mono"
+                                          value={hostDraft.address}
+                                          onChange={(e) =>
+                                            setHostDraft((d) => ({
+                                              ...d,
+                                              address: e.target.value,
+                                            }))
+                                          }
+                                        />
+                                      </Box>
+                                      <Box>
+                                        <Text
+                                          fontSize="11px"
+                                          fontWeight="600"
+                                          mb={1}
+                                          color="#687086"
+                                          _dark={{ color: "#8F8FA0" }}
+                                        >
+                                          Port
+                                        </Text>
+                                        <Input
+                                          {...hostFieldInputProps}
+                                          type="number"
+                                          fontFamily="mono"
+                                          value={hostDraft.port ?? ""}
+                                          onChange={(e) =>
+                                            setHostDraft((d) => ({
+                                              ...d,
+                                              port: e.target.value
+                                                ? Number(e.target.value)
+                                                : null,
+                                            }))
+                                          }
+                                        />
+                                      </Box>
+                                      <Box>
+                                        <Text
+                                          fontSize="11px"
+                                          fontWeight="600"
+                                          mb={1}
+                                          color="#687086"
+                                          _dark={{ color: "#8F8FA0" }}
+                                        >
+                                          Security
+                                        </Text>
+                                        <Select
+                                          {...hostFieldInputProps}
+                                          value={hostDraft.security}
+                                          onChange={(e) =>
+                                            setHostDraft((d) => ({
+                                              ...d,
+                                              security: e.target.value,
+                                            }))
+                                          }
+                                        >
+                                          <option value="inbound_default">
+                                            inbound_default
+                                          </option>
+                                          <option value="tls">tls</option>
+                                          <option value="none">none</option>
+                                        </Select>
+                                      </Box>
+                                      <Box>
+                                        <Text
+                                          fontSize="11px"
+                                          fontWeight="600"
+                                          mb={1}
+                                          color="#687086"
+                                          _dark={{ color: "#8F8FA0" }}
+                                        >
+                                          Path
+                                        </Text>
+                                        <Input
+                                          {...hostFieldInputProps}
+                                          fontFamily="mono"
+                                          value={hostDraft.path || ""}
+                                          onChange={(e) =>
+                                            setHostDraft((d) => ({
+                                              ...d,
+                                              path: e.target.value,
+                                            }))
+                                          }
+                                        />
+                                      </Box>
+                                      <Box>
+                                        <Text
+                                          fontSize="11px"
+                                          fontWeight="600"
+                                          mb={1}
+                                          color="#687086"
+                                          _dark={{ color: "#8F8FA0" }}
+                                        >
+                                          SNI
+                                        </Text>
+                                        <Input
+                                          {...hostFieldInputProps}
+                                          fontFamily="mono"
+                                          value={hostDraft.sni || ""}
+                                          onChange={(e) =>
+                                            setHostDraft((d) => ({
+                                              ...d,
+                                              sni: e.target.value,
+                                            }))
+                                          }
+                                        />
+                                      </Box>
+                                    </SimpleGrid>
+                                    <Flex justify="flex-end" gap={2} mt={3}>
+                                      <Button
+                                        size="xs"
+                                        h="30px"
+                                        px={3}
+                                        borderRadius="7px"
+                                        bg="transparent"
+                                        border="1px solid #D5DAE6"
+                                        color="#4A5065"
+                                        _dark={{
+                                          borderColor: "#32384A",
+                                          color: "#C6C5D7",
+                                        }}
+                                        onClick={() => setEditingTarget(null)}
+                                      >
+                                        Batal
+                                      </Button>
+                                      <Button
+                                        size="xs"
+                                        h="30px"
+                                        px={3.5}
+                                        borderRadius="7px"
+                                        bg="#5865F2"
+                                        color="#FFFFFF"
+                                        _hover={{ bg: "#4752D6" }}
+                                        isLoading={savingHost}
+                                        onClick={saveHostDraft}
+                                      >
+                                        Simpan Host
+                                      </Button>
+                                    </Flex>
+                                  </Box>
+                                )}
                             </Box>
                           </Collapse>
                         </Box>
