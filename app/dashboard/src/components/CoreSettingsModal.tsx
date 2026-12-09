@@ -152,11 +152,12 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
   const [validation, setValidation] = useState<string | null>(null);
 
   const [logs, setLogs] = useState<LogData>(emptyLogs);
-  const [logSource, setLogSource] = useState<LogSource>("all");
+  const [logSource, setLogSource] = useState<LogSource>("xray");
   const [logSearch, setLogSearch] = useState("");
   const [logsPaused, setLogsPaused] = useState(false);
   const [autoScroll, setAutoScroll] = useState(true);
-  const [clearedCounts, setClearedCounts] = useState<Record<string, number>>({});
+  const [clearedMarkers, setClearedMarkers] = useState<Record<string, string>>({});
+  const [logsUpdatedAt, setLogsUpdatedAt] = useState<Date | null>(null);
   const logsDiv = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const [isFullScreen, setFullScreen] = useState(false);
@@ -197,6 +198,7 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
         panel: result.panel || { lines: [] },
         nginx: result.nginx || { lines: [] },
       });
+      setLogsUpdatedAt(new Date());
     } catch (error: any) {
       toast({
         title: errorMessage(error, "Failed to load logs"),
@@ -255,14 +257,16 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
       logSource === "all" ? ["xray", "ssh", "panel", "nginx"] : [logSource];
     const query = logSearch.trim().toLowerCase();
     return sources.flatMap((source) => {
-      const lines = logs[source].lines.slice(clearedCounts[source] || 0);
+      const marker = clearedMarkers[source];
+      const markerIndex = marker ? logs[source].lines.lastIndexOf(marker) : -1;
+      const lines = markerIndex >= 0 ? logs[source].lines.slice(markerIndex + 1) : logs[source].lines;
       const labelled = lines.map((line) => `[${source}] ${line}`);
       if (logs[source].error) labelled.push(`[${source}] ${logs[source].error}`);
       return query
         ? labelled.filter((line) => line.toLowerCase().includes(query))
         : labelled;
     });
-  }, [logs, logSource, logSearch, clearedCounts]);
+  }, [logs, logSource, logSearch, clearedMarkers]);
 
   useEffect(() => {
     if (autoScroll && logsDiv.current) {
@@ -402,11 +406,11 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
   };
 
   const clearLogs = () => {
-    setClearedCounts({
-      xray: logs.xray.lines.length,
-      ssh: logs.ssh.lines.length,
-      panel: logs.panel.lines.length,
-      nginx: logs.nginx.lines.length,
+    setClearedMarkers({
+      xray: logs.xray.lines[logs.xray.lines.length - 1] || "",
+      ssh: logs.ssh.lines[logs.ssh.lines.length - 1] || "",
+      panel: logs.panel.lines[logs.panel.lines.length - 1] || "",
+      nginx: logs.nginx.lines[logs.nginx.lines.length - 1] || "",
     });
   };
 
@@ -561,13 +565,20 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
                     Download
                   </Button>
                 </HStack>
-                <Checkbox
-                  size="sm"
-                  isChecked={autoScroll}
-                  onChange={(event) => setAutoScroll(event.target.checked)}
-                >
-                  Auto-scroll
-                </Checkbox>
+                <HStack justifyContent="space-between" flexWrap="wrap">
+                  <Checkbox
+                    size="sm"
+                    isChecked={autoScroll}
+                    onChange={(event) => setAutoScroll(event.target.checked)}
+                  >
+                    Auto-scroll
+                  </Checkbox>
+                  <Text fontSize="xs" opacity={0.65}>
+                    {visibleLogs.length} lines
+                    {logsUpdatedAt ? ` · updated ${logsUpdatedAt.toLocaleTimeString()}` : ""}
+                    {logsPaused ? " · paused" : ""}
+                  </Text>
+                </HStack>
                 <Box
                   border="1px solid"
                   borderColor="gray.300"

@@ -1,4 +1,5 @@
 import logging
+import re
 from collections import deque
 from datetime import datetime, timezone
 from threading import Lock
@@ -12,7 +13,7 @@ class RingBufferHandler(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         try:
-            message = self.format(record)
+            message = re.sub(r"\x1b\[[0-9;]*m", "", self.format(record))
         except Exception:
             return
         timestamp = datetime.fromtimestamp(record.created, timezone.utc).isoformat()
@@ -32,6 +33,7 @@ panel_log_handler.setFormatter(logging.Formatter("%(name)s: %(message)s"))
 def install_panel_log_handler() -> None:
     for name in ("uvicorn.error", "uvicorn.access", "apscheduler"):
         logger = logging.getLogger(name)
+        logger.setLevel(logging.INFO)
         if panel_log_handler not in logger.handlers:
             logger.addHandler(panel_log_handler)
 

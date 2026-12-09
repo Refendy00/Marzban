@@ -1,4 +1,5 @@
 import logging
+import time
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI, Request, status
@@ -42,6 +43,21 @@ from app.routers import api_router  # noqa
 app.include_router(api_router)
 
 
+@app.middleware("http")
+async def panel_request_log(request: Request, call_next):
+    started = time.perf_counter()
+    response = await call_next(request)
+    if request.url.path not in {"/api/core/logs/recent", "/api/system"}:
+        logger.info(
+            "%s %s %s %.0fms",
+            request.method,
+            request.url.path,
+            response.status_code,
+            (time.perf_counter() - started) * 1000,
+        )
+    return response
+
+
 def use_route_names_as_operation_ids(app: FastAPI) -> None:
     for route in app.routes:
         if isinstance(route, APIRoute):
@@ -59,6 +75,7 @@ def on_startup():
         raise ValueError(
             f"you can't use /{XRAY_SUBSCRIPTION_PATH}/ as subscription path it reserved for {app.title}"
         )
+    install_panel_log_handler()
     scheduler.start()
 
 

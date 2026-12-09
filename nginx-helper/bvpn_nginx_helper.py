@@ -681,7 +681,7 @@ def nginx_logs(limit: int = 300) -> dict:
     for path in LOG_FILES:
         try:
             with path.open("r", encoding="utf-8", errors="replace") as file:
-                tail = deque(file, maxlen=limit)
+                tail = deque(file, maxlen=max(1, limit // max(1, len(LOG_FILES))))
         except OSError:
             continue
         lines.extend(f"[{path.name}] {line.rstrip()}" for line in tail if line.strip())

@@ -21,7 +21,7 @@ class XRayCore:
         self.process = None
         self.restarting = False
 
-        self._logs_buffer = deque(maxlen=100)
+        self._logs_buffer = deque(maxlen=500)
         self._temp_log_buffers = {}
         self._on_start_funcs = []
         self._on_stop_funcs = []
