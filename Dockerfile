@@ -11,6 +11,7 @@ WORKDIR /code
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential curl unzip gcc python3-dev libpq-dev \
+    && TARGETARCH="${TARGETARCH:-$(dpkg --print-architecture)}" \
     && case "$TARGETARCH" in \
          amd64) XRAY_ARCH="64" ;; \
          arm64) XRAY_ARCH="arm64-v8a" ;; \
