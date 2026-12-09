@@ -34,6 +34,27 @@ export const Dashboard: FC = () => {
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const {
+    isShowingSSHServer,
+    isShowingXrayServer,
+    isShowingDomain,
+    isEditingNodes,
+    isShowingNodesUsage,
+    isEditingCore,
+    isShowingBackup,
+    isShowingTelegram,
+  } = useDashboard();
+
+  const isUsersView =
+    !isShowingSSHServer &&
+    !isShowingXrayServer &&
+    !isShowingDomain &&
+    !isEditingNodes &&
+    !isShowingNodesUsage &&
+    !isEditingCore &&
+    !isShowingBackup &&
+    !isShowingTelegram;
+
   useEffect(() => {
     useDashboard.getState().refetchUsers();
     fetchInbounds();
@@ -77,29 +98,34 @@ export const Dashboard: FC = () => {
           py={5}
           gap={5}
         >
-          <Statistics />
-          <Filters />
-          <UsersTable />
+          {isUsersView && (
+            <>
+              <Statistics />
+              <Filters />
+              <UsersTable />
+            </>
+          )}
+          <SSHServerDialog />
+          <XrayServerDialog />
+          <DomainDialog />
+          <NodesDialog />
+          <NodesUsage />
+          <CoreSettingsModal />
+          <BackupDialog />
+          <TelegramDialog />
         </Flex>
 
         <Footer />
       </Flex>
 
+      {/* True quick-action modals */}
       <UserDialog />
       <DeleteUserModal />
       <QRCodeDialog />
       <HostsDialog />
       <ResetUserUsageModal />
       <RevokeSubscriptionModal />
-      <NodesDialog />
-      <NodesUsage />
       <ResetAllUsageModal />
-      <SSHServerDialog />
-      <XrayServerDialog />
-      <DomainDialog />
-      <BackupDialog />
-      <TelegramDialog />
-      <CoreSettingsModal />
     </Flex>
   );
 };

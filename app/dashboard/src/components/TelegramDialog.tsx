@@ -1,3 +1,4 @@
+import { PagePanel, PagePanelBody, PagePanelFooter, PagePanelHeader } from "./PagePanel";
 import {
   Badge,
   Box,
@@ -7,13 +8,6 @@ import {
   FormLabel,
   HStack,
   Input,
-  Modal,
-  ModalBody,
-  ModalCloseButton,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  ModalOverlay,
   Switch,
   Text,
   useToast,
@@ -153,10 +147,8 @@ export const TelegramDialog: FC = () => {
   );
 
   return (
-    <Modal isOpen={isShowingTelegram} onClose={close} size="2xl" scrollBehavior="inside">
-      <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
-      <ModalContent mx="3" w="full" maxH="calc(100vh - 32px)">
-        <ModalHeader pt={6}>
+    <PagePanel isOpen={isShowingTelegram}>
+        <PagePanelHeader pt={6}>
           <HStack gap={2}>
             <Icon color="primary">
               <TelegramIcon color="white" />
@@ -168,9 +160,8 @@ export const TelegramDialog: FC = () => {
               {status?.configured ? "Configured" : "Not configured"}
             </Badge>
           </HStack>
-        </ModalHeader>
-        <ModalCloseButton mt={3} />
-        <ModalBody overflowY="auto">
+        </PagePanelHeader>
+<PagePanelBody>
           <VStack align="stretch" spacing={5}>
             <Text fontSize="sm" opacity={0.72}>
               Create a bot with @BotFather, start a chat with the bot, then enter its token and
@@ -275,13 +266,12 @@ export const TelegramDialog: FC = () => {
               </Button>
             </HStack>
           </VStack>
-        </ModalBody>
-        <ModalFooter>
+        </PagePanelBody>
+        <PagePanelFooter>
           <Button size="sm" variant="ghost" onClick={close}>
             Close
           </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+        </PagePanelFooter>
+      </PagePanel>
   );
 };

@@ -1,3 +1,4 @@
+import { PagePanel, PagePanelBody, PagePanelFooter, PagePanelHeader } from "./PagePanel";
 import {
   Alert,
   AlertIcon,
@@ -6,11 +7,6 @@ import {
   Flex,
   HStack,
   Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalOverlay,
   SimpleGrid,
   Spinner,
   Switch,
@@ -385,22 +381,7 @@ export const DomainDialog: FC = () => {
   const dueCount = data?.domains.filter((item) => item.renewal_due).length || 0;
 
   return (
-    <Modal isOpen={isShowingDomain} onClose={() => onShowingDomain(false)}>
-      <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
-      <ModalContent
-        mx={3}
-        maxW="896px"
-        bg="#FFFFFF"
-        border="1px solid #D5DAE6"
-        borderRadius="16px"
-        overflow="hidden"
-        boxShadow="0 20px 50px rgba(20, 24, 36, 0.18)"
-        _dark={{
-          bg: "#1B1F2A",
-          borderColor: "#32384A",
-          boxShadow: "0 20px 50px rgba(0, 0, 0, 0.55)",
-        }}
-      >
+    <PagePanel isOpen={isShowingDomain}>
         <Flex
           px={6}
           py={4}
@@ -451,7 +432,7 @@ export const DomainDialog: FC = () => {
           </Box>
         </Flex>
 
-        <ModalBody px={6} py={5} maxH="calc(100vh - 190px)" overflowY="auto">
+        <PagePanelBody px={6} py={5} >
           <HStack spacing={2} mb={5} flexWrap="wrap">
             <Button
               {...buttonProps}
@@ -885,9 +866,9 @@ export const DomainDialog: FC = () => {
               ) : null}
             </VStack>
           )}
-        </ModalBody>
+        </PagePanelBody>
 
-        <ModalFooter
+        <PagePanelFooter
           px={6}
           py={4}
           borderTop="1px solid #D5DAE6"
@@ -900,8 +881,7 @@ export const DomainDialog: FC = () => {
           >
             Tutup
           </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+        </PagePanelFooter>
+      </PagePanel>
   );
 };

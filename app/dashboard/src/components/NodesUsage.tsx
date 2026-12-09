@@ -1,14 +1,8 @@
+import { PagePanel, PagePanelBody, PagePanelFooter, PagePanelHeader } from "./PagePanel";
 import {
   Box,
   CircularProgress,
   HStack,
-  Modal,
-  ModalBody,
-  ModalCloseButton,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  ModalOverlay,
   Text,
   VStack,
   chakra,
@@ -72,10 +66,8 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
   const disabled = loading;
 
   return (
-    <Modal isOpen={isShowingNodesUsage} onClose={onClose} size="2xl">
-      <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
-      <ModalContent mx="3" w="full">
-        <ModalHeader pt={6}>
+    <PagePanel isOpen={isShowingNodesUsage}>
+        <PagePanelHeader pt={6}>
           <HStack gap={2}>
             <Icon color="primary">
               <UsageIcon color="white" />
@@ -84,9 +76,8 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
               {t("header.nodesUsage")}
             </Text>
           </HStack>
-        </ModalHeader>
-        <ModalCloseButton mt={3} disabled={disabled} />
-        <ModalBody>
+        </PagePanelHeader>
+<PagePanelBody>
           <VStack gap={4}>
             <UsageFilter
               defaultValue={usageFilter}
@@ -106,9 +97,8 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
               </Suspense>
             </Box>
           </VStack>
-        </ModalBody>
-        <ModalFooter mt="3"></ModalFooter>
-      </ModalContent>
-    </Modal>
+        </PagePanelBody>
+        <PagePanelFooter mt="3"></PagePanelFooter>
+      </PagePanel>
   );
 };

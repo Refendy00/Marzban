@@ -1,3 +1,4 @@
+import { PagePanel, PagePanelBody, PagePanelFooter, PagePanelHeader } from "./PagePanel";
 import {
   Badge,
   Box,
@@ -8,13 +9,6 @@ import {
   HStack,
   IconButton,
   Input,
-  Modal,
-  ModalBody,
-  ModalCloseButton,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  ModalOverlay,
   Select,
   SimpleGrid,
   Tab,
@@ -429,7 +423,7 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
 
   return (
     <>
-      <ModalBody>
+      <PagePanelBody>
         <Tabs index={tabIndex} onChange={setTabIndex} colorScheme="primary">
           <TabList overflowX="auto">
             <Tab>Overview</Tab>
@@ -613,8 +607,8 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
             </TabPanel>
           </TabPanels>
         </Tabs>
-      </ModalBody>
-      <ModalFooter>
+      </PagePanelBody>
+      <PagePanelFooter>
         <HStack w="full" justifyContent="space-between" flexWrap="wrap">
           <Button
             size="sm"
@@ -649,7 +643,7 @@ const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
             )}
           </HStack>
         </HStack>
-      </ModalFooter>
+      </PagePanelFooter>
     </>
   );
 };
@@ -660,10 +654,8 @@ export const CoreSettingsModal: FC = () => {
   const { t } = useTranslation();
 
   return (
-    <Modal isOpen={isEditingCore} onClose={onClose} size="4xl">
-      <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
-      <ModalContent mx="3" w="full">
-        <ModalHeader pt={6}>
+    <PagePanel isOpen={isEditingCore}>
+        <PagePanelHeader pt={6}>
           <HStack gap={2}>
             <Icon color="primary">
               <UsageIcon color="white" />
@@ -672,10 +664,8 @@ export const CoreSettingsModal: FC = () => {
               {t("core.title")}
             </Text>
           </HStack>
-        </ModalHeader>
-        <ModalCloseButton mt={3} />
-        <CoreSettingModalContent onClose={onClose} />
-      </ModalContent>
-    </Modal>
+        </PagePanelHeader>
+<CoreSettingModalContent onClose={onClose} />
+      </PagePanel>
   );
 };

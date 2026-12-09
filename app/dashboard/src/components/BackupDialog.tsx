@@ -1,15 +1,9 @@
+import { PagePanel, PagePanelBody, PagePanelFooter, PagePanelHeader } from "./PagePanel";
 import {
   Box,
   Button,
   chakra,
   HStack,
-  Modal,
-  ModalBody,
-  ModalCloseButton,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  ModalOverlay,
   Text,
   useToast,
   VStack,
@@ -149,10 +143,8 @@ export const BackupDialog: FC = () => {
   };
 
   return (
-    <Modal isOpen={isShowingBackup} onClose={() => onShowingBackup(false)} size="3xl">
-      <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
-      <ModalContent mx="3" w="full">
-        <ModalHeader pt={6}>
+    <PagePanel isOpen={isShowingBackup}>
+        <PagePanelHeader pt={6}>
           <HStack gap={2}>
             <Icon color="primary">
               <BackupIcon color="white" />
@@ -161,9 +153,8 @@ export const BackupDialog: FC = () => {
               Backup
             </Text>
           </HStack>
-        </ModalHeader>
-        <ModalCloseButton mt={3} />
-        <ModalBody>
+        </PagePanelHeader>
+<PagePanelBody>
           <VStack align="stretch" spacing={5}>
             <HStack flexWrap="wrap">
               <Button
@@ -270,13 +261,12 @@ export const BackupDialog: FC = () => {
               </VStack>
             </Box>
           </VStack>
-        </ModalBody>
-        <ModalFooter>
+        </PagePanelBody>
+        <PagePanelFooter>
           <Button size="sm" variant="ghost" onClick={() => onShowingBackup(false)}>
             Close
           </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+        </PagePanelFooter>
+      </PagePanel>
   );
 };

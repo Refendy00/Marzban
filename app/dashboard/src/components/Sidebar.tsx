@@ -44,13 +44,7 @@ export const Sidebar: FC<SidebarProps> = ({
     isEditingCore,
     isShowingBackup,
     isShowingTelegram,
-    onShowingSSHServer,
-    onShowingXrayServer,
-    onShowingDomain,
-    onEditingNodes,
-    onShowingNodesUsage,
-    onShowingBackup,
-    onShowingTelegram,
+    openOnlyPage,
     onResetAllUsage,
   } = useDashboard();
 
@@ -320,7 +314,7 @@ export const Sidebar: FC<SidebarProps> = ({
                     }
                   : undefined
               }
-              onClick={() => runAction(() => {})}
+              onClick={() => runAction(() => openOnlyPage("users"))}
             >
               <Box
                 display="inline-flex"
@@ -380,7 +374,7 @@ export const Sidebar: FC<SidebarProps> = ({
                     <Box
                       {...subItemBase}
                       bg={isShowingSSHServer ? "rgba(88, 101, 242, 0.16)" : undefined}
-                      onClick={() => runAction(() => onShowingSSHServer(true))}
+                      onClick={() => runAction(() => openOnlyPage("ssh"))}
                     >
                       <Flex align="center" gap={2.5}>
                         <MaterialIcon name="terminal" size={17} />
@@ -391,7 +385,7 @@ export const Sidebar: FC<SidebarProps> = ({
                     <Box
                       {...subItemBase}
                       bg={isShowingXrayServer ? "rgba(88, 101, 242, 0.16)" : undefined}
-                      onClick={() => runAction(() => onShowingXrayServer(true))}
+                      onClick={() => runAction(() => openOnlyPage("xray"))}
                     >
                       <Flex align="center" gap={2.5}>
                         <MaterialIcon name="hub" size={17} />
@@ -445,7 +439,7 @@ export const Sidebar: FC<SidebarProps> = ({
                     <Box
                       {...subItemBase}
                       bg={isShowingDomain ? "rgba(88, 101, 242, 0.16)" : undefined}
-                      onClick={() => runAction(() => onShowingDomain(true))}
+                      onClick={() => runAction(() => openOnlyPage("domain"))}
                     >
                       <Flex align="center" gap={2.5}>
                         <MaterialIcon name="verified_user" size={17} />
@@ -455,7 +449,7 @@ export const Sidebar: FC<SidebarProps> = ({
                     <Box
                       {...subItemBase}
                       bg={isEditingNodes ? "rgba(88, 101, 242, 0.16)" : undefined}
-                      onClick={() => runAction(() => onEditingNodes(true))}
+                      onClick={() => runAction(() => openOnlyPage("nodes"))}
                     >
                       <Flex align="center" gap={2.5}>
                         <MaterialIcon name="lan" size={17} />
@@ -465,7 +459,7 @@ export const Sidebar: FC<SidebarProps> = ({
                     <Box
                       {...subItemBase}
                       bg={isShowingNodesUsage ? "rgba(88, 101, 242, 0.16)" : undefined}
-                      onClick={() => runAction(() => onShowingNodesUsage(true))}
+                      onClick={() => runAction(() => openOnlyPage("nodes-usage"))}
                     >
                       <Flex align="center" gap={2.5}>
                         <MaterialIcon name="donut_large" size={17} />
@@ -518,11 +512,7 @@ export const Sidebar: FC<SidebarProps> = ({
                     <Box
                       {...subItemBase}
                       bg={isEditingCore ? "rgba(88, 101, 242, 0.16)" : undefined}
-                      onClick={() =>
-                        runAction(() =>
-                          useDashboard.setState({ isEditingCore: true })
-                        )
-                      }
+                      onClick={() => runAction(() => openOnlyPage("core"))}
                     >
                       <Flex align="center" gap={2.5}>
                         <MaterialIcon name="settings" size={17} />
@@ -532,7 +522,7 @@ export const Sidebar: FC<SidebarProps> = ({
                     <Box
                       {...subItemBase}
                       bg={isShowingBackup ? "rgba(88, 101, 242, 0.16)" : undefined}
-                      onClick={() => runAction(() => onShowingBackup(true))}
+                      onClick={() => runAction(() => openOnlyPage("backup"))}
                     >
                       <Flex align="center" gap={2.5}>
                         <MaterialIcon name="backup" size={17} />
@@ -542,7 +532,7 @@ export const Sidebar: FC<SidebarProps> = ({
                     <Box
                       {...subItemBase}
                       bg={isShowingTelegram ? "rgba(88, 101, 242, 0.16)" : undefined}
-                      onClick={() => runAction(() => onShowingTelegram(true))}
+                      onClick={() => runAction(() => openOnlyPage("telegram"))}
                     >
                       <Flex align="center" gap={2.5}>
                         <MaterialIcon name="send" size={17} />
@@ -582,7 +572,7 @@ export const Sidebar: FC<SidebarProps> = ({
               <Tooltip label={t("header.sshServer")} placement="right">
                 <Box
                   {...railBtnProps}
-                  onClick={() => runAction(() => onShowingSSHServer(true))}
+                  onClick={() => runAction(() => openOnlyPage("ssh"))}
                 >
                   <MaterialIcon name="terminal" size={19} />
                 </Box>
@@ -590,7 +580,7 @@ export const Sidebar: FC<SidebarProps> = ({
               <Tooltip label={t("header.xrayServer")} placement="right">
                 <Box
                   {...railBtnProps}
-                  onClick={() => runAction(() => onShowingXrayServer(true))}
+                  onClick={() => runAction(() => openOnlyPage("xray"))}
                 >
                   <MaterialIcon name="hub" size={19} />
                 </Box>
@@ -598,7 +588,7 @@ export const Sidebar: FC<SidebarProps> = ({
               <Tooltip label={t("header.domain", { defaultValue: "Domain & SSL" })} placement="right">
                 <Box
                   {...railBtnProps}
-                  onClick={() => runAction(() => onShowingDomain(true))}
+                  onClick={() => runAction(() => openOnlyPage("domain"))}
                 >
                   <MaterialIcon name="verified_user" size={19} />
                 </Box>
@@ -606,7 +596,7 @@ export const Sidebar: FC<SidebarProps> = ({
               <Tooltip label={t("header.nodeSettings")} placement="right">
                 <Box
                   {...railBtnProps}
-                  onClick={() => runAction(() => onEditingNodes(true))}
+                  onClick={() => runAction(() => openOnlyPage("nodes"))}
                 >
                   <MaterialIcon name="lan" size={19} />
                 </Box>
@@ -614,7 +604,7 @@ export const Sidebar: FC<SidebarProps> = ({
               <Tooltip label={t("header.backup", { defaultValue: "Backup" })} placement="right">
                 <Box
                   {...railBtnProps}
-                  onClick={() => runAction(() => onShowingBackup(true))}
+                  onClick={() => runAction(() => openOnlyPage("backup"))}
                 >
                   <MaterialIcon name="backup" size={19} />
                 </Box>
@@ -622,7 +612,7 @@ export const Sidebar: FC<SidebarProps> = ({
               <Tooltip label={t("header.telegram", { defaultValue: "Telegram" })} placement="right">
                 <Box
                   {...railBtnProps}
-                  onClick={() => runAction(() => onShowingTelegram(true))}
+                  onClick={() => runAction(() => openOnlyPage("telegram"))}
                 >
                   <MaterialIcon name="send" size={19} />
                 </Box>
@@ -630,11 +620,7 @@ export const Sidebar: FC<SidebarProps> = ({
               <Tooltip label="Core Settings" placement="right">
                 <Box
                   {...railBtnProps}
-                  onClick={() =>
-                    runAction(() =>
-                      useDashboard.setState({ isEditingCore: true })
-                    )
-                  }
+                  onClick={() => runAction(() => openOnlyPage("core"))}
                 >
                   <MaterialIcon name="settings" size={19} />
                 </Box>

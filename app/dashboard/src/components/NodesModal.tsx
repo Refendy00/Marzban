@@ -1,3 +1,4 @@
+import { PagePanel, PagePanelBody, PagePanelFooter, PagePanelHeader } from "./PagePanel";
 import {
   Accordion,
   AccordionButton,
@@ -18,12 +19,6 @@ import {
   FormLabel,
   HStack,
   IconButton,
-  Modal,
-  ModalBody,
-  ModalCloseButton,
-  ModalContent,
-  ModalHeader,
-  ModalOverlay,
   Switch,
   Text,
   Tooltip,
@@ -558,16 +553,13 @@ export const NodesDialog: FC = () => {
 
   return (
     <>
-      <Modal isOpen={isEditingNodes} onClose={onClose}>
-        <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
-        <ModalContent mx="3" w="fit-content" maxW="3xl">
-          <ModalHeader pt={6}>
+      <PagePanel isOpen={isEditingNodes}>
+          <PagePanelHeader pt={6}>
             <Icon color="primary">
               <ModalIcon color="white" />
             </Icon>
-          </ModalHeader>
-          <ModalCloseButton mt={3} />
-          <ModalBody w="440px" pb={6} pt={3}>
+          </PagePanelHeader>
+<PagePanelBody w="full" pb={6} pt={3}>
             <Text mb={3} opacity={0.8} fontSize="sm">
               {t("nodes.title")}
             </Text>
@@ -597,9 +589,8 @@ export const NodesDialog: FC = () => {
                 />
               </VStack>
             </Accordion>
-          </ModalBody>
-        </ModalContent>
-      </Modal>
+          </PagePanelBody>
+        </PagePanel>
       <DeleteNodeModal deleteCallback={() => setOpenAccordions({})} />
     </>
   );

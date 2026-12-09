@@ -1,3 +1,4 @@
+import { PagePanel, PagePanelBody, PagePanelFooter } from "./PagePanel";
 import {
   Alert,
   AlertIcon,
@@ -7,11 +8,6 @@ import {
   Grid,
   GridItem,
   HStack,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalOverlay,
   SimpleGrid,
   Spinner,
   Text,
@@ -156,21 +152,6 @@ const formatDateOnly = (value?: string | null) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return date.toLocaleDateString("id-ID");
-};
-
-const modalShellProps = {
-  mx: 3,
-  maxW: "896px",
-  bg: "#FFFFFF",
-  border: "1px solid #D5DAE6",
-  borderRadius: "16px",
-  overflow: "hidden",
-  boxShadow: "0 20px 50px rgba(20, 24, 36, 0.18)",
-  _dark: {
-    bg: "#1B1F2A",
-    borderColor: "#32384A",
-    boxShadow: "0 20px 50px rgba(0, 0, 0, 0.55)",
-  },
 };
 
 const subCardProps = {
@@ -567,15 +548,7 @@ export const SSHServerDialog: FC = () => {
   const startedDate = formatDateOnly(data?.started_at);
 
   return (
-    <Modal
-      isOpen={isShowingSSHServer}
-      onClose={() => onShowingSSHServer(false)}
-      size="4xl"
-      scrollBehavior="inside"
-      isCentered
-    >
-      <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(8px)" />
-      <ModalContent {...modalShellProps}>
+    <PagePanel isOpen={isShowingSSHServer}>
         <ModalTopHeader
           icon="terminal"
           title="SSH Server"
@@ -590,7 +563,7 @@ export const SSHServerDialog: FC = () => {
           onClose={() => onShowingSSHServer(false)}
         />
 
-        <ModalBody p={6}>
+        <PagePanelBody p={6}>
           {loading && !data ? (
             <Flex justify="center" py={12}>
               <Spinner color="#5865F2" />
@@ -993,9 +966,9 @@ export const SSHServerDialog: FC = () => {
               </Box>
             </VStack>
           )}
-        </ModalBody>
+        </PagePanelBody>
 
-        <ModalFooter
+        <PagePanelFooter
           px={6}
           py={4}
           borderTop="1px solid #D5DAE6"
@@ -1020,9 +993,8 @@ export const SSHServerDialog: FC = () => {
               Refresh
             </Button>
           </HStack>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+        </PagePanelFooter>
+      </PagePanel>
   );
 };
 
@@ -1115,15 +1087,7 @@ export const XrayServerDialog: FC = () => {
     : "-";
 
   return (
-    <Modal
-      isOpen={isShowingXrayServer}
-      onClose={() => onShowingXrayServer(false)}
-      size="4xl"
-      scrollBehavior="inside"
-      isCentered
-    >
-      <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(8px)" />
-      <ModalContent {...modalShellProps}>
+    <PagePanel isOpen={isShowingXrayServer}>
         <ModalTopHeader
           icon="hub"
           title="Xray Server"
@@ -1150,7 +1114,7 @@ export const XrayServerDialog: FC = () => {
           onClose={() => onShowingXrayServer(false)}
         />
 
-        <ModalBody p={6}>
+        <PagePanelBody p={6}>
           {loading && !data ? (
             <Flex justify="center" py={12}>
               <Spinner color="#5865F2" />
@@ -1642,9 +1606,9 @@ export const XrayServerDialog: FC = () => {
               </Grid>
             </VStack>
           )}
-        </ModalBody>
+        </PagePanelBody>
 
-        <ModalFooter
+        <PagePanelFooter
           px={6}
           py={4}
           borderTop="1px solid #D5DAE6"
@@ -1708,8 +1672,7 @@ export const XrayServerDialog: FC = () => {
               </Button>
             </HStack>
           </Flex>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+        </PagePanelFooter>
+      </PagePanel>
   );
 };

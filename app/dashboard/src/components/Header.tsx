@@ -71,6 +71,30 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
   const { t } = useTranslation();
   const { colorMode, toggleColorMode } = useColorMode();
 
+  const {
+    isShowingSSHServer,
+    isShowingXrayServer,
+    isShowingDomain,
+    isEditingNodes,
+    isShowingNodesUsage,
+    isEditingCore,
+    isShowingBackup,
+    isShowingTelegram,
+    openOnlyPage,
+  } = useDashboard();
+
+  const pageMeta = (() => {
+    if (isShowingSSHServer) return { section: "Servers", title: t("header.sshServer") };
+    if (isShowingXrayServer) return { section: "Servers", title: t("header.xrayServer") };
+    if (isShowingDomain) return { section: "Network", title: t("header.domain", { defaultValue: "Domain & SSL" }) };
+    if (isEditingNodes) return { section: "Network", title: t("header.nodeSettings") };
+    if (isShowingNodesUsage) return { section: "Network", title: t("header.nodesUsage") };
+    if (isEditingCore) return { section: "System", title: "Core Settings" };
+    if (isShowingBackup) return { section: "System", title: t("header.backup", { defaultValue: "Backup" }) };
+    if (isShowingTelegram) return { section: "System", title: t("header.telegram", { defaultValue: "Telegram" }) };
+    return { section: "Menu Utama", title: t("users") };
+  })();
+
   return (
     <Flex
       as="header"
@@ -88,7 +112,7 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
       _dark={{ bg: "#131722", borderColor: "#262C3D" }}
       flexShrink={0}
     >
-      {/* Left: Mobile Drawer Button + Section Breadcrumb */}
+      {/* Left: Mobile Drawer Button + Dynamic Section Breadcrumb */}
       <Flex alignItems="center" gap={3} minW={0}>
         <Box
           as="button"
@@ -111,7 +135,7 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
             _dark={{ color: "#7F849C" }}
             lineHeight="1.2"
           >
-            Menu Utama
+            {pageMeta.section}
           </Text>
           <Text
             as="h1"
@@ -123,7 +147,7 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
             _dark={{ color: "#E4E7F5" }}
             isTruncated
           >
-            {t("users")}
+            {pageMeta.title}
           </Text>
         </Flex>
       </Flex>
@@ -151,9 +175,7 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
             as="button"
             type="button"
             aria-label="Core settings"
-            onClick={() => {
-              useDashboard.setState({ isEditingCore: true });
-            }}
+            onClick={() => openOnlyPage("core")}
             {...topIconBtnProps}
           >
             <MaterialIcon name="settings" size={18} />
