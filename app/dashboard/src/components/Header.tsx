@@ -2,6 +2,11 @@ import {
   Box,
   Flex,
   HStack,
+  Menu,
+  MenuButton,
+  MenuDivider,
+  MenuItem,
+  MenuList,
   Text,
   useColorMode,
 } from "@chakra-ui/react";
@@ -11,6 +16,7 @@ import isValid from "date-fns/isValid";
 import useGetUser from "hooks/useGetUser";
 import { FC, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { updateThemeColor } from "utils/themeColor";
 import { MaterialIcon } from "./MaterialIcon";
 
@@ -68,8 +74,12 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
   const { userData, getUserIsSuccess, getUserIsPending } = useGetUser();
   const isSudo =
     !getUserIsPending && getUserIsSuccess && Boolean(userData?.is_sudo);
+  const adminName =
+    (!getUserIsPending && getUserIsSuccess && userData?.username) || "admin";
+  const initials = adminName.slice(0, 2).toUpperCase();
   const { t } = useTranslation();
   const { colorMode, toggleColorMode } = useColorMode();
+  const navigate = useNavigate();
 
   const {
     isShowingSSHServer,
@@ -152,8 +162,8 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
         </Flex>
       </Flex>
 
-      {/* Right: Theme Toggle + Core Settings */}
-      <HStack spacing={2}>
+      {/* Right: Theme Toggle + Admin Pill */}
+      <HStack spacing={2.5}>
         <Box
           as="button"
           type="button"
@@ -170,17 +180,141 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
           />
         </Box>
 
-        {isSudo && (
-          <Box
-            as="button"
-            type="button"
-            aria-label="Core settings"
-            onClick={() => openOnlyPage("core")}
-            {...topIconBtnProps}
+        <Menu placement="bottom-end" isLazy>
+          <MenuButton
+            as={Box}
+            role="button"
+            tabIndex={0}
+            aria-label="Admin menu"
+            h="36px"
+            pl="6px"
+            pr="10px"
+            borderRadius="full"
+            bg="#F7F8FC"
+            border="1px solid #D5DAE6"
+            color="#141824"
+            cursor="pointer"
+            transition="all 120ms ease-out"
+            _hover={{ bg: "#EEF1F8" }}
+            _dark={{
+              bg: "#1B1F2A",
+              borderColor: "#32384A",
+              color: "#E4E7F5",
+              _hover: { bg: "#262A35" },
+            }}
+            sx={{
+              "& > span": {
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                height: "100%",
+              },
+            }}
           >
-            <MaterialIcon name="settings" size={18} />
-          </Box>
-        )}
+            <Flex
+              w="24px"
+              h="24px"
+              borderRadius="full"
+              bg="#EEF1FF"
+              color="#4338CA"
+              _dark={{ bg: "#3F447D", color: "#BEC2FF" }}
+              fontSize="10px"
+              fontWeight="700"
+              align="center"
+              justify="center"
+              flexShrink={0}
+            >
+              {initials}
+            </Flex>
+            <Text
+              display={{ base: "none", sm: "inline" }}
+              fontSize="13px"
+              fontWeight="600"
+              maxW="120px"
+              isTruncated
+            >
+              {adminName}
+            </Text>
+            <Box
+              display="inline-flex"
+              color="#687086"
+              _dark={{ color: "#7F849C" }}
+            >
+              <MaterialIcon name="expand_more" size={16} />
+            </Box>
+          </MenuButton>
+
+          <MenuList
+            minW="196px"
+            zIndex={9999}
+            py={1.5}
+            bg="#FFFFFF"
+            borderColor="#D5DAE6"
+            borderRadius="12px"
+            boxShadow="0 12px 32px rgba(20, 24, 36, 0.14)"
+            _dark={{
+              bg: "#1B1F2A",
+              borderColor: "#32384A",
+              boxShadow: "0 12px 32px rgba(0, 0, 0, 0.5)",
+            }}
+          >
+            <Box px={3.5} py={2}>
+              <Text
+                fontSize="13px"
+                fontWeight="600"
+                color="#141824"
+                _dark={{ color: "#E4E7F5" }}
+              >
+                {adminName}
+              </Text>
+              <Text
+                fontSize="11px"
+                color="#687086"
+                _dark={{ color: "#7F849C" }}
+              >
+                {isSudo ? "Sudo Admin" : "Admin"}
+              </Text>
+            </Box>
+
+            {isSudo && (
+              <>
+                <MenuDivider borderColor="#D5DAE6" _dark={{ borderColor: "#262C3D" }} />
+                <MenuItem
+                  fontSize="13px"
+                  fontWeight="500"
+                  icon={<MaterialIcon name="backup" size={17} />}
+                  onClick={() => openOnlyPage("backup")}
+                >
+                  {t("header.backup", { defaultValue: "Backup" })}
+                </MenuItem>
+                <MenuItem
+                  fontSize="13px"
+                  fontWeight="500"
+                  icon={<MaterialIcon name="send" size={17} />}
+                  onClick={() => openOnlyPage("telegram")}
+                >
+                  {t("header.telegram", { defaultValue: "Telegram" })}
+                </MenuItem>
+              </>
+            )}
+
+            <MenuDivider borderColor="#D5DAE6" _dark={{ borderColor: "#262C3D" }} />
+            <MenuItem
+              fontSize="13px"
+              fontWeight="600"
+              color="#B91C1C"
+              _hover={{ bg: "#FEE2E2", color: "#991B1B" }}
+              _dark={{
+                color: "#FFB4AB",
+                _hover: { bg: "#93000A", color: "#FFDAD6" },
+              }}
+              icon={<MaterialIcon name="logout" size={17} />}
+              onClick={() => navigate("/login")}
+            >
+              {t("header.logout")}
+            </MenuItem>
+          </MenuList>
+        </Menu>
       </HStack>
     </Flex>
   );
