@@ -1,4 +1,5 @@
 import { Box, Flex } from "@chakra-ui/react";
+import { BackupDialog } from "components/BackupDialog";
 import { CoreSettingsModal } from "components/CoreSettingsModal";
 import { DeleteUserModal } from "components/DeleteUserModal";
 import { DomainDialog } from "components/DomainDialog";
@@ -53,6 +54,7 @@ export const Dashboard: FC = () => {
       <SSHServerDialog />
       <XrayServerDialog />
       <DomainDialog />
+      <BackupDialog />
       <CoreSettingsModal />
       <Footer />
     </Flex>

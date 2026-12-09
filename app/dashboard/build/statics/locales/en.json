@@ -37,6 +37,7 @@
   "header.sshServer": "SSH Server",
   "header.xrayServer": "Xray Server",
   "header.domain": "Domain",
+  "header.backup": "Backup",
   "hostsDialog.addHost": "Add host",
   "hostsDialog.advancedOptions": "Advanced options",
   "hostsDialog.allowinsecure": "Allow Insecure",

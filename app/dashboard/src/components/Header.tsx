@@ -84,6 +84,7 @@ export const Header: FC<HeaderProps> = () => {
     onShowingSSHServer,
     onShowingXrayServer,
     onShowingDomain,
+    onShowingBackup,
   } = useDashboard();
   const { t } = useTranslation();
   const { colorMode, toggleColorMode } = useColorMode();
@@ -269,6 +270,17 @@ export const Header: FC<HeaderProps> = () => {
                     </Box>
                     <Text fontSize="15px" fontWeight="600" lineHeight="22px">
                       {t("header.domain")}
+                    </Text>
+                  </Box>
+                  <Box
+                    {...navItemProps}
+                    onClick={() => handleAction(() => onShowingBackup(true))}
+                  >
+                    <Box color="#4F46E5" _dark={{ color: "#BEC2FF" }} display="flex">
+                      <MaterialIcon name="backup" size={22} />
+                    </Box>
+                    <Text fontSize="15px" fontWeight="600" lineHeight="22px">
+                      {t("header.backup")}
                     </Text>
                   </Box>
                 </VStack>

@@ -50,6 +50,7 @@ type DashboardStateType = {
   isShowingSSHServer: boolean;
   isShowingXrayServer: boolean;
   isShowingDomain: boolean;
+  isShowingBackup: boolean;
   isResetingAllUsage: boolean;
   resetUsageUser: User | null;
   revokeSubscriptionUser: User | null;
@@ -73,6 +74,7 @@ type DashboardStateType = {
   onShowingSSHServer: (isShowingSSHServer: boolean) => void;
   onShowingXrayServer: (isShowingXrayServer: boolean) => void;
   onShowingDomain: (isShowingDomain: boolean) => void;
+  onShowingBackup: (isShowingBackup: boolean) => void;
   resetDataUsage: (user: User) => Promise<void>;
   revokeSubscription: (user: User) => Promise<void>;
   quickRenewUser: (user: User, days: number) => Promise<void>;
@@ -126,6 +128,7 @@ export const useDashboard = create(
     isShowingSSHServer: false,
     isShowingXrayServer: false,
     isShowingDomain: false,
+    isShowingBackup: false,
     resetUsageUser: null,
     revokeSubscriptionUser: null,
     filters: {
@@ -211,6 +214,9 @@ export const useDashboard = create(
     },
     onShowingDomain: (isShowingDomain: boolean) => {
       set({ isShowingDomain });
+    },
+    onShowingBackup: (isShowingBackup: boolean) => {
+      set({ isShowingBackup });
     },
     setSubLink: (subscribeUrl) => {
       set({ subscribeUrl });
