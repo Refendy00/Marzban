@@ -1,4 +1,4 @@
-import { PagePanel, PagePanelBody, PagePanelFooter } from "./PagePanel";
+import { PagePanel, PagePanelBody } from "./PagePanel";
 import {
   Alert,
   AlertIcon,
@@ -1072,7 +1072,7 @@ export const SSHServerDialog: FC = () => {
 export const XrayServerDialog: FC = () => {
   const {
     isShowingXrayServer,
-    onShowingXrayServer,
+    isEditingHosts,
     onEditingHosts,
   } = useDashboard();
   const toast = useToast();
@@ -1080,6 +1080,8 @@ export const XrayServerDialog: FC = () => {
   const [loading, setLoading] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const [unblocking, setUnblocking] = useState<number | null>(null);
+  const [expandedInbound, setExpandedInbound] = useState<string | null>(null);
+  const [togglingHost, setTogglingHost] = useState<string>("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -1097,6 +1099,48 @@ export const XrayServerDialog: FC = () => {
   useEffect(() => {
     if (isShowingXrayServer) load();
   }, [isShowingXrayServer, load]);
+
+  useEffect(() => {
+    if (isShowingXrayServer && !isEditingHosts) {
+      load();
+    }
+  }, [isEditingHosts, isShowingXrayServer, load]);
+
+  const toggleHostDisabled = async (inboundTag: string, hostIndex: number) => {
+    const key = `${inboundTag}:${hostIndex}`;
+    setTogglingHost(key);
+    try {
+      const allHosts = await fetch<Record<string, any[]>>("/hosts");
+      const list = Array.isArray(allHosts?.[inboundTag])
+        ? [...allHosts[inboundTag]]
+        : null;
+      if (!list || !list[hostIndex]) {
+        throw new Error("Host tidak ditemukan");
+      }
+      const nextDisabled = !list[hostIndex].is_disabled;
+      list[hostIndex] = { ...list[hostIndex], is_disabled: nextDisabled };
+      await fetch("/hosts", {
+        method: "PUT",
+        body: { ...allHosts, [inboundTag]: list },
+      });
+      toast({
+        title: nextDisabled ? "Host dinonaktifkan" : "Host diaktifkan",
+        status: "success",
+        duration: 2500,
+        isClosable: true,
+      });
+      await load();
+    } catch {
+      toast({
+        title: "Gagal mengubah status host",
+        status: "error",
+        duration: 3000,
+        isClosable: true,
+      });
+    } finally {
+      setTogglingHost("");
+    }
+  };
 
   const restartCore = async () => {
     if (
@@ -1182,7 +1226,37 @@ export const XrayServerDialog: FC = () => {
               />
             ) : null
           }
-          onClose={() => onShowingXrayServer(false)}
+          rightActions={
+            <>
+              <Button
+                {...refreshBtnProps}
+                h="34px"
+                px={3.5}
+                fontSize="13px"
+                leftIcon={<MaterialIcon name="refresh" size={17} />}
+                onClick={load}
+                isLoading={loading}
+              >
+                Refresh
+              </Button>
+              <Button
+                h="34px"
+                px={3.5}
+                fontSize="13px"
+                fontWeight="600"
+                borderRadius="8px"
+                bg="#BB5A00"
+                color="#FFFDFF"
+                transition="all 120ms ease-out"
+                _hover={{ bg: "#FFB689", color: "#512300" }}
+                leftIcon={<MaterialIcon name="restart_alt" size={17} />}
+                onClick={restartCore}
+                isLoading={restarting}
+              >
+                Restart Xray
+              </Button>
+            </>
+          }
         />
 
         <PagePanelBody p={6}>
@@ -1309,117 +1383,272 @@ export const XrayServerDialog: FC = () => {
                           .join(" | ");
                       })();
 
+                      const isOpen = expandedInbound === inbound.tag;
+
                       return (
                         <Box
                           key={inbound.tag}
                           {...subCardProps}
-                          px={3.5}
-                          py={2}
+                          overflow="hidden"
                         >
-                          <Flex
-                            justify="space-between"
-                            align="center"
-                            gap={2}
-                            wrap="wrap"
+                          <Box
+                            px={3.5}
+                            py={2.5}
+                            cursor="pointer"
+                            transition="background 120ms ease-out"
+                            _hover={{ bg: "#EEF1F8" }}
+                            _dark={{ _hover: { bg: "#1E2332" } }}
+                            onClick={() =>
+                              setExpandedInbound(isOpen ? null : inbound.tag)
+                            }
                           >
-                            <HStack spacing={2} wrap="wrap">
-                              <Text
-                                fontSize="13px"
-                                fontWeight="600"
-                                color="#141824"
-                                _dark={{ color: "#DFE2F1" }}
-                              >
-                                {inbound.tag}
-                              </Text>
-                              <Box
-                                as="span"
-                                px={1.5}
-                                py="1px"
-                                borderRadius="4px"
-                                fontSize="10px"
-                                lineHeight="14px"
-                                letterSpacing="0.4px"
-                                fontWeight="600"
-                                textTransform="uppercase"
-                                bg="#EEF1F8"
-                                color="#4A5065"
-                                _dark={{ bg: "#262A35", color: "#C6C5D7" }}
-                              >
-                                {inbound.protocol}
-                              </Box>
-                              <Box
-                                as="span"
-                                px={1.5}
-                                py="1px"
-                                borderRadius="4px"
-                                fontSize="10px"
-                                lineHeight="14px"
-                                letterSpacing="0.4px"
-                                fontWeight="600"
-                                textTransform="uppercase"
-                                bg={inbound.reachable ? "#DCFCE7" : "#FEE2E2"}
-                                color={
-                                  inbound.reachable ? "#15803D" : "#B91C1C"
-                                }
-                                _dark={{
-                                  bg: inbound.reachable ? "#005236" : "#93000A",
-                                  color: inbound.reachable
-                                    ? "#6FFBBE"
-                                    : "#FFDAD6",
-                                }}
-                              >
-                                {inbound.reachable ? "Reachable" : "Unreachable"}
-                              </Box>
-                            </HStack>
+                            <Flex
+                              justify="space-between"
+                              align="center"
+                              gap={2}
+                              wrap="wrap"
+                            >
+                              <HStack spacing={2} wrap="wrap">
+                                <Box
+                                  display="inline-flex"
+                                  color="#687086"
+                                  _dark={{ color: "#8F8FA0" }}
+                                  transform={
+                                    isOpen ? "rotate(180deg)" : "rotate(0deg)"
+                                  }
+                                  transition="transform 150ms ease"
+                                >
+                                  <MaterialIcon name="expand_more" size={18} />
+                                </Box>
+                                <Text
+                                  fontSize="13px"
+                                  fontWeight="600"
+                                  color="#141824"
+                                  _dark={{ color: "#DFE2F1" }}
+                                >
+                                  {inbound.tag}
+                                </Text>
+                                <Box
+                                  as="span"
+                                  px={1.5}
+                                  py="1px"
+                                  borderRadius="4px"
+                                  fontSize="10px"
+                                  lineHeight="14px"
+                                  letterSpacing="0.4px"
+                                  fontWeight="600"
+                                  textTransform="uppercase"
+                                  bg="#EEF1F8"
+                                  color="#4A5065"
+                                  _dark={{ bg: "#262A35", color: "#C6C5D7" }}
+                                >
+                                  {inbound.protocol}
+                                </Box>
+                                <Box
+                                  as="span"
+                                  px={1.5}
+                                  py="1px"
+                                  borderRadius="4px"
+                                  fontSize="10px"
+                                  lineHeight="14px"
+                                  letterSpacing="0.4px"
+                                  fontWeight="600"
+                                  textTransform="uppercase"
+                                  bg={inbound.reachable ? "#DCFCE7" : "#FEE2E2"}
+                                  color={
+                                    inbound.reachable ? "#15803D" : "#B91C1C"
+                                  }
+                                  _dark={{
+                                    bg: inbound.reachable
+                                      ? "#005236"
+                                      : "#93000A",
+                                    color: inbound.reachable
+                                      ? "#6FFBBE"
+                                      : "#FFDAD6",
+                                  }}
+                                >
+                                  {inbound.reachable
+                                    ? "Reachable"
+                                    : "Unreachable"}
+                                </Box>
+                                <Text
+                                  fontSize="11px"
+                                  color="#687086"
+                                  _dark={{ color: "#8F8FA0" }}
+                                >
+                                  {inbound.hosts.length} host
+                                </Text>
+                              </HStack>
 
-                            <HStack spacing={2.5}>
-                              <Text
-                                fontFamily="mono"
-                                fontSize="12px"
-                                fontWeight="500"
-                                color="#141824"
-                                _dark={{ color: "#DFE2F1" }}
-                                className="tabular-nums"
-                              >
-                                {inbound.listen || "0.0.0.0"}:
-                                {inbound.port || "-"}
-                              </Text>
-                              <Text
-                                fontSize="11px"
-                                color="#687086"
-                                _dark={{ color: "#8F8FA0" }}
-                                className="tabular-nums"
-                              >
-                                {inbound.reachable
-                                  ? `${inbound.latency_ms ?? 0} ms`
-                                  : inbound.error || "Tidak merespons"}
-                              </Text>
-                            </HStack>
-                          </Flex>
+                              <HStack spacing={2.5}>
+                                <Text
+                                  fontFamily="mono"
+                                  fontSize="12px"
+                                  fontWeight="500"
+                                  color="#141824"
+                                  _dark={{ color: "#DFE2F1" }}
+                                  className="tabular-nums"
+                                >
+                                  {inbound.listen || "0.0.0.0"}:
+                                  {inbound.port || "-"}
+                                </Text>
+                                <Text
+                                  fontSize="11px"
+                                  color="#687086"
+                                  _dark={{ color: "#8F8FA0" }}
+                                  className="tabular-nums"
+                                >
+                                  {inbound.reachable
+                                    ? `${inbound.latency_ms ?? 0} ms`
+                                    : inbound.error || "Tidak merespons"}
+                                </Text>
+                                <Button
+                                  size="xs"
+                                  h="24px"
+                                  px={2.5}
+                                  borderRadius="6px"
+                                  bg="#EEF1FF"
+                                  color="#4338CA"
+                                  _hover={{ bg: "#5865F2", color: "#FFFFFF" }}
+                                  _dark={{
+                                    bg: "#282E5C",
+                                    color: "#BEC2FF",
+                                    _hover: { bg: "#5865F2", color: "#FFFFFF" },
+                                  }}
+                                  leftIcon={<MaterialIcon name="edit" size={13} />}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onEditingHosts(true);
+                                  }}
+                                >
+                                  Edit Host
+                                </Button>
+                              </HStack>
+                            </Flex>
 
-                          <Flex
-                            justify="space-between"
-                            align="center"
-                            gap={2}
-                            wrap="wrap"
-                            mt={1}
-                            color="#687086"
-                            _dark={{ color: "#8F8FA0" }}
-                          >
-                            <Text fontSize="11px">
-                              {inbound.network} · TLS {inbound.tls}
-                              {inbound.path ? ` · ${inbound.path}` : ""}
-                            </Text>
-                            {hostSummary && (
-                              <Text
-                                fontFamily="mono"
-                                fontSize="11px"
-                                noOfLines={1}
-                              >
-                                {hostSummary}
+                            <Flex
+                              justify="space-between"
+                              align="center"
+                              gap={2}
+                              wrap="wrap"
+                              mt={1}
+                              pl="26px"
+                              color="#687086"
+                              _dark={{ color: "#8F8FA0" }}
+                            >
+                              <Text fontSize="11px">
+                                {inbound.network} · TLS {inbound.tls}
+                                {inbound.path ? ` · ${inbound.path}` : ""}
                               </Text>
-                            )}
-                          </Flex>
+                              {hostSummary && (
+                                <Text
+                                  fontFamily="mono"
+                                  fontSize="11px"
+                                  noOfLines={1}
+                                >
+                                  {hostSummary}
+                                </Text>
+                              )}
+                            </Flex>
+                          </Box>
+
+                          <Collapse in={isOpen} animateOpacity>
+                            <Box
+                              px={4}
+                              py={2.5}
+                              bg="#FFFFFF"
+                              borderTop="1px dashed #D5DAE6"
+                              _dark={{
+                                bg: "#1B1F2A",
+                                borderColor: "#262C3D",
+                              }}
+                            >
+                              {inbound.hosts.length > 0 ? (
+                                <VStack align="stretch" spacing={2}>
+                                  {inbound.hosts.map((host, idx) => {
+                                    const key = `${inbound.tag}:${idx}`;
+                                    return (
+                                      <Flex
+                                        key={`${host.remark}-${idx}`}
+                                        justify="space-between"
+                                        align="center"
+                                        gap={3}
+                                        wrap="wrap"
+                                        opacity={host.is_disabled ? 0.55 : 1}
+                                      >
+                                        <Box minW={0}>
+                                          <Text
+                                            fontSize="12px"
+                                            fontWeight="600"
+                                            color="#141824"
+                                            _dark={{ color: "#DFE2F1" }}
+                                            noOfLines={1}
+                                          >
+                                            {host.remark || "(tanpa remark)"}
+                                          </Text>
+                                          <Text
+                                            fontFamily="mono"
+                                            fontSize="11px"
+                                            color="#687086"
+                                            _dark={{ color: "#8F8FA0" }}
+                                          >
+                                            {host.address}:
+                                            {host.port || inbound.port || "-"} ·{" "}
+                                            {host.security}
+                                            {host.path ? ` · ${host.path}` : ""}
+                                          </Text>
+                                        </Box>
+
+                                        <Button
+                                          size="xs"
+                                          h="24px"
+                                          px={2.5}
+                                          borderRadius="full"
+                                          fontSize="11px"
+                                          fontWeight="600"
+                                          bg={
+                                            host.is_disabled
+                                              ? "#EEF1F8"
+                                              : "#DCFCE7"
+                                          }
+                                          color={
+                                            host.is_disabled
+                                              ? "#4A5065"
+                                              : "#15803D"
+                                          }
+                                          _hover={{ opacity: 0.85 }}
+                                          _dark={{
+                                            bg: host.is_disabled
+                                              ? "#262A35"
+                                              : "#005236",
+                                            color: host.is_disabled
+                                              ? "#8F8FA0"
+                                              : "#6FFBBE",
+                                          }}
+                                          isLoading={togglingHost === key}
+                                          onClick={() =>
+                                            toggleHostDisabled(inbound.tag, idx)
+                                          }
+                                        >
+                                          {host.is_disabled
+                                            ? "Nonaktif"
+                                            : "Aktif"}
+                                        </Button>
+                                      </Flex>
+                                    );
+                                  })}
+                                </VStack>
+                              ) : (
+                                <Text
+                                  fontSize="12px"
+                                  color="#687086"
+                                  _dark={{ color: "#8F8FA0" }}
+                                >
+                                  Belum ada host dikonfigurasi untuk inbound ini.
+                                </Text>
+                              )}
+                            </Box>
+                          </Collapse>
                         </Box>
                       );
                     })}
@@ -1678,72 +1907,6 @@ export const XrayServerDialog: FC = () => {
             </VStack>
           )}
         </PagePanelBody>
-
-        <PagePanelFooter
-          px={6}
-          py={4}
-          borderTop="1px solid #D5DAE6"
-          bg="#F7F8FC"
-          _dark={{ borderColor: "#32384A", bg: "#171B26" }}
-        >
-          <Flex w="full" justify="space-between" align="center" gap={3} wrap="wrap">
-            <HStack spacing={2}>
-              <Button
-                {...secondaryBtnProps}
-                onClick={() => {
-                  onShowingXrayServer(false);
-                  onEditingHosts(true);
-                }}
-              >
-                Host Settings
-              </Button>
-              <Button
-                {...secondaryBtnProps}
-                onClick={() => {
-                  onShowingXrayServer(false);
-                  useDashboard.setState({ isEditingCore: true });
-                }}
-              >
-                Configuration &amp; Logs
-              </Button>
-            </HStack>
-
-            <HStack spacing={2.5}>
-              <Button
-                {...secondaryBtnProps}
-                px={4}
-                fontSize="14px"
-                onClick={() => onShowingXrayServer(false)}
-              >
-                Tutup
-              </Button>
-              <Button
-                {...refreshBtnProps}
-                leftIcon={<MaterialIcon name="refresh" size={18} />}
-                onClick={load}
-                isLoading={loading}
-              >
-                Refresh
-              </Button>
-              <Button
-                h="36px"
-                px={4}
-                fontSize="14px"
-                fontWeight="600"
-                borderRadius="8px"
-                bg="#BB5A00"
-                color="#FFFDFF"
-                transition="all 120ms ease-out"
-                _hover={{ bg: "#FFB689", color: "#512300" }}
-                leftIcon={<MaterialIcon name="restart_alt" size={18} />}
-                onClick={restartCore}
-                isLoading={restarting}
-              >
-                Restart Xray
-              </Button>
-            </HStack>
-          </Flex>
-        </PagePanelFooter>
       </PagePanel>
   );
 };
