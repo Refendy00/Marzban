@@ -4,6 +4,7 @@ import {
   AlertIcon,
   Box,
   Button,
+  Collapse,
   Flex,
   Grid,
   HStack,
@@ -293,6 +294,7 @@ export const DomainDialog: FC = () => {
   const [preview, setPreview] = useState<DomainManagerPreview | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [applying, setApplying] = useState(false);
+  const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1384,15 +1386,69 @@ export const DomainDialog: FC = () => {
                                   </Box>
                                 ))}
                                 {item.sources.length > 0 && (
-                                  <Text
-                                    fontSize="11.5px"
+                                  <Box
+                                    as="button"
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedSources((prev) => ({
+                                        ...prev,
+                                        [item.domain]: !prev[item.domain],
+                                      }))
+                                    }
+                                    display="inline-flex"
+                                    alignItems="center"
+                                    gap="2px"
+                                    px={2}
+                                    py="1px"
+                                    borderRadius="5px"
+                                    fontSize="10.5px"
+                                    fontWeight="600"
+                                    bg="#EEF1F8"
                                     color="#687086"
-                                    _dark={{ color: "#8E95A9" }}
+                                    transition="all 120ms ease"
+                                    _hover={{ bg: "#E2E6F0", color: "#141824" }}
+                                    _dark={{
+                                      bg: "#232734",
+                                      color: "#8E95A9",
+                                      _hover: { bg: "#2E3446", color: "#DFE2F1" },
+                                    }}
                                   >
-                                    {item.sources.join(" · ")}
-                                  </Text>
+                                    <Text as="span">{item.sources.length} sumber</Text>
+                                    <MaterialIcon
+                                      name={expandedSources[item.domain] ? "expand_less" : "expand_more"}
+                                      size={14}
+                                    />
+                                  </Box>
                                 )}
                               </HStack>
+
+                              {item.sources.length > 0 && (
+                                <Collapse in={Boolean(expandedSources[item.domain])} animateOpacity>
+                                  <VStack
+                                    align="stretch"
+                                    spacing={1}
+                                    mt={2}
+                                    p={2.5}
+                                    maxH="140px"
+                                    overflowY="auto"
+                                    borderRadius="8px"
+                                    bg="#FFFFFF"
+                                    border="1px solid #E2E6F0"
+                                    _dark={{ bg: "#12151E", borderColor: "#282D3D" }}
+                                  >
+                                    {item.sources.map((src, idx) => (
+                                      <Text
+                                        key={`${src}-${idx}`}
+                                        fontSize="11.5px"
+                                        color="#687086"
+                                        _dark={{ color: "#9AA3B8" }}
+                                      >
+                                        • {src}
+                                      </Text>
+                                    ))}
+                                  </VStack>
+                                </Collapse>
+                              )}
                             </Box>
 
                             <Button
