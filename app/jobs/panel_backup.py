@@ -1,13 +1,7 @@
-"""Daily panel backup, uploaded to Google Drive when connected."""
+"""Daily local panel backup."""
 
 from app import logger, scheduler
-from app.utils.panel_backup import (
-    BackupError,
-    create_backup,
-    google_status,
-    google_upload_backup,
-    local_backup_path,
-)
+from app.utils.panel_backup import BackupError, create_backup
 from config import BACKUP_AUTO
 
 
@@ -16,8 +10,6 @@ def daily_panel_backup():
         return
     try:
         backup = create_backup()
-        if google_status()["connected"]:
-            google_upload_backup(local_backup_path(backup["name"]))
         logger.info("Daily panel backup created: %s", backup["name"])
     except (BackupError, OSError):
         logger.exception("Failed to create daily panel backup")

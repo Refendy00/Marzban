@@ -210,12 +210,7 @@ XRAY_MAX_IP_ENFORCE = config("XRAY_MAX_IP_ENFORCE", cast=bool, default=True)
 JOB_LIMIT_XRAY_IP_INTERVAL = config("JOB_LIMIT_XRAY_IP_INTERVAL", cast=int, default=10)
 XRAY_MAX_IP_COOLDOWN = config("XRAY_MAX_IP_COOLDOWN", cast=int, default=120)
 
-# Panel Backup & Restore. Google Drive uses the operator's own Google Cloud
-# OAuth web client; the panel stores only the resulting refresh token beside
-# the database with mode 0600.
+# Panel Backup & Restore (local backups).
 BACKUP_AUTO = config("BACKUP_AUTO", cast=bool, default=True)
 BACKUP_RETENTION = config("BACKUP_RETENTION", cast=int, default=7)
 BACKUP_DIR = config("BACKUP_DIR", default="")
-GOOGLE_DRIVE_CLIENT_ID = config("GOOGLE_DRIVE_CLIENT_ID", default="")
-GOOGLE_DRIVE_CLIENT_SECRET = config("GOOGLE_DRIVE_CLIENT_SECRET", default="")
-GOOGLE_DRIVE_REDIRECT_URI = config("GOOGLE_DRIVE_REDIRECT_URI", default="")

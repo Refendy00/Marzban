@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from app import xray
@@ -18,15 +18,6 @@ from app.utils.panel_backup import (
     database_path,
     delete_local_backup,
     extract_backup,
-    google_auth_url,
-    google_delete_backup,
-    google_disconnect,
-    google_download_backup,
-    google_exchange_code,
-    google_list_backups,
-    google_status,
-    google_upload_backup,
-    save_google_oauth_config,
     list_local_backups,
     local_backup_path,
 )
@@ -38,13 +29,7 @@ router = APIRouter(tags=["Backup"], prefix="/api", responses={401: responses._40
 
 
 class CreateBackupRequest(BaseModel):
-    upload_google: bool = False
-
-
-class GoogleOAuthConfigRequest(BaseModel):
-    client_id: str
-    client_secret: str
-    redirect_uri: str
+    pass
 
 
 def _error(err: Exception) -> HTTPException:
@@ -99,7 +84,6 @@ def _restore_archive(path: Path) -> dict:
 def get_backup_status(admin: Admin = Depends(Admin.check_sudo_admin)):
     return {
         "local": list_local_backups(),
-        "google": google_status(),
         "auto_backup": BACKUP_AUTO,
         "retention": BACKUP_RETENTION,
     }
@@ -111,11 +95,7 @@ def create_panel_backup(
     admin: Admin = Depends(Admin.check_sudo_admin),
 ):
     try:
-        backup = create_backup()
-        google_file = None
-        if payload.upload_google:
-            google_file = google_upload_backup(local_backup_path(backup["name"]))
-        return {"backup": backup, "google_file": google_file}
+        return {"backup": create_backup()}
     except BackupError as err:
         raise _error(err) from err
 
@@ -163,90 +143,3 @@ async def upload_restore_panel_backup(
             return _restore_archive(path)
         except BackupError as err:
             raise _error(err) from err
-
-
-@router.put("/backup/google/config", responses={403: responses._403})
-def configure_google_drive(
-    payload: GoogleOAuthConfigRequest,
-    admin: Admin = Depends(Admin.check_sudo_admin),
-):
-    try:
-        return save_google_oauth_config(
-            payload.client_id, payload.client_secret, payload.redirect_uri
-        )
-    except BackupError as err:
-        raise _error(err) from err
-
-
-@router.get("/backup/google/connect", responses={403: responses._403})
-def connect_google_drive(admin: Admin = Depends(Admin.check_sudo_admin)):
-    try:
-        return {"url": google_auth_url()}
-    except BackupError as err:
-        raise _error(err) from err
-
-
-@router.get("/backup/google/callback")
-def google_drive_callback(code: str = "", state: str = "", error: str = ""):
-    if error:
-        return HTMLResponse(
-            f"<h1>Google Drive connection failed</h1><p>{error}</p>", status_code=400
-        )
-    try:
-        status = google_exchange_code(code, state)
-    except BackupError as err:
-        return HTMLResponse(
-            f"<h1>Google Drive connection failed</h1><p>{err}</p>", status_code=400
-        )
-    email = status.get("email") or "Google account"
-    return HTMLResponse(
-        "<h1>Google Drive connected</h1>"
-        f"<p>{email}</p><p>You can close this tab and return to Bvpn.</p>"
-    )
-
-
-@router.post("/backup/google/disconnect", responses={403: responses._403})
-def disconnect_google_drive(admin: Admin = Depends(Admin.check_sudo_admin)):
-    google_disconnect()
-    return {"connected": False}
-
-
-@router.get("/backup/google/files", responses={403: responses._403})
-def list_google_backups(admin: Admin = Depends(Admin.check_sudo_admin)):
-    try:
-        return {"files": google_list_backups()}
-    except BackupError as err:
-        raise _error(err) from err
-
-
-@router.post("/backup/google/upload/{name}", responses={403: responses._403})
-def upload_backup_to_google(
-    name: str, admin: Admin = Depends(Admin.check_sudo_admin)
-):
-    try:
-        return {"file": google_upload_backup(local_backup_path(name))}
-    except BackupError as err:
-        raise _error(err) from err
-
-
-@router.post("/backup/google/restore/{file_id}", responses={403: responses._403})
-def restore_google_backup(
-    file_id: str, admin: Admin = Depends(Admin.check_sudo_admin)
-):
-    with tempfile.TemporaryDirectory(dir=data_dir()) as temp:
-        try:
-            path = google_download_backup(file_id, Path(temp))
-            return _restore_archive(path)
-        except BackupError as err:
-            raise _error(err) from err
-
-
-@router.delete("/backup/google/files/{file_id}", responses={403: responses._403})
-def delete_google_backup(
-    file_id: str, admin: Admin = Depends(Admin.check_sudo_admin)
-):
-    try:
-        google_delete_backup(file_id)
-    except BackupError as err:
-        raise _error(err) from err
-    return {"deleted": True}
