@@ -1,8 +1,9 @@
 services:
-  marzban:
-    image: gozargah/marzban:latest
+  bvpn-panel:
+    image: bvpn-panel:latest
+    container_name: bvpn-panel
     restart: always
-    env_file: .env
+    env_file: /var/lib/bvpn/.env
     network_mode: host
     volumes:
-      - /var/lib/marzban:/var/lib/marzban
+      - /var/lib/bvpn:/var/lib/bvpn

@@ -186,7 +186,7 @@ try:
     _manager_state_path = (
         _Path(DOMAIN_MANAGER_STATE_FILE)
         if DOMAIN_MANAGER_STATE_FILE
-        else _Path("/var/lib/marzban/domain-manager.json")
+        else _Path("/var/lib/bvpn/domain-manager.json")
     )
     _manager_state = _json.loads(_manager_state_path.read_text(encoding="utf-8"))
     _manager_panel_domain = str(_manager_state.get("panel_domain") or "").strip()

@@ -12,7 +12,7 @@ import (
 
 // openDB opens the panel database READ-ONLY and verifies the connection.
 // Supported inputs (SSH_DB_PATH / SQLALCHEMY_DATABASE_URL):
-//   - plain filesystem path, e.g. /var/lib/marzban/db.sqlite3  -> SQLite (modernc, pure Go, no cgo)
+//   - plain filesystem path, e.g. /var/lib/bvpn/db.sqlite3  -> SQLite (modernc, pure Go, no cgo)
 //   - sqlite:///path, sqlite://path, file:...                       -> SQLite
 //   - mysql://user:pass@tcp(host:port)/dbname, or a bare MySQL DSN
 //     (user:pass@tcp(...)/dbname)                                  -> MySQL/MariaDB

@@ -17,7 +17,7 @@ export const OnlineBadge: FC<UserStatusProps> = ({ lastOnline }) => {
   const currentTimeInSeconds = Math.floor(Date.now() / 1000);
   const unixTime = convertDateFormat(lastOnline);
 
-  // Never connected yet: hollow ring (just like original Marzban)
+  // Never connected yet: hollow ring (just like original panel)
   if (!lastOnline || unixTime === null) {
     return (
       <Box

@@ -41,7 +41,7 @@ func loadConfig() (*Config, error) {
 		RawListen:     env("SSH_RAW_LISTEN", "0.0.0.0:143"),
 		InternalAPI:   env("SSH_INTERNAL_API", "127.0.0.1:8881"),
 		ServiceSecret: os.Getenv("SSH_SERVICE_SECRET"),
-		HostKeyPath:   env("SSH_HOST_KEY_PATH", "/var/lib/marzban/ssh/ssh_host_ed25519_key"),
+		HostKeyPath:   env("SSH_HOST_KEY_PATH", "/var/lib/bvpn/ssh/ssh_host_ed25519_key"),
 		TLSCertFile:   os.Getenv("SSH_TLS_CERTFILE"),
 		TLSKeyFile:    os.Getenv("SSH_TLS_KEYFILE"),
 	}
@@ -53,7 +53,7 @@ func loadConfig() (*Config, error) {
 		cfg.DBPath = os.Getenv("SQLALCHEMY_DATABASE_URL")
 	}
 	if cfg.DBPath == "" {
-		cfg.DBPath = "/var/lib/marzban/db.sqlite3"
+		cfg.DBPath = "/var/lib/bvpn/db.sqlite3"
 	}
 
 	if strings.TrimSpace(cfg.ServiceSecret) == "" {

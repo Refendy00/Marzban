@@ -1,6 +1,6 @@
 """Persistent state for the Bvpn Domain Manager.
 
-The state lives beside the panel database (normally /var/lib/marzban) so a
+The state lives beside the panel database (normally /var/lib/bvpn) so a
 domain change survives panel/container recreation.  It intentionally contains
 only public domain names and routing metadata, never credentials.
 """
@@ -21,9 +21,9 @@ _lock = threading.Lock()
 def state_path() -> Path:
     if DOMAIN_MANAGER_STATE_FILE:
         return Path(DOMAIN_MANAGER_STATE_FILE)
-    marzban_dir = Path("/var/lib/marzban")
-    if marzban_dir.is_dir():
-        return marzban_dir / "domain-manager.json"
+    bvpn_dir = Path("/var/lib/bvpn")
+    if bvpn_dir.is_dir():
+        return bvpn_dir / "domain-manager.json"
     return Path("domain-manager.json")
 
 

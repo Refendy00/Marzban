@@ -1,6 +1,9 @@
 ARG PYTHON_VERSION=3.12
+ARG XRAY_VERSION=26.11.9
 
 FROM python:$PYTHON_VERSION-slim AS build
+ARG XRAY_VERSION
+ARG TARGETARCH
 
 ENV PYTHONUNBUFFERED=1
 
@@ -8,8 +11,17 @@ WORKDIR /code
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential curl unzip gcc python3-dev libpq-dev \
-    && curl -L https://github.com/Gozargah/Marzban-scripts/raw/master/install_latest_xray.sh | bash \
-    && rm -rf /var/lib/apt/lists/*
+    && case "$TARGETARCH" in \
+         amd64) XRAY_ARCH="64" ;; \
+         arm64) XRAY_ARCH="arm64-v8a" ;; \
+         *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
+       esac \
+    && curl -fL "https://github.com/XTLS/Xray-core/releases/download/v${XRAY_VERSION}/Xray-linux-${XRAY_ARCH}.zip" -o /tmp/xray.zip \
+    && mkdir -p /tmp/xray /usr/local/share/xray \
+    && unzip -q /tmp/xray.zip -d /tmp/xray \
+    && install -m 0755 /tmp/xray/xray /usr/local/bin/xray \
+    && install -m 0644 /tmp/xray/geoip.dat /tmp/xray/geosite.dat /usr/local/share/xray/ \
+    && rm -rf /tmp/xray /tmp/xray.zip /var/lib/apt/lists/*
 
 COPY ./requirements.txt /code/
 # APScheduler 3.9.1 imports pkg_resources, which setuptools >= 81 removed.
@@ -30,8 +42,8 @@ COPY --from=build /usr/local/share/xray /usr/local/share/xray
 
 COPY . /code
 
-RUN ln -s /code/marzban-cli.py /usr/bin/marzban-cli \
-    && chmod +x /usr/bin/marzban-cli \
-    && marzban-cli completion install --shell bash
+RUN ln -s /code/bvpn-cli.py /usr/bin/bvpn-cli \
+    && chmod +x /usr/bin/bvpn-cli \
+    && bvpn-cli completion install --shell bash
 
 CMD ["bash", "-c", "alembic upgrade head; python main.py"]

@@ -288,7 +288,7 @@ const AddNodeForm: FC<AddNodeFormType> = ({
           gap={1}
         >
           <PlusIcon display={"inline-block"} />{" "}
-          <span>{t("nodes.addNewMarzbanNode")}</span>
+          <span>{t("nodes.addNewBvpnNode")}</span>
         </Text>
       </AccordionButton>
       <AccordionPanel px={2} py={4}>

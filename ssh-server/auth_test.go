@@ -12,7 +12,7 @@ import (
 
 // insertUserWritable inserts via a writable connection (the service DB
 // handle is read-only, so tests populate through this one).
-// Marzban schema: users row + a proxies row of type 'ssh' whose
+// Bvpn schema: users row + a proxies row of type 'ssh' whose
 // settings JSON is {"password": "<stored>", "max_ip": 2}.
 // pwMode controls how the password is stored: "hash" = bcrypt hash,
 // "plain" = plaintext (panel stores SSH passwords in plaintext),
@@ -82,7 +82,7 @@ func TestAuthenticate(t *testing.T) {
 	}
 	_ = wdb.Close()
 
-	// Seed users. Marzban stores expire as an INTEGER Unix timestamp.
+	// Seed users. Bvpn stores expire as an INTEGER Unix timestamp.
 	insertUserWritable(t, path, "alice", "correct-horse", "active", int64ptr(1000000), 0, nil, true, "hash", 2, "SSH")
 	insertUserWritable(t, path, "bob", "correct-horse", "disabled", nil, 0, nil, true, "hash", 2, "SSH")
 	insertUserWritable(t, path, "carol", "correct-horse", "on_hold", nil, 0, nil, true, "hash", 2, "SSH")

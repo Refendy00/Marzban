@@ -7,7 +7,7 @@ if [[ ${EUID} -ne 0 ]]; then
 fi
 
 SOURCE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-PANEL_ENV=${1:-/var/lib/marzban/.env}
+PANEL_ENV=${1:-/var/lib/bvpn/.env}
 HELPER_ENV=/etc/bvpn-nginx-helper.env
 
 install -d -m 0755 /usr/local/lib/bvpn /var/lib/bvpn-nginx-helper /var/www/certbot /etc/bvpn-certs /etc/letsencrypt /var/log/letsencrypt

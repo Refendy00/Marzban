@@ -21,10 +21,13 @@ type HeaderProps = {
   actions?: ReactNode;
 };
 
-const NOTIFICATION_KEY = "marzban-menu-notification";
+const NOTIFICATION_KEY = "bvpn-menu-notification";
+const LEGACY_NOTIFICATION_KEY = "marzban-menu-notification";
 
 export const shouldShowDonation = (): boolean => {
-  const date = localStorage.getItem(NOTIFICATION_KEY);
+  const date =
+    localStorage.getItem(NOTIFICATION_KEY) ||
+    localStorage.getItem(LEGACY_NOTIFICATION_KEY);
   if (!date) return true;
   try {
     if (date && isValid(parseInt(date))) {

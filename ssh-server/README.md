@@ -1,7 +1,7 @@
 # bvpn-ssh — Go SSH / SSH-WS sidecar service
 
 One binary, three SSH listeners, plus a loopback-only internal API.
-It serves SSH accounts for the Bvpn panel (Marzban fork); it is not
+It serves SSH accounts for the Bvpn panel; it is not
 an Xray inbound.
 
 ## What it does
@@ -55,12 +55,12 @@ SSH_WS_LISTEN=127.0.0.1:8880
 SSH_TLS_LISTEN=0.0.0.0:444
 SSH_RAW_LISTEN=0.0.0.0:143
 SSH_INTERNAL_API=127.0.0.1:8881
-SSH_DB_PATH=/var/lib/marzban/db.sqlite3   # or SQLALCHEMY_DATABASE_URL
+SSH_DB_PATH=/var/lib/bvpn/db.sqlite3   # or SQLALCHEMY_DATABASE_URL
 SSH_SERVICE_SECRET=<random 32+ chars, REQUIRED>
-SSH_HOST_KEY_PATH=/var/lib/marzban/ssh/ssh_host_ed25519_key
-SSH_BANNER_FILE=/var/lib/marzban/ssh/banner.txt
-SSH_TLS_CERTFILE=/var/lib/marzban/certs/fullchain.pem
-SSH_TLS_KEYFILE=/var/lib/marzban/certs/privkey.pem
+SSH_HOST_KEY_PATH=/var/lib/bvpn/ssh/ssh_host_ed25519_key
+SSH_BANNER_FILE=/var/lib/bvpn/ssh/banner.txt
+SSH_TLS_CERTFILE=/var/lib/bvpn/certs/fullchain.pem
+SSH_TLS_KEYFILE=/var/lib/bvpn/certs/privkey.pem
 ```
 
 Set a listener env var to empty to disable that listener. `SSH_DB_PATH`
@@ -81,9 +81,9 @@ go test ./...
 
 # run (example, staging)
 SSH_SERVICE_SECRET="$(openssl rand -hex 24)" \
-SSH_DB_PATH=/var/lib/marzban/db.sqlite3 \
-SSH_TLS_CERTFILE=/var/lib/marzban/certs/fullchain.pem \
-SSH_TLS_KEYFILE=/var/lib/marzban/certs/privkey.pem \
+SSH_DB_PATH=/var/lib/bvpn/db.sqlite3 \
+SSH_TLS_CERTFILE=/var/lib/bvpn/certs/fullchain.pem \
+SSH_TLS_KEYFILE=/var/lib/bvpn/certs/privkey.pem \
 /tmp/bvpn-ssh
 ```
 
@@ -93,7 +93,7 @@ SSH_TLS_KEYFILE=/var/lib/marzban/certs/privkey.pem \
   `max_ip` missing or < 1 is treated as 1. No SSH row = SSH disabled
   for that user. The panel hashes new passwords with bcrypt (rounds=12)
   before storing; it never stores plaintext.
-- `users.expire` is an INTEGER Unix timestamp in Marzban (string /
+- `users.expire` is an INTEGER Unix timestamp in Bvpn (string /
   DateTime values are also accepted; naive values are read as UTC).
 - Quota is checked at login only. Mid-session quota exhaustion is the
   panel's job: its review job flips status to `limited`/`expired` and

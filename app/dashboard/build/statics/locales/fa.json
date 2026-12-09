@@ -98,7 +98,7 @@
   "memoryUsage": "مصرف حافظه",
   "next": "بعدی",
   "nodes.addHostForEveryInbound": "استفاده از این گره به عنوان میزبان تمام ورودی‌ها",
-  "nodes.addNewMarzbanNode": "افزودن گره Bvpn",
+  "nodes.addNewBvpnNode": "افزودن گره Bvpn",
   "nodes.addNode": "افزودن گره",
   "nodes.addNodeSuccess": "گره {{name}} با موفقیت افزوده شد",
   "nodes.apply": "ویرایش گره",

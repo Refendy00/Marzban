@@ -1,4 +1,4 @@
-// Command bvpn-ssh is the Bvpn (Marzban fork) SSH / SSH-WS sidecar service.
+// Command bvpn-ssh is the Bvpn SSH / SSH-WS sidecar service.
 //
 // One binary, three listeners:
 //   - WS listener (default 127.0.0.1:8880): HTTP upgrade -> raw SSH

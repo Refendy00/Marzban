@@ -11,7 +11,7 @@ commands.
 Install on the host after installing Nginx and Certbot:
 
 ```bash
-sudo bash nginx-helper/install.sh /var/lib/marzban/.env
+sudo bash nginx-helper/install.sh /var/lib/bvpn/.env
 ```
 
 The installer creates `/etc/bvpn-nginx-helper.env`, writes the matching

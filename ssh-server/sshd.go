@@ -30,7 +30,7 @@ type SSHUser struct {
 	MaxIP    int
 }
 
-// sshSettings mirrors a Marzban proxies row of type 'ssh':
+// sshSettings mirrors a Bvpn proxies row of type 'ssh':
 // settings JSON = {"password": "...", "max_ip": 2}.
 // The panel stores the password in PLAINTEXT (operator's choice, so it
 // can be shown/copied); older accounts store a bcrypt hash ($2b$/$2a$).
@@ -309,7 +309,7 @@ func newServerConfig(db *sql.DB, trackers *TrackerRegistry, limiter *AuthRateLim
 }
 
 // parseExpire converts the users.expire column value to a time.
-// Marzban stores expire as an INTEGER Unix timestamp (seconds); SQLite
+// Bvpn stores expire as an INTEGER Unix timestamp (seconds); SQLite
 // returns it as int64 and MySQL as int64 as well. String/DateTime
 // values are also accepted (naive values are treated as UTC).
 func parseExpire(v any) (time.Time, bool, error) {
@@ -372,7 +372,7 @@ func authenticate(db *sql.DB, username string, password []byte) (*SSHUser, error
 	var dataLimit sql.NullInt64
 	var usedTraffic int64
 	var expireRaw any
-	// Marzban schema: SSH is a row in the proxies table (type='ssh')
+	// Bvpn schema: SSH is a row in the proxies table (type='ssh')
 	// whose settings JSON holds the bcrypt password hash + max_ip.
 	// No SSH row for the user means SSH is not enabled for them.
 	// NOTE: SQLAlchemy stores the ProxyTypes enum member NAME ('SSH'),

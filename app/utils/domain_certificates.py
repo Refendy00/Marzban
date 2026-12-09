@@ -105,9 +105,9 @@ def collect_domains(db) -> List[dict]:
 def _state_path() -> Path:
     if DOMAIN_CERT_STATE_FILE:
         return Path(DOMAIN_CERT_STATE_FILE)
-    marzban_dir = Path("/var/lib/marzban")
-    if marzban_dir.is_dir():
-        return marzban_dir / "domain-certificates.json"
+    bvpn_dir = Path("/var/lib/bvpn")
+    if bvpn_dir.is_dir():
+        return bvpn_dir / "domain-certificates.json"
     return Path("domain-certificates.json")
 
 

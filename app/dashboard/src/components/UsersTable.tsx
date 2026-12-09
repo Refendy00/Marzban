@@ -360,7 +360,7 @@ export const UsersTable: FC<UsersTableProps> = () => {
     >
       {/* ================================================================
           1. COMPACT COLLAPSIBLE TABLE (< lg: mobile & split-screen)
-             Zero horizontal scrollbar — matches Marzban Ori ergonomics!
+             Zero horizontal scrollbar — matches Bvpn ergonomics!
          ================================================================ */}
       <Box
         display={{ base: "block", lg: "none" }}
