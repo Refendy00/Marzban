@@ -25,6 +25,10 @@ scheduler = BackgroundScheduler(
 )
 logger = logging.getLogger("uvicorn.error")
 
+from app.utils.log_buffer import install_panel_log_handler  # noqa: E402
+
+install_panel_log_handler()
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,

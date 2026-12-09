@@ -17,6 +17,7 @@ package main
 import (
 	"crypto/tls"
 	"errors"
+	"io"
 	"log"
 	"net"
 	"os"
@@ -30,6 +31,7 @@ import (
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
+	log.SetOutput(io.MultiWriter(os.Stderr, sshLogBuffer))
 	if err := run(); err != nil {
 		log.Fatalf("bvpn-ssh: %v", err)
 	}

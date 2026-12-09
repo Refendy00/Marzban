@@ -23,7 +23,7 @@ import re
 import shutil
 import subprocess
 import threading
-from collections import defaultdict
+from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Set, Tuple
@@ -56,6 +56,13 @@ STATE_FILE = Path(
 WEBROOT = Path(os.environ.get("BVPN_CERTBOT_WEBROOT", "/var/www/certbot"))
 LETSENCRYPT_DIR = Path(os.environ.get("BVPN_LETSENCRYPT_DIR", "/etc/letsencrypt"))
 FALLBACK_CERT_DIR = Path(os.environ.get("BVPN_FALLBACK_CERT_DIR", "/etc/bvpn-certs"))
+LOG_FILES = [
+    Path(item)
+    for item in os.environ.get(
+        "BVPN_NGINX_LOG_FILES", "/var/log/nginx/error.log:/var/log/nginx/access.log"
+    ).split(":")
+    if item
+]
 CONFIG_ROOTS = [
     Path(item)
     for item in os.environ.get(
@@ -669,6 +676,18 @@ def ensure_routes() -> dict:
     return {"changed": True, "managed_domains": sorted(desired_domains(state))}
 
 
+def nginx_logs(limit: int = 300) -> dict:
+    lines: List[str] = []
+    for path in LOG_FILES:
+        try:
+            with path.open("r", encoding="utf-8", errors="replace") as file:
+                tail = deque(file, maxlen=limit)
+        except OSError:
+            continue
+        lines.extend(f"[{path.name}] {line.rstrip()}" for line in tail if line.strip())
+    return {"lines": lines[-limit:]}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "BvpnNginxHelper/1.0"
 
@@ -706,6 +725,8 @@ class Handler(BaseHTTPRequestHandler):
             with _lock:
                 if method == "GET" and self.path == "/status":
                     result = status()
+                elif method == "GET" and self.path == "/logs":
+                    result = nginx_logs()
                 elif method == "POST" and self.path == "/apply":
                     result = apply_payload(self._body())
                 elif method == "POST" and self.path == "/renew":

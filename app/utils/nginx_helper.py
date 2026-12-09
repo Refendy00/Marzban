@@ -86,3 +86,7 @@ def renew_nginx_certificates(domains: Iterable[str]) -> dict:
 
 def ensure_nginx_routes() -> dict:
     return _request("POST", "/ensure", {}, timeout=240)
+
+
+def nginx_logs() -> dict:
+    return _request("GET", "/logs", timeout=5)

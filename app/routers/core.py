@@ -9,10 +9,26 @@ from starlette.websockets import WebSocketDisconnect
 from app import xray
 from app.db import Session, get_db
 from app.models.admin import Admin
-from app.models.core import CoreStats
+from app.models.core import (
+    CoreConfigBackups,
+    CoreConfigRollbackRequest,
+    CoreConfigValidation,
+    CoreLogs,
+    CoreLogSource,
+    CoreStats,
+)
 from app.utils import responses
+from app.utils.core_config import (
+    create_core_config_backup,
+    list_core_config_backups,
+    read_core_config,
+    read_core_config_backup,
+    write_core_config,
+)
+from app.utils.log_buffer import panel_log_lines
+from app.utils.nginx_helper import NginxHelperError, nginx_logs
+from app.utils.ssh_service import fetch_ssh_logs
 from app.xray import XRayConfig
-from config import XRAY_JSON
 
 router = APIRouter(tags=["Core"], prefix="/api", responses={401: responses._401})
 
@@ -101,25 +117,21 @@ def restart_core(admin: Admin = Depends(Admin.check_sudo_admin)):
 @router.get("/core/config", responses={403: responses._403})
 def get_core_config(admin: Admin = Depends(Admin.check_sudo_admin)) -> dict:
     """Get the current core configuration."""
-    with open(XRAY_JSON, "r") as f:
-        config = commentjson.loads(f.read())
-
-    return config
+    return read_core_config()
 
 
-@router.put("/core/config", responses={403: responses._403})
-def modify_core_config(
-    payload: dict, admin: Admin = Depends(Admin.check_sudo_admin)
-) -> dict:
-    """Modify the core configuration and restart the core."""
+def _validate_config(payload: dict) -> XRayConfig:
     try:
-        config = XRayConfig(payload, api_port=xray.config.api_port)
+        return XRayConfig(payload, api_port=xray.config.api_port)
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
 
+
+def _apply_config(payload: dict) -> dict:
+    config = _validate_config(payload)
+    create_core_config_backup()
     xray.config = config
-    with open(XRAY_JSON, "w") as f:
-        f.write(json.dumps(payload, indent=4))
+    write_core_config(payload)
 
     startup_config = xray.config.include_db_users()
     xray.core.restart(startup_config)
@@ -128,5 +140,82 @@ def modify_core_config(
             xray.operations.restart_node(node_id, startup_config)
 
     xray.hosts.update()
-
     return payload
+
+
+@router.post(
+    "/core/config/validate",
+    response_model=CoreConfigValidation,
+    responses={403: responses._403},
+)
+def validate_core_config(
+    payload: dict, admin: Admin = Depends(Admin.check_sudo_admin)
+) -> CoreConfigValidation:
+    """Validate a core configuration without saving or restarting Xray."""
+    _validate_config(payload)
+    routing = payload.get("routing") or {}
+    return CoreConfigValidation(
+        valid=True,
+        inbound_count=len(payload.get("inbounds") or []),
+        outbound_count=len(payload.get("outbounds") or []),
+        routing_rule_count=len(routing.get("rules") or []),
+    )
+
+
+@router.get(
+    "/core/config/backups",
+    response_model=CoreConfigBackups,
+    responses={403: responses._403},
+)
+def get_core_config_backups(
+    admin: Admin = Depends(Admin.check_sudo_admin),
+) -> CoreConfigBackups:
+    """List automatic Xray configuration backups."""
+    return CoreConfigBackups(backups=list_core_config_backups())
+
+
+@router.post("/core/config/rollback", responses={403: responses._403})
+def rollback_core_config(
+    payload: CoreConfigRollbackRequest,
+    admin: Admin = Depends(Admin.check_sudo_admin),
+) -> dict:
+    """Restore an Xray configuration backup and restart the core."""
+    try:
+        config = read_core_config_backup(payload.name)
+    except (FileNotFoundError, ValueError) as err:
+        raise HTTPException(status_code=404, detail="Backup not found") from err
+    return _apply_config(config)
+
+
+@router.put("/core/config", responses={403: responses._403})
+def modify_core_config(
+    payload: dict, admin: Admin = Depends(Admin.check_sudo_admin)
+) -> dict:
+    """Modify the core configuration and restart the core."""
+    return _apply_config(payload)
+
+
+@router.get("/core/logs/recent", response_model=CoreLogs, responses={403: responses._403})
+def get_recent_core_logs(admin: Admin = Depends(Admin.check_sudo_admin)) -> CoreLogs:
+    """Return recent Xray, SSH, panel, and Nginx log lines."""
+    with xray.core.get_logs() as xray_logs:
+        xray_lines = list(xray_logs)
+
+    ssh_data = fetch_ssh_logs()
+    ssh_source = CoreLogSource(
+        lines=(ssh_data or {}).get("lines") or [],
+        error=None if ssh_data is not None else "SSH service logs unavailable",
+    )
+
+    try:
+        nginx_data = nginx_logs()
+        nginx_source = CoreLogSource(lines=nginx_data.get("lines") or [])
+    except NginxHelperError as err:
+        nginx_source = CoreLogSource(error=str(err))
+
+    return CoreLogs(
+        xray=CoreLogSource(lines=xray_lines),
+        ssh=ssh_source,
+        panel=CoreLogSource(lines=panel_log_lines()),
+        nginx=nginx_source,
+    )

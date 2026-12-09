@@ -176,3 +176,8 @@ def has_ssh_proxy(proxies) -> bool:
     if isinstance(proxies, dict):
         return ProxyTypes.SSH in proxies
     return any(getattr(p, "type", None) == ProxyTypes.SSH for p in proxies)
+
+
+def fetch_ssh_logs() -> dict | None:
+    """GET /logs from the Go sidecar."""
+    return _request_ssh_service("GET", "/logs")

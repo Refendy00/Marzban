@@ -223,6 +223,10 @@ func newInternalAPIMux(secret string, trackers *TrackerRegistry, runtimes ...*ss
 		writeJSON(w, http.StatusOK, map[string]any{"ip": ip, "unblocked": unblocked})
 	}))
 
+	mux.HandleFunc("GET /logs", requireSecret(secret, func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"lines": sshLogBuffer.Lines()})
+	}))
+
 	mux.HandleFunc("GET /health", requireSecret(secret, func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	}))

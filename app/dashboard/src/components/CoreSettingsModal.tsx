@@ -3,11 +3,11 @@ import {
   Box,
   Button,
   chakra,
+  Checkbox,
   CircularProgress,
-  FormControl,
-  FormLabel,
   HStack,
   IconButton,
+  Input,
   Modal,
   ModalBody,
   ModalCloseButton,
@@ -16,10 +16,16 @@ import {
   ModalHeader,
   ModalOverlay,
   Select,
+  SimpleGrid,
+  Tab,
+  TabList,
+  TabPanel,
+  TabPanels,
+  Tabs,
   Text,
   Tooltip,
   useToast,
-  useColorMode
+  VStack,
 } from "@chakra-ui/react";
 import {
   ArrowPathIcon,
@@ -27,207 +33,384 @@ import {
   ArrowsPointingOutIcon,
   Cog6ToothIcon,
 } from "@heroicons/react/24/outline";
-import { joinPaths } from "@remix-run/router";
 import classNames from "classnames";
 import { useCoreSettings } from "contexts/CoreSettingsContext";
 import { useDashboard } from "contexts/DashboardContext";
-import debounce from "lodash.debounce";
-import { FC, useCallback, useEffect, useRef, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useMutation } from "react-query";
-import { ReadyState } from "react-use-websocket";
-import { useWebSocket } from "react-use-websocket/dist/lib/use-websocket";
-import { getAuthToken } from "utils/authStorage";
+import { fetch } from "service/http";
 import { Icon } from "./Icon";
 import { JsonEditor } from "./JsonEditor";
 import "./JsonEditor/themes.js";
-import { useNodesQuery } from "contexts/NodesContext";
-
-export const MAX_NUMBER_OF_LOGS = 500;
 
 const UsageIcon = chakra(Cog6ToothIcon, {
-  baseStyle: {
-    w: 5,
-    h: 5,
-  },
+  baseStyle: { w: 5, h: 5 },
 });
 export const ReloadIcon = chakra(ArrowPathIcon, {
-  baseStyle: {
-    w: 4,
-    h: 4,
-  },
+  baseStyle: { w: 4, h: 4 },
 });
-
 export const FullScreenIcon = chakra(ArrowsPointingOutIcon, {
-  baseStyle: {
-    w: 4,
-    h: 4,
-  },
+  baseStyle: { w: 4, h: 4 },
 });
 export const ExitFullScreenIcon = chakra(ArrowsPointingInIcon, {
-  baseStyle: {
-    w: 3,
-    h: 3,
-  },
+  baseStyle: { w: 3, h: 3 },
 });
 
-const getStatus = (status: string) => {
-  return {
-    [ReadyState.CONNECTING]: "connecting",
-    [ReadyState.OPEN]: "connected",
-    [ReadyState.CLOSING]: "closed",
-    [ReadyState.CLOSED]: "closed",
-    [ReadyState.UNINSTANTIATED]: "closed",
-  }[status];
+type OverviewData = {
+  system?: any;
+  ssh?: any;
+  xray?: any;
+  domain?: any;
 };
 
-const getWebsocketUrl = (nodeID: string) => {
-  try {
-    let baseURL = new URL(
-      import.meta.env.VITE_BASE_API.startsWith("/")
-        ? window.location.origin + import.meta.env.VITE_BASE_API
-        : import.meta.env.VITE_BASE_API
-    );
+type Backup = {
+  name: string;
+  created_at: string;
+  size: number;
+};
 
-    return (
-      (baseURL.protocol === "https:" ? "wss://" : "ws://") +
-      joinPaths([
-        baseURL.host + baseURL.pathname,
-        !nodeID ? "/core/logs" : `/node/${nodeID}/logs`,
-      ]) +
-      "?interval=1&token=" +
-      getAuthToken()
-    );
-  } catch (e) {
-    console.error("Unable to generate websocket url");
-    console.error(e);
-    return null;
+type LogSource = "all" | "xray" | "ssh" | "panel" | "nginx";
+type LogData = Record<Exclude<LogSource, "all">, { lines: string[]; error?: string | null }>;
+
+const emptyLogs: LogData = {
+  xray: { lines: [] },
+  ssh: { lines: [] },
+  panel: { lines: [] },
+  nginx: { lines: [] },
+};
+
+const formatUptime = (seconds?: number) => {
+  if (!seconds) return "-";
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (days) return `${days}d ${hours}h`;
+  if (hours) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+};
+
+const errorMessage = (error: any, fallback: string) => {
+  const detail = error?.response?._data?.detail || error?.data?.detail;
+  if (typeof detail === "string") return detail;
+  if (detail && typeof detail === "object") {
+    return String(detail[Object.keys(detail)[0]] || fallback);
   }
+  return error?.message || fallback;
 };
 
-let logsTmp: string[] = [];
-const CoreSettingModalContent: FC = () => {
+const StatusCard: FC<{
+  label: string;
+  online?: boolean;
+  value: string;
+  detail: string;
+}> = ({ label, online, value, detail }) => (
+  <Box
+    border="1px solid"
+    borderColor="gray.200"
+    _dark={{ borderColor: "gray.700", bg: "gray.800" }}
+    borderRadius="lg"
+    p={4}
+  >
+    <HStack justifyContent="space-between">
+      <Text fontSize="xs" fontWeight="bold" textTransform="uppercase" opacity={0.65}>
+        {label}
+      </Text>
+      <Badge colorScheme={online ? "green" : "red"}>{online ? "Online" : "Offline"}</Badge>
+    </HStack>
+    <Text fontSize="xl" fontWeight="bold" mt={2}>
+      {value}
+    </Text>
+    <Text fontSize="sm" opacity={0.72} whiteSpace="pre-line">
+      {detail}
+    </Text>
+  </Box>
+);
 
-  const { colorMode } = useColorMode();
-
-  const { data: nodes } = useNodesQuery();
-  const disabled = false;
-  const [selectedNode, setNode] = useState<string>("");
-
-  const handleLog = (id: string, title: string) => {
-    if (id === selectedNode) return;
-    else if (id === "host") {
-      setNode("");
-      setLogs([]);
-    } else {
-      setNode(id);
-      setLogs([]);
-    }
-  };
-
+const CoreSettingModalContent: FC<{ onClose: () => void }> = ({ onClose }) => {
+  const toast = useToast();
+  const { t } = useTranslation();
   const { isEditingCore } = useDashboard();
   const {
     fetchCoreSettings,
     updateConfig,
     isLoading,
-    config,
     isPostLoading,
+    config,
     version,
     restartCore,
   } = useCoreSettings();
+
+  const [tabIndex, setTabIndex] = useState(0);
+  const [overview, setOverview] = useState<OverviewData>({});
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [editorValue, setEditorValue] = useState<any>(null);
+  const [backups, setBackups] = useState<Backup[]>([]);
+  const [selectedBackup, setSelectedBackup] = useState("");
+  const [validating, setValidating] = useState(false);
+  const [rollingBack, setRollingBack] = useState(false);
+  const [restarting, setRestarting] = useState(false);
+  const [validation, setValidation] = useState<string | null>(null);
+
+  const [logs, setLogs] = useState<LogData>(emptyLogs);
+  const [logSource, setLogSource] = useState<LogSource>("all");
+  const [logSearch, setLogSearch] = useState("");
+  const [logsPaused, setLogsPaused] = useState(false);
+  const [autoScroll, setAutoScroll] = useState(true);
+  const [clearedCounts, setClearedCounts] = useState<Record<string, number>>({});
   const logsDiv = useRef<HTMLDivElement | null>(null);
-  const [logs, setLogs] = useState<string[]>([]);
-  const { t } = useTranslation();
-  const toast = useToast();
-  const form = useForm({
-    defaultValues: { config: config || {} },
-  });
+  const editorRef = useRef<HTMLDivElement>(null);
+  const [isFullScreen, setFullScreen] = useState(false);
+
+  const loadOverview = useCallback(async () => {
+    setOverviewLoading(true);
+    const [system, ssh, xray, domain] = await Promise.allSettled([
+      fetch("/system"),
+      fetch("/ssh-server"),
+      fetch("/xray-server"),
+      fetch("/domain-manager"),
+    ]);
+    setOverview({
+      system: system.status === "fulfilled" ? system.value : undefined,
+      ssh: ssh.status === "fulfilled" ? ssh.value : undefined,
+      xray: xray.status === "fulfilled" ? xray.value : undefined,
+      domain: domain.status === "fulfilled" ? domain.value : undefined,
+    });
+    setOverviewLoading(false);
+  }, []);
+
+  const loadBackups = useCallback(async () => {
+    try {
+      const result = await fetch("/core/config/backups");
+      setBackups(result.backups || []);
+      setSelectedBackup((current) => current || result.backups?.[0]?.name || "");
+    } catch {
+      setBackups([]);
+    }
+  }, []);
+
+  const loadLogs = useCallback(async () => {
+    try {
+      const result = await fetch("/core/logs/recent");
+      setLogs({
+        xray: result.xray || { lines: [] },
+        ssh: result.ssh || { lines: [] },
+        panel: result.panel || { lines: [] },
+        nginx: result.nginx || { lines: [] },
+      });
+    } catch (error: any) {
+      toast({
+        title: errorMessage(error, "Failed to load logs"),
+        status: "error",
+        isClosable: true,
+        position: "top",
+      });
+    }
+  }, [toast]);
 
   useEffect(() => {
-    if (config) form.setValue("config", config);
+    if (!isEditingCore) return;
+    fetchCoreSettings();
+    loadOverview();
+    loadBackups();
+  }, [isEditingCore, fetchCoreSettings, loadOverview, loadBackups]);
+
+  useEffect(() => {
+    if (config) {
+      setEditorValue(config);
+      setValidation(null);
+    }
   }, [config]);
 
   useEffect(() => {
-    if (isEditingCore) fetchCoreSettings();
-  }, [isEditingCore]);
-  "".startsWith;
-  const scrollShouldStayOnEnd = useRef(true);
-  const updateLogs = useCallback(
-    debounce((logs: string[]) => {
-      const isScrollOnEnd =
-        Math.abs(
-          (logsDiv.current?.scrollTop || 0) -
-            (logsDiv.current?.scrollHeight || 0) +
-            (logsDiv.current?.offsetHeight || 0)
-        ) < 10;
-      if (logsDiv.current && isScrollOnEnd)
-        scrollShouldStayOnEnd.current = true;
-      else scrollShouldStayOnEnd.current = false;
-      if (logs.length < 40) setLogs(logs);
-    }, 300),
-    []
-  );
+    if (!isEditingCore || tabIndex !== 2 || logsPaused) return;
+    loadLogs();
+    const timer = window.setInterval(loadLogs, 3000);
+    return () => window.clearInterval(timer);
+  }, [isEditingCore, tabIndex, logsPaused, loadLogs]);
 
-  const { readyState } = useWebSocket(getWebsocketUrl(selectedNode), {
-    onMessage: (e: any) => {
-      logsTmp.push(e.data);
-      if (logsTmp.length > MAX_NUMBER_OF_LOGS)
-        logsTmp = logsTmp.splice(0, logsTmp.length - MAX_NUMBER_OF_LOGS);
-      updateLogs([...logsTmp]);
-    },
-    shouldReconnect: () => true,
-    reconnectAttempts: 10,
-    reconnectInterval: 1000,
-  });
+  const parsedEditor = useMemo(() => {
+    if (editorValue === null || editorValue === undefined) return null;
+    if (typeof editorValue !== "string") return editorValue;
+    try {
+      return JSON.parse(editorValue);
+    } catch {
+      return null;
+    }
+  }, [editorValue]);
+
+  const isDirty = useMemo(() => {
+    if (!config || editorValue === null) return false;
+    if (typeof editorValue === "string") {
+      try {
+        return JSON.stringify(JSON.parse(editorValue)) !== JSON.stringify(config);
+      } catch {
+        return true;
+      }
+    }
+    return JSON.stringify(editorValue) !== JSON.stringify(config);
+  }, [config, editorValue]);
+
+  const visibleLogs = useMemo(() => {
+    const sources: Exclude<LogSource, "all">[] =
+      logSource === "all" ? ["xray", "ssh", "panel", "nginx"] : [logSource];
+    const query = logSearch.trim().toLowerCase();
+    return sources.flatMap((source) => {
+      const lines = logs[source].lines.slice(clearedCounts[source] || 0);
+      const labelled = lines.map((line) => `[${source}] ${line}`);
+      if (logs[source].error) labelled.push(`[${source}] ${logs[source].error}`);
+      return query
+        ? labelled.filter((line) => line.toLowerCase().includes(query))
+        : labelled;
+    });
+  }, [logs, logSource, logSearch, clearedCounts]);
 
   useEffect(() => {
-    if (logsDiv.current && scrollShouldStayOnEnd.current)
-      logsDiv.current.scrollTop = logsDiv.current?.scrollHeight;
-  }, [logs]);
+    if (autoScroll && logsDiv.current) {
+      logsDiv.current.scrollTop = logsDiv.current.scrollHeight;
+    }
+  }, [visibleLogs, autoScroll]);
 
-  useEffect(() => {
-    return () => {
-      logsTmp = [];
-    };
-  }, []);
-
-  const status = getStatus(readyState.toString());
-
-  const { mutate: handleRestartCore, isLoading: isRestarting } =
-    useMutation(restartCore);
-
-  const handleOnSave = ({ config }: any) => {
-    updateConfig(config)
-      .then(() => {
-        toast({
-          title: t("core.successMessage"),
-          status: "success",
-          isClosable: true,
-          position: "top",
-          duration: 3000,
-        });
-      })
-      .catch((e) => {
-        let message = t("core.generalErrorMessage");
-        if (typeof e.response._data.detail === "object")
-          message =
-            e.response._data.detail[Object.keys(e.response._data.detail)[0]];
-        if (typeof e.response._data.detail === "string")
-          message = e.response._data.detail;
-
-        toast({
-          title: message,
-          status: "error",
-          isClosable: true,
-          position: "top",
-          duration: 3000,
-        });
-      });
+  const close = () => {
+    if (isDirty && !window.confirm("Discard unsaved Xray configuration changes?")) {
+      return;
+    }
+    onClose();
   };
-  const editorRef = useRef<HTMLDivElement>(null);
-  const [isFullScreen, setFullScreen] = useState(false);
-  const handleFullScreen = () => {
+
+  const validate = async () => {
+    if (!parsedEditor) {
+      setValidation("Invalid JSON");
+      return;
+    }
+    setValidating(true);
+    try {
+      const result = await fetch("/core/config/validate", {
+        method: "POST",
+        body: parsedEditor,
+      });
+      setValidation(
+        `Valid · ${result.inbound_count} inbounds · ${result.outbound_count} outbounds · ${result.routing_rule_count} routing rules`
+      );
+    } catch (error: any) {
+      setValidation(errorMessage(error, "Configuration is invalid"));
+    } finally {
+      setValidating(false);
+    }
+  };
+
+  const save = async () => {
+    if (!parsedEditor) {
+      toast({
+        title: "Invalid JSON",
+        status: "error",
+        isClosable: true,
+        position: "top",
+      });
+      return;
+    }
+    try {
+      await updateConfig(parsedEditor as any);
+      toast({
+        title: t("core.successMessage"),
+        status: "success",
+        isClosable: true,
+        position: "top",
+      });
+      fetchCoreSettings();
+      loadBackups();
+      loadOverview();
+    } catch (error: any) {
+      toast({
+        title: errorMessage(error, t("core.generalErrorMessage")),
+        status: "error",
+        isClosable: true,
+        position: "top",
+      });
+    }
+  };
+
+  const rollback = async () => {
+    if (!selectedBackup) return;
+    if (
+      !window.confirm(
+        `Rollback Xray configuration to ${selectedBackup}? Current configuration will be backed up first.`
+      )
+    ) {
+      return;
+    }
+    setRollingBack(true);
+    try {
+      await fetch("/core/config/rollback", {
+        method: "POST",
+        body: { name: selectedBackup },
+      });
+      toast({
+        title: "Xray configuration rolled back",
+        status: "success",
+        isClosable: true,
+        position: "top",
+      });
+      fetchCoreSettings();
+      loadBackups();
+      loadOverview();
+    } catch (error: any) {
+      toast({
+        title: errorMessage(error, "Rollback failed"),
+        status: "error",
+        isClosable: true,
+        position: "top",
+      });
+    } finally {
+      setRollingBack(false);
+    }
+  };
+
+  const restart = async () => {
+    if (!window.confirm("Restart Xray core now? Active Xray connections will drop briefly.")) {
+      return;
+    }
+    setRestarting(true);
+    try {
+      await restartCore();
+      toast({
+        title: "Xray core restarted",
+        status: "success",
+        isClosable: true,
+        position: "top",
+      });
+      loadOverview();
+    } catch (error: any) {
+      toast({
+        title: errorMessage(error, "Failed to restart Xray core"),
+        status: "error",
+        isClosable: true,
+        position: "top",
+      });
+    } finally {
+      setRestarting(false);
+    }
+  };
+
+  const downloadLogs = () => {
+    const blob = new Blob([visibleLogs.join("\n")], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `bvpn-${logSource}-logs.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const clearLogs = () => {
+    setClearedCounts({
+      xray: logs.xray.lines.length,
+      ssh: logs.ssh.lines.length,
+      panel: logs.panel.lines.length,
+      nginx: logs.nginx.lines.length,
+    });
+  };
+
+  const toggleFullScreen = () => {
     if (document.fullscreenElement) {
       document.exitFullscreen();
       setFullScreen(false);
@@ -236,156 +419,237 @@ const CoreSettingModalContent: FC = () => {
       setFullScreen(true);
     }
   };
+
+  const xrayInbounds = overview.xray?.inbounds || [];
+  const reachableInbounds = xrayInbounds.filter((item: any) => item.reachable).length;
+
   return (
-    <form onSubmit={form.handleSubmit(handleOnSave)}>
+    <>
       <ModalBody>
-        <FormControl>
-          <HStack justifyContent="space-between" alignItems="flex-start">
-            <FormLabel>
-              {t("core.configuration")}{" "}
-              {isLoading && <CircularProgress isIndeterminate size="15px" />}
-            </FormLabel>
-            <HStack gap={0}>
-              <Tooltip label="Xray Version" placement="top">
-                <Badge height="100%" textTransform="lowercase">
-                  {version && `v${version}`}
-                </Badge>
-              </Tooltip>
-            </HStack>
-          </HStack>
-          <Box position="relative" ref={editorRef} minHeight="300px">
-            <Controller
-              control={form.control}
-              name="config"
-              render={({ field }) => (
-                <JsonEditor json={config} onChange={field.onChange} />
-              )}
-            />
-            <IconButton
-              size="xs"
-              aria-label="full screen"
-              variant="ghost"
-              position="absolute"
-              top="2"
-              right="4"
-              onClick={handleFullScreen}
-            >
-              {!isFullScreen ? <FullScreenIcon /> : <ExitFullScreenIcon />}
-            </IconButton>
-          </Box>
-        </FormControl>
-        <FormControl mt="4">
-          <HStack
-            justifyContent="space-between"
-            style={{ paddingBottom: "1rem" }}
-          >
-            <HStack>
-              {nodes?.[0] && (
-                <Select
-                  size="sm"
-                  style={{ width: "auto" }}
-                  disabled={disabled}
-                  bg={disabled ? "gray.100" : "transparent"}
-                  _dark={{
-                    bg: disabled ? "gray.600" : "transparent",
+        <Tabs index={tabIndex} onChange={setTabIndex} colorScheme="primary">
+          <TabList overflowX="auto">
+            <Tab>Overview</Tab>
+            <Tab>Xray</Tab>
+            <Tab>Logs</Tab>
+          </TabList>
+          <TabPanels>
+            <TabPanel px={0}>
+              {overviewLoading && <CircularProgress isIndeterminate size="18px" mb={3} />}
+              <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
+                <StatusCard
+                  label="Xray Core"
+                  online={!!overview.xray?.online}
+                  value={overview.xray?.online ? "Online" : "Offline"}
+                  detail={`Version ${overview.xray?.version || version || "-"}\n${reachableInbounds}/${xrayInbounds.length} inbounds reachable`}
+                />
+                <StatusCard
+                  label="SSH Service"
+                  online={!!overview.ssh?.online}
+                  value={overview.ssh?.online ? "Online" : "Offline"}
+                  detail={`Uptime ${formatUptime(overview.ssh?.uptime_seconds)}\n${overview.ssh?.sessions?.total || 0} active sessions`}
+                />
+                <StatusCard
+                  label="Panel"
+                  online={!!overview.system}
+                  value={overview.system ? "Online" : "Offline"}
+                  detail={`Version ${overview.system?.version || "-"}\n${overview.system?.total_user || 0} users`}
+                />
+                <StatusCard
+                  label="Nginx"
+                  online={!!overview.domain?.nginx_available}
+                  value={overview.domain?.nginx_available ? "Online" : "Unavailable"}
+                  detail={"Ports 80 / 443\nNginx + Certbot"}
+                />
+              </SimpleGrid>
+            </TabPanel>
+
+            <TabPanel px={0}>
+              <HStack justifyContent="space-between" mb={3}>
+                <Text fontWeight="semibold">
+                  {t("core.configuration")} {isDirty && <Badge colorScheme="orange">Unsaved</Badge>}
+                </Text>
+                {version && <Badge textTransform="lowercase">v{version}</Badge>}
+              </HStack>
+              <Box position="relative" ref={editorRef} height="460px">
+                <JsonEditor
+                  json={config}
+                  onChange={(value) => {
+                    setEditorValue(value);
+                    setValidation(null);
                   }}
-                  sx={{
-                    option: {
-                      backgroundColor: colorMode === "dark" ? "#222C3B" : "white"
-                    }
-                  }}
-                  onChange={(v) =>
-                    handleLog(
-                      v.currentTarget.value,
-                      v.currentTarget.selectedOptions[0].text
-                    )
-                  }
+                />
+                <IconButton
+                  size="xs"
+                  aria-label="full screen"
+                  variant="ghost"
+                  position="absolute"
+                  top="2"
+                  right="4"
+                  onClick={toggleFullScreen}
                 >
-                  <option key={"host"} value={"host"} defaultChecked>
-                    Master
-                  </option>
-                  {nodes &&
-                    nodes.map((s) => {
-                      return (
-                        <option key={s.address} value={String(s.id)}>
-                          {t(s.name)}
-                        </option>
-                      );
-                    })}
-                </Select>
+                  {!isFullScreen ? <FullScreenIcon /> : <ExitFullScreenIcon />}
+                </IconButton>
+              </Box>
+              {validation && (
+                <Text
+                  mt={3}
+                  fontSize="sm"
+                  color={validation.startsWith("Valid") ? "green.500" : "red.500"}
+                >
+                  {validation}
+                </Text>
               )}
-              <FormLabel className="w-au">{t("core.logs")}</FormLabel>
-            </HStack>
-            <Text as={FormLabel}>{t(`core.socket.${status}`)}</Text>
-          </HStack>
-          <Box
-            border="1px solid"
-            borderColor="gray.300"
-            bg="#F9F9F9"
-            _dark={{
-              borderColor: "gray.500",
-              bg: "#2e3440",
-            }}
-            borderRadius={5}
-            minHeight="200px"
-            maxHeight={"250px"}
-            p={2}
-            overflowY="auto"
-            ref={logsDiv}
-          >
-            {logs.map((message, i) => (
-              <Text fontSize="xs" opacity={0.8} key={i} whiteSpace="pre-line">
-                {message}
-              </Text>
-            ))}
-          </Box>
-        </FormControl>
+              <HStack mt={4} alignItems="flex-end" flexWrap="wrap">
+                <Box flex="1" minW="240px">
+                  <Text fontSize="sm" fontWeight="semibold" mb={1}>
+                    Configuration backup
+                  </Text>
+                  <Select
+                    size="sm"
+                    value={selectedBackup}
+                    onChange={(event) => setSelectedBackup(event.target.value)}
+                    placeholder={backups.length ? undefined : "No backups yet"}
+                  >
+                    {backups.map((backup) => (
+                      <option key={backup.name} value={backup.name}>
+                        {backup.name} · {new Date(backup.created_at).toLocaleString()}
+                      </option>
+                    ))}
+                  </Select>
+                </Box>
+                <Button
+                  size="sm"
+                  onClick={rollback}
+                  isDisabled={!selectedBackup}
+                  isLoading={rollingBack}
+                >
+                  Rollback
+                </Button>
+              </HStack>
+            </TabPanel>
+
+            <TabPanel px={0}>
+              <VStack align="stretch" spacing={3}>
+                <HStack flexWrap="wrap">
+                  <Select
+                    size="sm"
+                    width="140px"
+                    value={logSource}
+                    onChange={(event) => setLogSource(event.target.value as LogSource)}
+                  >
+                    <option value="all">All</option>
+                    <option value="xray">Xray</option>
+                    <option value="ssh">SSH</option>
+                    <option value="panel">Panel</option>
+                    <option value="nginx">Nginx</option>
+                  </Select>
+                  <Input
+                    size="sm"
+                    flex="1"
+                    minW="180px"
+                    placeholder="Search logs"
+                    value={logSearch}
+                    onChange={(event) => setLogSearch(event.target.value)}
+                  />
+                  <Button size="sm" onClick={() => setLogsPaused((value) => !value)}>
+                    {logsPaused ? "Resume" : "Pause"}
+                  </Button>
+                  <Button size="sm" onClick={clearLogs}>
+                    Clear
+                  </Button>
+                  <Button size="sm" onClick={downloadLogs} isDisabled={!visibleLogs.length}>
+                    Download
+                  </Button>
+                </HStack>
+                <Checkbox
+                  size="sm"
+                  isChecked={autoScroll}
+                  onChange={(event) => setAutoScroll(event.target.checked)}
+                >
+                  Auto-scroll
+                </Checkbox>
+                <Box
+                  border="1px solid"
+                  borderColor="gray.300"
+                  bg="#F9F9F9"
+                  _dark={{ borderColor: "gray.500", bg: "#2e3440" }}
+                  borderRadius={5}
+                  height="420px"
+                  p={3}
+                  overflowY="auto"
+                  ref={logsDiv}
+                >
+                  {visibleLogs.length ? (
+                    visibleLogs.map((message, index) => (
+                      <Text
+                        fontSize="xs"
+                        fontFamily="mono"
+                        opacity={0.85}
+                        key={`${index}-${message}`}
+                        whiteSpace="pre-wrap"
+                        wordBreak="break-word"
+                      >
+                        {message}
+                      </Text>
+                    ))
+                  ) : (
+                    <Text fontSize="sm" opacity={0.65}>
+                      No log lines.
+                    </Text>
+                  )}
+                </Box>
+              </VStack>
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
       </ModalBody>
       <ModalFooter>
-        <HStack w="full" justifyContent="space-between">
+        <HStack w="full" justifyContent="space-between" flexWrap="wrap">
+          <Button
+            size="sm"
+            leftIcon={
+              <ReloadIcon className={classNames({ "animate-spin": restarting })} />
+            }
+            onClick={restart}
+            isLoading={restarting}
+          >
+            {t("core.restartCore")}
+          </Button>
           <HStack>
-            <Box>
-              <Button
-                size="sm"
-                leftIcon={
-                  <ReloadIcon
-                    className={classNames({
-                      "animate-spin": isRestarting,
-                    })}
-                  />
-                }
-                onClick={() => handleRestartCore()}
-              >
-                {t(isRestarting ? "core.restarting" : "core.restartCore")}
-              </Button>
-            </Box>
-          </HStack>
-
-          <HStack>
-            <Button
-              size="sm"
-              variant="solid"
-              colorScheme="primary"
-              px="5"
-              type="submit"
-              isDisabled={isLoading || isPostLoading}
-              isLoading={isPostLoading}
-            >
-              {t("core.save")}
+            <Button size="sm" variant="ghost" onClick={close}>
+              Close
             </Button>
+            {tabIndex === 1 && (
+              <>
+                <Button size="sm" onClick={validate} isLoading={validating}>
+                  Validate
+                </Button>
+                <Button
+                  size="sm"
+                  colorScheme="primary"
+                  px="5"
+                  onClick={save}
+                  isDisabled={isLoading || isPostLoading || !isDirty}
+                  isLoading={isPostLoading}
+                >
+                  {t("core.save")}
+                </Button>
+              </>
+            )}
           </HStack>
         </HStack>
       </ModalFooter>
-    </form>
+    </>
   );
 };
+
 export const CoreSettingsModal: FC = () => {
   const { isEditingCore } = useDashboard();
   const onClose = useDashboard.setState.bind(null, { isEditingCore: false });
   const { t } = useTranslation();
 
   return (
-    <Modal isOpen={isEditingCore} onClose={onClose} size="3xl">
+    <Modal isOpen={isEditingCore} onClose={onClose} size="4xl">
       <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
       <ModalContent mx="3" w="full">
         <ModalHeader pt={6}>
@@ -399,7 +663,7 @@ export const CoreSettingsModal: FC = () => {
           </HStack>
         </ModalHeader>
         <ModalCloseButton mt={3} />
-        <CoreSettingModalContent />
+        <CoreSettingModalContent onClose={onClose} />
       </ModalContent>
     </Modal>
   );

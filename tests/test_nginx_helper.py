@@ -15,6 +15,9 @@ def load_helper(temp_dir: str):
     os.environ["BVPN_CERTBOT_WEBROOT"] = str(Path(temp_dir) / "webroot")
     os.environ["BVPN_LETSENCRYPT_DIR"] = str(Path(temp_dir) / "letsencrypt")
     os.environ["BVPN_FALLBACK_CERT_DIR"] = str(Path(temp_dir) / "fallback-certs")
+    os.environ["BVPN_NGINX_LOG_FILES"] = (
+        f"{Path(temp_dir) / 'error.log'}:{Path(temp_dir) / 'access.log'}"
+    )
     os.environ["BVPN_NGINX_CONFIG_ROOTS"] = (
         f"{Path(temp_dir) / 'sites-enabled'}:{Path(temp_dir) / 'conf.d'}"
     )
@@ -107,6 +110,18 @@ class NginxHelperTests(unittest.TestCase):
         bad["inbounds"][0]["path"] = "/vless; return 200;"
         with self.assertRaises(self.helper.HelperError):
             self.helper.validate_payload(bad)
+
+    def test_nginx_logs_reads_only_configured_files(self):
+        (Path(self.temp.name) / "error.log").write_text(
+            "first\nsecond\n", encoding="utf-8"
+        )
+        (Path(self.temp.name) / "access.log").write_text(
+            "request\n", encoding="utf-8"
+        )
+        self.assertEqual(
+            self.helper.nginx_logs()["lines"],
+            ["[error.log] first", "[error.log] second", "[access.log] request"],
+        )
 
     def test_scan_unmanaged_domains(self):
         sites = Path(self.temp.name) / "sites-enabled"
