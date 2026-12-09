@@ -99,6 +99,8 @@ export const Filters: FC<FilterProps> = ({ ...props }) => {
         </InputLeftElement>
         <Input
           id="user-search"
+          name="bvpn-user-search"
+          autoComplete="off"
           type="search"
           placeholder={t("search")}
           value={search}

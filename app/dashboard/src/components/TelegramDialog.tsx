@@ -187,6 +187,8 @@ export const TelegramDialog: FC = () => {
             <FormControl>
               <FormLabel fontSize="sm">Bot Token</FormLabel>
               <Input
+                name="bvpn-telegram-bot-token"
+                autoComplete="new-password"
                 type="password"
                 placeholder={status?.token_set ? "Token saved — leave blank to keep it" : "123456:ABC..."}
                 value={botToken}
@@ -197,6 +199,8 @@ export const TelegramDialog: FC = () => {
             <FormControl>
               <FormLabel fontSize="sm">Admin Telegram IDs</FormLabel>
               <Input
+                name="bvpn-telegram-admin-ids"
+                autoComplete="off"
                 placeholder="123456789, 987654321"
                 value={adminIds}
                 onChange={(event) => setAdminIds(event.target.value)}
@@ -206,6 +210,8 @@ export const TelegramDialog: FC = () => {
             <FormControl>
               <FormLabel fontSize="sm">Logger Channel ID (optional)</FormLabel>
               <Input
+                name="bvpn-telegram-logger-channel-id"
+                autoComplete="off"
                 placeholder="-1001234567890"
                 value={loggerChannelId}
                 onChange={(event) => setLoggerChannelId(event.target.value)}
