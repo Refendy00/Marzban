@@ -352,8 +352,9 @@ const ModalTopHeader: FC<{
   icon: string;
   title: string;
   statusPill?: ReactNode;
-  onClose: () => void;
-}> = ({ icon, title, statusPill, onClose }) => (
+  onClose?: () => void;
+  rightActions?: ReactNode;
+}> = ({ icon, title, statusPill, onClose, rightActions }) => (
   <Flex
     px={6}
     py={4}
@@ -361,7 +362,7 @@ const ModalTopHeader: FC<{
     justify="space-between"
     gap={4}
     borderBottom="1px solid #D5DAE6"
-    _dark={{ borderColor: "#32384A" }}
+    _dark={{ borderColor: "#262C3D" }}
   >
     <HStack spacing={3}>
       <Flex
@@ -392,36 +393,40 @@ const ModalTopHeader: FC<{
       </HStack>
     </HStack>
 
-    <Box
-      as="button"
-      type="button"
-      aria-label="Tutup modal"
-      onClick={onClose}
-      display="inline-flex"
-      alignItems="center"
-      justifyContent="center"
-      w="36px"
-      h="36px"
-      borderRadius="8px"
-      bg="#F3F5FA"
-      border="1px solid #D5DAE6"
-      color="#4A5065"
-      transition="all 120ms ease-out"
-      _hover={{ bg: "#E5E9F2", color: "#141824" }}
-      _dark={{
-        bg: "#262A35",
-        borderColor: "#32384A",
-        color: "#C6C5D7",
-        _hover: { bg: "#353945", color: "#DFE2F1" },
-      }}
-    >
-      <MaterialIcon name="close" size={18} />
-    </Box>
+    {rightActions ? (
+      <HStack spacing={2}>{rightActions}</HStack>
+    ) : onClose ? (
+      <Box
+        as="button"
+        type="button"
+        aria-label="Tutup"
+        onClick={onClose}
+        display="inline-flex"
+        alignItems="center"
+        justifyContent="center"
+        w="36px"
+        h="36px"
+        borderRadius="8px"
+        bg="#F3F5FA"
+        border="1px solid #D5DAE6"
+        color="#4A5065"
+        transition="all 120ms ease-out"
+        _hover={{ bg: "#E5E9F2", color: "#141824" }}
+        _dark={{
+          bg: "#262A35",
+          borderColor: "#32384A",
+          color: "#C6C5D7",
+          _hover: { bg: "#353945", color: "#DFE2F1" },
+        }}
+      >
+        <MaterialIcon name="close" size={18} />
+      </Box>
+    ) : null}
   </Flex>
 );
 
 export const SSHServerDialog: FC = () => {
-  const { isShowingSSHServer, onShowingSSHServer } = useDashboard();
+  const { isShowingSSHServer } = useDashboard();
   const toast = useToast();
   const [data, setData] = useState<SSHServerData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -549,160 +554,139 @@ export const SSHServerDialog: FC = () => {
 
   return (
     <PagePanel isOpen={isShowingSSHServer}>
-        <ModalTopHeader
-          icon="terminal"
-          title="SSH Server"
-          statusPill={
-            data ? (
-              <StatusPill
-                label={data.online ? "Online" : "Offline"}
-                variant={data.online ? "online" : "offline"}
+      <ModalTopHeader
+        icon="terminal"
+        title="SSH Server"
+        statusPill={
+          data ? (
+            <StatusPill
+              label={data.online ? "Online" : "Offline"}
+              variant={data.online ? "online" : "offline"}
+            />
+          ) : null
+        }
+        rightActions={
+          <Button
+            {...refreshBtnProps}
+            h="34px"
+            px={3.5}
+            fontSize="13px"
+            leftIcon={<MaterialIcon name="refresh" size={17} />}
+            onClick={load}
+            isLoading={loading}
+          >
+            Refresh
+          </Button>
+        }
+      />
+
+      <PagePanelBody p={6}>
+        {loading && !data ? (
+          <Flex justify="center" py={12}>
+            <Spinner color="#5865F2" />
+          </Flex>
+        ) : (
+          <VStack align="stretch" spacing={5}>
+            {error && (
+              <Alert status="error" borderRadius="10px">
+                <AlertIcon />
+                {error}
+              </Alert>
+            )}
+            {data && !data.online && (
+              <Alert status="warning" borderRadius="10px">
+                <AlertIcon />
+                {data.error || "SSH service tidak merespons."}
+              </Alert>
+            )}
+
+            {/* Compact Short 4-Card Status Strip */}
+            <SimpleGrid columns={{ base: 2, lg: 4 }} spacing={3}>
+              <CompactStatCard
+                icon={data?.online ? "check_circle" : "error"}
+                tone={data?.online ? "success" : "error"}
+                label="Status"
+                value={data?.online ? "Online" : "Offline"}
+                subtext={startedTime ? `Sejak ${startedTime}` : undefined}
               />
-            ) : null
-          }
-          onClose={() => onShowingSSHServer(false)}
-        />
+              <CompactStatCard
+                icon="schedule"
+                tone="primary"
+                label="Uptime"
+                value={formatDuration(data?.uptime_seconds || 0)}
+                subtext={startedDate}
+              />
+              <CompactStatCard
+                icon="group"
+                tone="primary"
+                label="Sesi Online"
+                value={data?.sessions.total || 0}
+                subtext={`${data?.sessions.users.length || 0} user aktif`}
+              />
+              <CompactStatCard
+                icon="timer"
+                tone="neutral"
+                label="Cooldown"
+                value={data?.cooldown?.count || 0}
+                subtext="Batas IP"
+              />
+            </SimpleGrid>
 
-        <PagePanelBody p={6}>
-          {loading && !data ? (
-            <Flex justify="center" py={12}>
-              <Spinner color="#5865F2" />
-            </Flex>
-          ) : (
-            <VStack align="stretch" spacing={5}>
-              {error && (
-                <Alert status="error" borderRadius="10px">
-                  <AlertIcon />
-                  {error}
-                </Alert>
-              )}
-              {data && !data.online && (
-                <Alert status="warning" borderRadius="10px">
-                  <AlertIcon />
-                  {data.error || "SSH service tidak merespons."}
-                </Alert>
-              )}
-
-              {/* Compact Short 4-Card Status Strip */}
-              <SimpleGrid columns={{ base: 2, lg: 4 }} spacing={3}>
-                <CompactStatCard
-                  icon={data?.online ? "check_circle" : "error"}
-                  tone={data?.online ? "success" : "error"}
-                  label="Status"
-                  value={data?.online ? "Online" : "Offline"}
-                  subtext={startedTime ? `Sejak ${startedTime}` : undefined}
-                />
-                <CompactStatCard
-                  icon="schedule"
-                  tone="primary"
-                  label="Uptime"
-                  value={formatDuration(data?.uptime_seconds || 0)}
-                  subtext={startedDate}
-                />
-                <CompactStatCard
-                  icon="group"
-                  tone="primary"
-                  label="Sesi Online"
-                  value={data?.sessions.total || 0}
-                  subtext={`${data?.sessions.users.length || 0} user aktif`}
-                />
-                <CompactStatCard
-                  icon="timer"
-                  tone="neutral"
-                  label="Cooldown"
-                  value={data?.cooldown?.count || 0}
-                  subtext="Batas IP"
-                />
-              </SimpleGrid>
-
-              {/* Listener & Security 2-Column Grid */}
-              <SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
-                {/* Listener Card */}
+            {/* Balanced 2:1 Full-Page Grid: Sesi Online (left 2fr) + Listener & Cooldown (right 1fr) */}
+            <Grid
+              templateColumns={{ base: "1fr", xl: "2fr 1fr" }}
+              gap={4}
+              alignItems="start"
+            >
+              {/* Left (Wide): Sesi Online */}
+              <GridItem>
                 <Box {...subCardProps} p={4}>
-                  <Text
-                    fontSize="15px"
-                    fontWeight="600"
-                    lineHeight="22px"
-                    color="#141824"
-                    _dark={{ color: "#DFE2F1" }}
-                    mb={3}
-                  >
-                    Listener
-                  </Text>
-                  {listeners.length ? (
-                    <VStack align="stretch" spacing={2.5}>
-                      {listeners.map(([label, value]) => (
-                        <Flex
-                          key={label}
-                          justify="space-between"
-                          align="center"
-                          gap={4}
-                        >
-                          <Text
-                            fontSize="12px"
-                            color="#4A5065"
-                            _dark={{ color: "#C6C5D7" }}
-                          >
-                            {label}
-                          </Text>
-                          <Text
-                            fontFamily="mono"
-                            fontSize="12px"
-                            fontWeight="500"
-                            color="#141824"
-                            _dark={{ color: "#DFE2F1" }}
-                            className="tabular-nums"
-                            textAlign="right"
-                          >
-                            {value}
-                          </Text>
-                        </Flex>
-                      ))}
-                    </VStack>
-                  ) : (
-                    <Text
-                      fontSize="12px"
-                      color="#687086"
-                      _dark={{ color: "#8F8FA0" }}
-                    >
-                      Listener tidak bisa dibaca saat SSH service offline.
-                    </Text>
-                  )}
-                </Box>
-
-                {/* Sesi Online & Keamanan Login */}
-                <VStack align="stretch" spacing={4}>
-                  <Box {...subCardProps} p={4}>
+                  <Flex justify="space-between" align="center" mb={3}>
                     <Text
                       fontSize="15px"
                       fontWeight="600"
                       lineHeight="22px"
                       color="#141824"
                       _dark={{ color: "#DFE2F1" }}
-                      mb={1.5}
                     >
-                      Sesi online
+                      Sesi Online
                     </Text>
-                    {data?.sessions.users.length ? (
-                      <VStack align="stretch" spacing={2.5} mt={2}>
-                        {data.sessions.users.map((user) => (
+                    <Text
+                      fontSize="12px"
+                      color="#687086"
+                      _dark={{ color: "#8F8FA0" }}
+                      className="tabular-nums"
+                    >
+                      {data?.sessions.total || 0} sesi aktif
+                    </Text>
+                  </Flex>
+
+                  {data?.sessions.users.length ? (
+                    <VStack align="stretch" spacing={2.5}>
+                      {data.sessions.users.map((user) => {
+                        const maxIp = user.sessions[0]?.max_ip;
+                        return (
                           <Box
                             key={user.username}
-                            p={3}
-                            borderRadius="8px"
+                            p={3.5}
+                            borderRadius="10px"
                             bg="#FFFFFF"
                             border="1px solid #D5DAE6"
-                            _dark={{ bg: "#1B1F2A", borderColor: "#32384A" }}
+                            _dark={{ bg: "#1B1F2A", borderColor: "#262C3D" }}
                           >
                             <Flex
                               justify="space-between"
                               align="center"
                               gap={2}
                               wrap="wrap"
+                              pb={2}
+                              mb={2}
+                              borderBottom="1px solid #EEF1F8"
+                              _dark={{ borderColor: "#262C3D" }}
                             >
-                              <Box>
+                              <HStack spacing={2.5} wrap="wrap">
                                 <Text
-                                  fontSize="13px"
+                                  fontSize="14px"
                                   fontWeight="600"
                                   color="#141824"
                                   _dark={{ color: "#DFE2F1" }}
@@ -713,14 +697,17 @@ export const SSHServerDialog: FC = () => {
                                   fontSize="12px"
                                   color="#687086"
                                   _dark={{ color: "#8F8FA0" }}
+                                  className="tabular-nums"
                                 >
-                                  {user.total} sesi · pending{" "}
+                                  {user.total} sesi
+                                  {maxIp ? ` · maks ${maxIp} IP` : ""} · pending{" "}
                                   {formatBytes(user.pending_bytes)}
                                 </Text>
-                              </Box>
+                              </HStack>
                               <Button
                                 size="xs"
-                                px={2.5}
+                                px={3}
+                                h="26px"
                                 borderRadius="6px"
                                 bg="#FEE2E2"
                                 color="#B91C1C"
@@ -736,35 +723,99 @@ export const SSHServerDialog: FC = () => {
                                 Kick
                               </Button>
                             </Flex>
+
                             {user.sessions.length > 0 && (
-                              <VStack align="stretch" spacing={1} mt={2}>
+                              <VStack align="stretch" spacing={1.5}>
                                 {user.sessions.map((session) => (
                                   <Flex
                                     key={session.id}
                                     justify="space-between"
-                                    gap={2}
-                                    fontSize="11px"
-                                    wrap="wrap"
+                                    align="center"
+                                    gap={3}
+                                    fontSize="12px"
                                   >
                                     <Text
                                       fontFamily="mono"
                                       color="#141824"
                                       _dark={{ color: "#C6C5D7" }}
+                                      isTruncated
+                                      title={session.remote_addr || "-"}
                                     >
                                       {session.remote_addr || "-"}
                                     </Text>
                                     <Text
                                       color="#687086"
                                       _dark={{ color: "#8F8FA0" }}
+                                      whiteSpace="nowrap"
+                                      flexShrink={0}
+                                      className="tabular-nums"
                                     >
-                                      {formatDateTime(session.connected_at)} ·
-                                      maks {session.max_ip} sesi
+                                      {formatDateTime(session.connected_at)}
                                     </Text>
                                   </Flex>
                                 ))}
                               </VStack>
                             )}
                           </Box>
+                        );
+                      })}
+                    </VStack>
+                  ) : (
+                    <Text
+                      fontSize="13px"
+                      color="#687086"
+                      _dark={{ color: "#8F8FA0" }}
+                      py={2}
+                    >
+                      Tidak ada sesi SSH yang sedang online.
+                    </Text>
+                  )}
+                </Box>
+              </GridItem>
+
+              {/* Right (Compact Stacked): Listener + Batas IP & Cooldown */}
+              <GridItem>
+                <VStack align="stretch" spacing={4}>
+                  {/* Listener Card */}
+                  <Box {...subCardProps} p={4}>
+                    <Text
+                      fontSize="15px"
+                      fontWeight="600"
+                      lineHeight="22px"
+                      color="#141824"
+                      _dark={{ color: "#DFE2F1" }}
+                      mb={3}
+                    >
+                      Listener
+                    </Text>
+                    {listeners.length ? (
+                      <VStack align="stretch" spacing={2}>
+                        {listeners.map(([label, value]) => (
+                          <Flex
+                            key={label}
+                            justify="space-between"
+                            align="center"
+                            gap={3}
+                          >
+                            <Text
+                              fontSize="12px"
+                              color="#4A5065"
+                              _dark={{ color: "#C6C5D7" }}
+                            >
+                              {label}
+                            </Text>
+                            <Text
+                              fontFamily="mono"
+                              fontSize="12px"
+                              fontWeight="500"
+                              color="#141824"
+                              _dark={{ color: "#DFE2F1" }}
+                              className="tabular-nums"
+                              textAlign="right"
+                            >
+                              {value}
+                            </Text>
+                          </Flex>
                         ))}
                       </VStack>
                     ) : (
@@ -773,11 +824,12 @@ export const SSHServerDialog: FC = () => {
                         color="#687086"
                         _dark={{ color: "#8F8FA0" }}
                       >
-                        Tidak ada sesi SSH yang sedang online.
+                        Listener tidak bisa dibaca saat SSH service offline.
                       </Text>
                     )}
                   </Box>
 
+                  {/* Batas IP & Cooldown */}
                   <Box {...subCardProps} p={4}>
                     <Text
                       fontSize="15px"
@@ -791,7 +843,7 @@ export const SSHServerDialog: FC = () => {
                     </Text>
                     <Text
                       fontSize="12px"
-                      lineHeight="16px"
+                      lineHeight="17px"
                       color="#4A5065"
                       _dark={{ color: "#C6C5D7" }}
                     >
@@ -808,7 +860,7 @@ export const SSHServerDialog: FC = () => {
                             borderRadius="8px"
                             bg="#FFFFFF"
                             border="1px solid #D5DAE6"
-                            _dark={{ bg: "#1B1F2A", borderColor: "#32384A" }}
+                            _dark={{ bg: "#1B1F2A", borderColor: "#262C3D" }}
                           >
                             <Flex
                               justify="space-between"
@@ -877,124 +929,98 @@ export const SSHServerDialog: FC = () => {
                     )}
                   </Box>
                 </VStack>
-              </SimpleGrid>
+              </GridItem>
+            </Grid>
 
-              {/* Banner SSH Section */}
-              <Box {...subCardProps} p={4}>
-                <Flex
-                  justify="space-between"
-                  align="center"
-                  gap={2}
-                  wrap="wrap"
-                  mb={2.5}
-                >
-                  <Text
-                    fontSize="15px"
-                    fontWeight="600"
-                    lineHeight="22px"
-                    color="#141824"
-                    _dark={{ color: "#DFE2F1" }}
-                  >
-                    Banner SSH
-                  </Text>
-                  <Text
-                    fontSize="12px"
-                    color="#687086"
-                    _dark={{ color: "#8F8FA0" }}
-                  >
-                    Maksimal 4096 karakter. Berlaku tanpa restart service.
-                  </Text>
-                </Flex>
-
-                <Textarea
-                  value={banner}
-                  maxLength={4096}
-                  rows={3}
-                  placeholder="Selamat datang di Bvpn"
-                  isDisabled={!data?.online}
-                  aria-label="Banner SSH HTML"
-                  fontFamily="mono"
-                  fontSize="12px"
-                  lineHeight="16px"
-                  p={3}
-                  borderRadius="8px"
-                  bg="#FFFFFF"
-                  borderColor="#D5DAE6"
+            {/* Banner SSH Section */}
+            <Box {...subCardProps} p={4}>
+              <Flex
+                justify="space-between"
+                align="center"
+                gap={2}
+                wrap="wrap"
+                mb={2.5}
+              >
+                <Text
+                  fontSize="15px"
+                  fontWeight="600"
+                  lineHeight="22px"
                   color="#141824"
-                  _focus={{
-                    borderColor: "#5865F2",
-                    boxShadow: "0 0 0 1px #5865F2",
-                  }}
+                  _dark={{ color: "#DFE2F1" }}
+                >
+                  Banner SSH
+                </Text>
+                <Text
+                  fontSize="12px"
+                  color="#687086"
+                  _dark={{ color: "#8F8FA0" }}
+                >
+                  Maksimal 4096 karakter. Berlaku tanpa restart service.
+                </Text>
+              </Flex>
+
+              <Textarea
+                value={banner}
+                maxLength={4096}
+                rows={3}
+                placeholder="Selamat datang di Bvpn"
+                isDisabled={!data?.online}
+                aria-label="Banner SSH HTML"
+                fontFamily="mono"
+                fontSize="12px"
+                lineHeight="16px"
+                p={3}
+                borderRadius="8px"
+                bg="#FFFFFF"
+                borderColor="#D5DAE6"
+                color="#141824"
+                _focus={{
+                  borderColor: "#5865F2",
+                  boxShadow: "0 0 0 1px #5865F2",
+                }}
+                _dark={{
+                  bg: "#0A0E18",
+                  borderColor: "#32384A",
+                  color: "#DFE2F1",
+                  _focus: {
+                    borderColor: "#BEC2FF",
+                    boxShadow: "0 0 0 1px #BEC2FF",
+                  },
+                }}
+                onChange={(event) => {
+                  setBanner(event.target.value);
+                  setBannerDirty(true);
+                }}
+              />
+
+              <Flex justify="flex-end" mt={2.5}>
+                <Button
+                  h="32px"
+                  px={3.5}
+                  fontSize="12px"
+                  fontWeight="600"
+                  letterSpacing="0.4px"
+                  borderRadius="8px"
+                  bg="#EEF1FF"
+                  color="#4338CA"
+                  _hover={{ bg: "#5865F2", color: "#FFFDFF" }}
                   _dark={{
-                    bg: "#0A0E18",
-                    borderColor: "#32384A",
-                    color: "#DFE2F1",
-                    _focus: {
-                      borderColor: "#BEC2FF",
-                      boxShadow: "0 0 0 1px #BEC2FF",
-                    },
+                    bg: "#3F447D",
+                    color: "#AEB4F4",
+                    _hover: { bg: "#5865F2", color: "#FFFDFF" },
                   }}
-                  onChange={(event) => {
-                    setBanner(event.target.value);
-                    setBannerDirty(true);
-                  }}
-                />
-
-                <Flex justify="flex-end" mt={2.5}>
-                  <Button
-                    h="32px"
-                    px={3.5}
-                    fontSize="12px"
-                    fontWeight="600"
-                    letterSpacing="0.4px"
-                    borderRadius="8px"
-                    bg="#EEF1FF"
-                    color="#4338CA"
-                    _hover={{ bg: "#5865F2", color: "#FFFDFF" }}
-                    _dark={{
-                      bg: "#3F447D",
-                      color: "#AEB4F4",
-                      _hover: { bg: "#5865F2", color: "#FFFDFF" },
-                    }}
-                    isLoading={savingBanner}
-                    isDisabled={!data?.online || !bannerDirty}
-                    onClick={saveBanner}
-                  >
-                    Simpan banner
-                  </Button>
-                </Flex>
-              </Box>
-            </VStack>
-          )}
-        </PagePanelBody>
-
-        <PagePanelFooter
-          px={6}
-          py={4}
-          borderTop="1px solid #D5DAE6"
-          bg="#F7F8FC"
-          _dark={{ borderColor: "#32384A", bg: "#171B26" }}
-        >
-          <HStack spacing={3}>
-            <Button
-              {...secondaryBtnProps}
-              px={4}
-              fontSize="14px"
-              onClick={() => onShowingSSHServer(false)}
-            >
-              Tutup
-            </Button>
-            <Button
-              {...refreshBtnProps}
-              leftIcon={<MaterialIcon name="refresh" size={18} />}
-              onClick={load}
-              isLoading={loading}
-            >
-              Refresh
-            </Button>
-          </HStack>
-        </PagePanelFooter>
-      </PagePanel>
+                  isLoading={savingBanner}
+                  isDisabled={!data?.online || !bannerDirty}
+                  onClick={saveBanner}
+                >
+                  Simpan banner
+                </Button>
+              </Flex>
+            </Box>
+          </VStack>
+        )}
+      </PagePanelBody>
+    </PagePanel>
   );
 };
 
