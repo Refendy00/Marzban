@@ -10,7 +10,7 @@ SOURCE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PANEL_ENV=${1:-/var/lib/marzban/.env}
 HELPER_ENV=/etc/bvpn-nginx-helper.env
 
-install -d -m 0755 /usr/local/lib/bvpn /var/lib/bvpn-nginx-helper /var/www/certbot
+install -d -m 0755 /usr/local/lib/bvpn /var/lib/bvpn-nginx-helper /var/www/certbot /etc/bvpn-certs /etc/letsencrypt /var/log/letsencrypt
 install -m 0755 "$SOURCE_DIR/bvpn_nginx_helper.py" /usr/local/lib/bvpn/bvpn_nginx_helper.py
 install -m 0644 "$SOURCE_DIR/bvpn-nginx-helper.service" /etc/systemd/system/bvpn-nginx-helper.service
 
