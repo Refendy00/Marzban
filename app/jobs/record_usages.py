@@ -12,6 +12,7 @@ from sqlalchemy.sql.dml import Insert
 from app import scheduler, xray
 from app.db import GetDB
 from app.db.models import Admin, NodeUsage, NodeUserUsage, System, User
+from app.utils.analytics import record_inbound_traffic, record_user_traffic
 from config import (
     DISABLE_RECORDING_NODE_USAGE,
     JOB_RECORD_NODE_USAGES_INTERVAL,
@@ -118,6 +119,16 @@ def get_users_stats(api: XRayAPI):
         return []
 
 
+def get_inbounds_stats(api: XRayAPI):
+    try:
+        params = defaultdict(int)
+        for stat in filter(attrgetter('value'), api.get_inbounds_stats(reset=True, timeout=10)):
+            params[stat.name] += stat.value
+        return list(params.items())
+    except xray_exc.XrayError:
+        return []
+
+
 def get_outbounds_stats(api: XRayAPI):
     try:
         params = [{"up": stat.value, "down": 0} if stat.link == "uplink" else {"up": 0, "down": stat.value}
@@ -176,6 +187,14 @@ def record_user_usages():
                 values(users_usage=Admin.users_usage + bindparam('value'))
             safe_execute(db, admin_update_stmt, admin_data)
 
+    try:
+        record_user_traffic(
+            "xray",
+            [(int(item["uid"]), int(item["value"])) for item in users_usage],
+        )
+    except Exception:
+        pass
+
     if DISABLE_RECORDING_NODE_USAGE:
         return
 
@@ -191,7 +210,16 @@ def record_node_usages():
 
     with ThreadPoolExecutor(max_workers=10) as executor:
         futures = {node_id: executor.submit(get_outbounds_stats, api) for node_id, api in api_instances.items()}
+        inbound_futures = {node_id: executor.submit(get_inbounds_stats, api) for node_id, api in api_instances.items()}
     api_params = {node_id: future.result() for node_id, future in futures.items()}
+    try:
+        inbound_totals = defaultdict(int)
+        for params in (future.result() for future in inbound_futures.values()):
+            for tag, value in params:
+                inbound_totals[tag] += int(value)
+        record_inbound_traffic(inbound_totals.items())
+    except Exception:
+        pass
 
     total_up = 0
     total_down = 0

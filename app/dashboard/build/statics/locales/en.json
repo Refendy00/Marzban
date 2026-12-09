@@ -39,6 +39,7 @@
   "header.domain": "Domain",
   "header.backup": "Backup",
   "header.telegram": "Telegram",
+  "header.healthActivity": "Health & Activity",
   "hostsDialog.addHost": "Add host",
   "hostsDialog.advancedOptions": "Advanced options",
   "hostsDialog.allowinsecure": "Allow Insecure",

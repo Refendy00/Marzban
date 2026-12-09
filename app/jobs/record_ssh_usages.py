@@ -13,6 +13,7 @@ from datetime import datetime
 from app import logger, scheduler
 from app.db import GetDB
 from app.db.models import System, User
+from app.utils.analytics import record_user_traffic
 from app.utils.ssh_service import fetch_ssh_usage_stats
 from config import JOB_RECORD_SSH_USAGES_INTERVAL
 
@@ -31,6 +32,7 @@ def record_ssh_usages():
             now = datetime.utcnow()
             updated = 0
             total_delta = 0
+            analytics_rows = []
             for user in users:
                 value = stats.get(user.username, 0)
                 if value <= 0:
@@ -38,12 +40,18 @@ def record_ssh_usages():
                 user.used_traffic = (user.used_traffic or 0) + value
                 user.online_at = now
                 total_delta += value
+                analytics_rows.append((user.id, value))
                 updated += 1
             if updated:
                 system = db.query(System).first()
                 if system:
                     system.downlink = (system.downlink or 0) + total_delta
                 db.commit()
+            if analytics_rows:
+                try:
+                    record_user_traffic("ssh", analytics_rows)
+                except Exception:
+                    logger.exception("Failed to record SSH analytics")
     except Exception:
         logger.exception("Failed to record SSH usages")
 

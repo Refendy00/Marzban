@@ -6,6 +6,7 @@ import { DomainDialog } from "components/DomainDialog";
 import { Filters } from "components/Filters";
 import { Footer } from "components/Footer";
 import { Header } from "components/Header";
+import { HealthActivityDialog } from "components/HealthActivityDialog";
 import { HostsDialog } from "components/HostsDialog";
 import { NodesDialog } from "components/NodesModal";
 import { NodesUsage } from "components/NodesUsage";
@@ -57,6 +58,7 @@ export const Dashboard: FC = () => {
       <DomainDialog />
       <BackupDialog />
       <TelegramDialog />
+      <HealthActivityDialog />
       <CoreSettingsModal />
       <Footer />
     </Flex>

@@ -52,6 +52,7 @@ type DashboardStateType = {
   isShowingDomain: boolean;
   isShowingBackup: boolean;
   isShowingTelegram: boolean;
+  isShowingHealth: boolean;
   isResetingAllUsage: boolean;
   resetUsageUser: User | null;
   revokeSubscriptionUser: User | null;
@@ -77,6 +78,7 @@ type DashboardStateType = {
   onShowingDomain: (isShowingDomain: boolean) => void;
   onShowingBackup: (isShowingBackup: boolean) => void;
   onShowingTelegram: (isShowingTelegram: boolean) => void;
+  onShowingHealth: (isShowingHealth: boolean) => void;
   resetDataUsage: (user: User) => Promise<void>;
   revokeSubscription: (user: User) => Promise<void>;
   quickRenewUser: (user: User, days: number) => Promise<void>;
@@ -132,6 +134,7 @@ export const useDashboard = create(
     isShowingDomain: false,
     isShowingBackup: false,
     isShowingTelegram: false,
+    isShowingHealth: false,
     resetUsageUser: null,
     revokeSubscriptionUser: null,
     filters: {
@@ -223,6 +226,9 @@ export const useDashboard = create(
     },
     onShowingTelegram: (isShowingTelegram: boolean) => {
       set({ isShowingTelegram });
+    },
+    onShowingHealth: (isShowingHealth: boolean) => {
+      set({ isShowingHealth });
     },
     setSubLink: (subscribeUrl) => {
       set({ subscribeUrl });

@@ -352,3 +352,54 @@ class NotificationReminder(Base):
     threshold = Column(Integer, nullable=True)
     expires_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class TrafficAnalyticsHourly(Base):
+    """Hourly traffic deltas used by Health & Analytics.
+
+    User rows have ``user_id`` set. Xray inbound rows have ``user_id`` NULL
+    and ``inbound_tag`` set to the inbound tag. Keeping both dimensions in
+    one small table avoids double-counting: protocol totals are read from
+    user rows, inbound totals from inbound rows.
+    """
+
+    __tablename__ = "traffic_analytics_hourly"
+    __table_args__ = (
+        UniqueConstraint(
+            "bucket_at", "protocol", "inbound_tag", "user_id",
+            name="uq_traffic_analytics_hourly_bucket",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    bucket_at = Column(DateTime, nullable=False, index=True)
+    protocol = Column(String(32), nullable=False, index=True)
+    inbound_tag = Column(String(256), nullable=False, default="")
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    bytes = Column(BigInteger, nullable=False, default=0)
+
+
+class OnlineAnalyticsHourly(Base):
+    __tablename__ = "online_analytics_hourly"
+
+    id = Column(Integer, primary_key=True)
+    bucket_at = Column(DateTime, nullable=False, unique=True, index=True)
+    peak_online_users = Column(Integer, nullable=False, default=0)
+    peak_ssh_sessions = Column(Integer, nullable=False, default=0)
+    peak_xray_ips = Column(Integer, nullable=False, default=0)
+
+
+class NetworkAnalyticsHourly(Base):
+    __tablename__ = "network_analytics_hourly"
+
+    id = Column(Integer, primary_key=True)
+    bucket_at = Column(DateTime, nullable=False, unique=True, index=True)
+    received_bytes = Column(BigInteger, nullable=False, default=0)
+    sent_bytes = Column(BigInteger, nullable=False, default=0)
+
+
+class AnalyticsState(Base):
+    __tablename__ = "analytics_state"
+
+    key = Column(String(128), primary_key=True)
+    value = Column(String(1024), nullable=False, default="")

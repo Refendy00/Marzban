@@ -72,8 +72,10 @@ const (
 // After maxFailedAuthPerMinute failures inside a 1-minute window the IP
 // is refused for authBlockDuration. Success clears the record.
 type AuthRateLimiter struct {
-	mu       sync.Mutex
-	attempts map[string]*authAttempt
+	mu            sync.Mutex
+	attempts      map[string]*authAttempt
+	totalFailures int64
+	totalBlocked  int64
 }
 
 type authAttempt struct {
@@ -125,7 +127,11 @@ func (l *AuthRateLimiter) RecordFailure(ip string) bool {
 		l.attempts[ip] = a
 	}
 	a.failures++
+	l.totalFailures++
 	if a.failures >= maxFailedAuthPerMinute {
+		if a.blockedUntil.IsZero() || !now.Before(a.blockedUntil) {
+			l.totalBlocked++
+		}
 		a.blockedUntil = now.Add(authBlockDuration)
 		return true
 	}
@@ -194,6 +200,16 @@ func (l *AuthRateLimiter) BlockedSnapshot() []BlockedAuthIP {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].IP < out[j].IP })
 	return out
+}
+
+// FailureTotals returns cumulative failed-login and block counts since start.
+func (l *AuthRateLimiter) FailureTotals() (int64, int64) {
+	if l == nil {
+		return 0, 0
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.totalFailures, l.totalBlocked
 }
 
 func remoteIP(addr net.Addr) string {
