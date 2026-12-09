@@ -43,7 +43,7 @@ const errorMessage = (error: any, fallback: string) =>
   error?.response?._data?.detail || error?.data?.detail || error?.message || fallback;
 
 export const TelegramDialog: FC = () => {
-  const { isShowingTelegram, onShowingTelegram } = useDashboard();
+  const { isShowingTelegram, onShowingTelegram, refetchUsers } = useDashboard();
   const toast = useToast();
   const [status, setStatus] = useState<TelegramStatus | null>(null);
   const [enabled, setEnabled] = useState(false);
@@ -84,6 +84,11 @@ export const TelegramDialog: FC = () => {
   useEffect(() => {
     if (isShowingTelegram) load();
   }, [isShowingTelegram, load]);
+
+  const close = () => {
+    onShowingTelegram(false);
+    refetchUsers();
+  };
 
   const run = async (key: string, action: () => Promise<any>, success: string) => {
     setBusy(key);
@@ -148,9 +153,9 @@ export const TelegramDialog: FC = () => {
   );
 
   return (
-    <Modal isOpen={isShowingTelegram} onClose={() => onShowingTelegram(false)} size="2xl">
+    <Modal isOpen={isShowingTelegram} onClose={close} size="2xl" scrollBehavior="inside">
       <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
-      <ModalContent mx="3" w="full">
+      <ModalContent mx="3" w="full" maxH="calc(100vh - 32px)">
         <ModalHeader pt={6}>
           <HStack gap={2}>
             <Icon color="primary">
@@ -165,7 +170,7 @@ export const TelegramDialog: FC = () => {
           </HStack>
         </ModalHeader>
         <ModalCloseButton mt={3} />
-        <ModalBody>
+        <ModalBody overflowY="auto">
           <VStack align="stretch" spacing={5}>
             <Text fontSize="sm" opacity={0.72}>
               Create a bot with @BotFather, start a chat with the bot, then enter its token and
@@ -266,7 +271,7 @@ export const TelegramDialog: FC = () => {
           </VStack>
         </ModalBody>
         <ModalFooter>
-          <Button size="sm" variant="ghost" onClick={() => onShowingTelegram(false)}>
+          <Button size="sm" variant="ghost" onClick={close}>
             Close
           </Button>
         </ModalFooter>
