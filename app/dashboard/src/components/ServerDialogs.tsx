@@ -1129,8 +1129,8 @@ export const XrayServerDialog: FC = () => {
     host: "",
     path: "",
     security: "tls",
-    alpn: "none",
-    fingerprint: "none",
+    alpn: "",
+    fingerprint: "",
     is_disabled: false,
   });
   const [savingHost, setSavingHost] = useState(false);
@@ -1173,8 +1173,8 @@ export const XrayServerDialog: FC = () => {
       host: (existing?.host as string) || "",
       path: src?.path || "",
       security: src?.security || "inbound_default",
-      alpn: existing?.alpn || "none",
-      fingerprint: existing?.fingerprint || "none",
+      alpn: existing?.alpn || "",
+      fingerprint: existing?.fingerprint || "",
       allowinsecure: existing?.allowinsecure ?? null,
       is_disabled: Boolean(src?.is_disabled),
       mux_enable: existing?.mux_enable ?? null,
@@ -1197,8 +1197,8 @@ export const XrayServerDialog: FC = () => {
       host: "",
       path: inbound.path || "",
       security: "tls",
-      alpn: "none",
-      fingerprint: "none",
+      alpn: "",
+      fingerprint: "",
       is_disabled: false,
     });
   };
@@ -1235,8 +1235,9 @@ export const XrayServerDialog: FC = () => {
         host: hostDraft.host?.trim() || null,
         path: hostDraft.path?.trim() || null,
         security: hostDraft.security || "inbound_default",
-        alpn: hostDraft.alpn || "none",
-        fingerprint: hostDraft.fingerprint || "none",
+        alpn: hostDraft.alpn === "none" ? "" : hostDraft.alpn || "",
+        fingerprint:
+          hostDraft.fingerprint === "none" ? "" : hostDraft.fingerprint || "",
       };
       if (index === -1) {
         list.push(cleaned);
@@ -2108,7 +2109,7 @@ export const XrayServerDialog: FC = () => {
                                                 </Text>
                                                 <Select
                                                   {...hostFieldInputProps}
-                                                  value={hostDraft.alpn || "none"}
+                                                  value={hostDraft.alpn || ""}
                                                   onChange={(e) =>
                                                     setHostDraft((d) => ({
                                                       ...d,
@@ -2116,7 +2117,7 @@ export const XrayServerDialog: FC = () => {
                                                     }))
                                                   }
                                                 >
-                                                  <option value="none">none</option>
+                                                  <option value="">none</option>
                                                   <option value="h2">h2</option>
                                                   <option value="http/1.1">
                                                     http/1.1
@@ -2146,8 +2147,7 @@ export const XrayServerDialog: FC = () => {
                                                 <Select
                                                   {...hostFieldInputProps}
                                                   value={
-                                                    hostDraft.fingerprint ||
-                                                    "none"
+                                                    hostDraft.fingerprint || ""
                                                   }
                                                   onChange={(e) =>
                                                     setHostDraft((d) => ({
@@ -2157,7 +2157,7 @@ export const XrayServerDialog: FC = () => {
                                                     }))
                                                   }
                                                 >
-                                                  <option value="none">none</option>
+                                                  <option value="">none</option>
                                                   <option value="chrome">
                                                     chrome
                                                   </option>
