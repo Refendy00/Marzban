@@ -1037,19 +1037,22 @@ export const SSHServerDialog: FC = () => {
 
               <Flex justify="flex-end" mt={2.5}>
                 <Button
-                  h="32px"
-                  px={3.5}
-                  fontSize="12px"
+                  h="34px"
+                  px={4}
+                  fontSize="13px"
                   fontWeight="600"
-                  letterSpacing="0.4px"
                   borderRadius="8px"
-                  bg="#EEF1FF"
-                  color="#4338CA"
-                  _hover={{ bg: "#5865F2", color: "#FFFDFF" }}
-                  _dark={{
-                    bg: "#3F447D",
-                    color: "#AEB4F4",
-                    _hover: { bg: "#5865F2", color: "#FFFDFF" },
+                  bg="#5865F2"
+                  color="#FFFFFF"
+                  _hover={{ bg: "#4752D6" }}
+                  _active={{ bg: "#3B45C2" }}
+                  _disabled={{
+                    bg: "#E2E7F2",
+                    color: "#7F849C",
+                    cursor: "not-allowed",
+                    opacity: 0.8,
+                    _dark: { bg: "#262A35", color: "#7F849C" },
+                    _hover: { bg: "#E2E7F2", _dark: { bg: "#262A35" } },
                   }}
                   isLoading={savingBanner}
                   isDisabled={!data?.online || !bannerDirty}
