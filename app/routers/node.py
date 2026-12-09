@@ -227,3 +227,14 @@ def get_usage_timeseries(
     """Retrieve time-bucketed usage statistics across nodes within a date range."""
     start, end = validate_dates(start, end)
     return crud.get_nodes_usage_timeseries(db, start, end)
+
+
+@router.post("/nodes/usage/reset")
+def reset_usage(
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Reset node usage history and system traffic counters."""
+    crud.reset_nodes_usage(db)
+    logger.info(f'Nodes usage reset by "{admin.username}"')
+    return {"detail": "Nodes usage reset"}

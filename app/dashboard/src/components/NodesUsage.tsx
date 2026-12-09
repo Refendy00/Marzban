@@ -11,6 +11,7 @@ import {
   Text,
   VStack,
   useColorMode,
+  useToast,
 } from "@chakra-ui/react";
 import { ApexOptions } from "apexcharts";
 import { FilterUsageType, useDashboard } from "contexts/DashboardContext";
@@ -105,7 +106,9 @@ export type NodesUsageProps = {};
 export const NodesUsage: FC<NodesUsageProps> = () => {
   const { isShowingNodesUsage } = useDashboard();
   const { fetchNodesUsage } = useNodes();
+  const toast = useToast();
   const [loading, setLoading] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const { colorMode } = useColorMode();
   const isDark = colorMode === "dark";
 
@@ -162,6 +165,39 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
       fetchUsageWithFilter(lastQueryRef.current);
     }
   }, [isShowingNodesUsage, fetchUsageWithFilter]);
+
+  const handleResetUsage = async () => {
+    if (
+      !window.confirm(
+        "Reset seluruh grafik & statistik Nodes Usage (serta total traffic sistem)?\nKuota pemakaian masing-masing user tidak akan diubah."
+      )
+    ) {
+      return;
+    }
+    setResetting(true);
+    try {
+      await fetch("/nodes/usage/reset", { method: "POST" });
+      toast({
+        title: "Nodes Usage berhasil direset",
+        status: "success",
+        duration: 3000,
+        isClosable: true,
+        position: "top",
+      });
+      fetchUsageWithFilter(lastQueryRef.current);
+    } catch (err: any) {
+      toast({
+        title: "Gagal mereset Nodes Usage",
+        description: err?.response?._data?.detail || err?.data?.detail || "Coba lagi nanti.",
+        status: "error",
+        duration: 5000,
+        isClosable: true,
+        position: "top",
+      });
+    } finally {
+      setResetting(false);
+    }
+  };
 
   const totalTraffic = rows.reduce((sum, r) => sum + r.total, 0);
   const totalUplink = rows.reduce((sum, r) => sum + r.uplink, 0);
@@ -311,14 +347,41 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
           </Box>
         </HStack>
 
-        <Button
-          {...refreshBtnProps}
-          leftIcon={<MaterialIcon name="refresh" size={16} />}
-          isLoading={loading}
-          onClick={() => fetchUsageWithFilter(lastQueryRef.current)}
-        >
-          Refresh
-        </Button>
+        <HStack spacing={2.5}>
+          <Button
+            h="36px"
+            px={3.5}
+            fontSize="13px"
+            fontWeight="600"
+            borderRadius="8px"
+            bg="#FEE2E2"
+            border="1px solid #FCA5A5"
+            color="#B91C1C"
+            transition="all 120ms ease-out"
+            _hover={{ bg: "#FECACA" }}
+            _dark={{
+              bg: "rgba(147, 0, 10, 0.28)",
+              borderColor: "rgba(255, 218, 214, 0.25)",
+              color: "#FFDAD6",
+              _hover: { bg: "rgba(147, 0, 10, 0.45)" },
+            }}
+            leftIcon={<MaterialIcon name="restart_alt" size={16} />}
+            isLoading={resetting}
+            isDisabled={loading}
+            onClick={handleResetUsage}
+          >
+            Reset
+          </Button>
+          <Button
+            {...refreshBtnProps}
+            leftIcon={<MaterialIcon name="refresh" size={16} />}
+            isLoading={loading}
+            isDisabled={resetting}
+            onClick={() => fetchUsageWithFilter(lastQueryRef.current)}
+          >
+            Refresh
+          </Button>
+        </HStack>
       </Flex>
 
       <PagePanelBody px={6} py={5}>

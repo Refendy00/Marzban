@@ -1396,6 +1396,14 @@ def get_nodes_usage_timeseries(db: Session, start: datetime, end: datetime) -> d
     return {"granularity": granularity, "points": points}
 
 
+def reset_nodes_usage(db: Session) -> None:
+    """Reset recorded node traffic history and system bandwidth totals (leaves per-user quotas intact)."""
+    db.query(NodeUsage).delete(synchronize_session=False)
+    db.query(Node).update({Node.uplink: 0, Node.downlink: 0}, synchronize_session=False)
+    db.query(System).update({System.uplink: 0, System.downlink: 0}, synchronize_session=False)
+    db.commit()
+
+
 def create_node(db: Session, node: NodeCreate) -> Node:
     """
     Creates a new node in the database.
