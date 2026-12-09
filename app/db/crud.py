@@ -1366,6 +1366,36 @@ def get_nodes_usage(db: Session, start: datetime, end: datetime) -> List[NodeUsa
     return list(usages.values())
 
 
+def get_nodes_usage_timeseries(db: Session, start: datetime, end: datetime) -> dict:
+    """Return time-bucketed uplink/downlink traffic across all nodes."""
+    cond = and_(NodeUsage.created_at >= start, NodeUsage.created_at <= end)
+    rows = (
+        db.query(NodeUsage)
+        .filter(cond)
+        .order_by(NodeUsage.created_at.asc())
+        .all()
+    )
+    span_hours = max(0.0, (end - start).total_seconds() / 3600.0)
+    granularity = "hour" if span_hours <= 72 else "day"
+    buckets = {}
+    for row in rows:
+        if not row.created_at:
+            continue
+        if granularity == "hour":
+            key = row.created_at.strftime("%Y-%m-%dT%H:00:00Z")
+        else:
+            key = row.created_at.strftime("%Y-%m-%d")
+        bucket = buckets.setdefault(key, {"timestamp": key, "uplink": 0, "downlink": 0, "total": 0})
+        up = int(row.uplink or 0)
+        down = int(row.downlink or 0)
+        bucket["uplink"] += up
+        bucket["downlink"] += down
+        bucket["total"] += up + down
+
+    points = [buckets[k] for k in sorted(buckets.keys())]
+    return {"granularity": granularity, "points": points}
+
+
 def create_node(db: Session, node: NodeCreate) -> Node:
     """
     Creates a new node in the database.

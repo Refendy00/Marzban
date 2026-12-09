@@ -12,15 +12,16 @@ import {
   VStack,
   useColorMode,
 } from "@chakra-ui/react";
+import { ApexOptions } from "apexcharts";
 import { FilterUsageType, useDashboard } from "contexts/DashboardContext";
 import { useNodes } from "contexts/NodesContext";
 import dayjs from "dayjs";
-import { FC, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { FC, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactApexChart from "react-apexcharts";
-import { useTranslation } from "react-i18next";
+import { fetch } from "service/http";
 import { formatBytes } from "utils/formatByte";
 import { MaterialIcon } from "./MaterialIcon";
-import { UsageFilter, createUsageConfig } from "./UsageFilter";
+import { UsageFilter } from "./UsageFilter";
 
 type NodeUsageRow = {
   node_id?: number;
@@ -28,6 +29,18 @@ type NodeUsageRow = {
   uplink: number;
   downlink: number;
   total: number;
+};
+
+type TimeseriesPoint = {
+  timestamp: string;
+  uplink: number;
+  downlink: number;
+  total: number;
+};
+
+type TimeseriesResponse = {
+  granularity: "hour" | "day";
+  points: TimeseriesPoint[];
 };
 
 const cardProps = {
@@ -69,18 +82,38 @@ const refreshBtnProps = {
   },
 };
 
+const formatBucketLabel = (ts: string, granularity: "hour" | "day") => {
+  const d = new Date(granularity === "day" ? `${ts}T00:00:00Z` : ts);
+  if (Number.isNaN(d.getTime())) return ts;
+  if (granularity === "hour") {
+    return d.toLocaleString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  }
+  return d.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+  });
+};
+
 export type NodesUsageProps = {};
 
 export const NodesUsage: FC<NodesUsageProps> = () => {
   const { isShowingNodesUsage } = useDashboard();
   const { fetchNodesUsage } = useNodes();
-  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const { colorMode } = useColorMode();
+  const isDark = colorMode === "dark";
 
-  const usageTitle = t("userDialog.total");
-  const [usage, setUsage] = useState(createUsageConfig(colorMode, usageTitle));
   const [rows, setRows] = useState<NodeUsageRow[]>([]);
+  const [timeseries, setTimeseries] = useState<TimeseriesResponse>({
+    granularity: "day",
+    points: [],
+  });
   const [usageFilter, setUsageFilter] = useState("1m");
   const lastQueryRef = useRef<FilterUsageType>({
     start: dayjs().utc().subtract(30, "day").format("YYYY-MM-DDTHH:00:00"),
@@ -90,10 +123,13 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
     (query: FilterUsageType) => {
       lastQueryRef.current = query;
       setLoading(true);
-      fetchNodesUsage(query)
-        .then((data: any) => {
-          const labels: string[] = [];
-          const series: number[] = [];
+      Promise.all([
+        fetchNodesUsage(query),
+        fetch<TimeseriesResponse>("/nodes/usage/timeseries", { query }).catch(
+          () => ({ granularity: "day" as const, points: [] })
+        ),
+      ])
+        .then(([data, ts]: [any, TimeseriesResponse]) => {
           const list: NodeUsageRow[] = [];
           if (data && data.usages) {
             for (const key in data.usages) {
@@ -101,8 +137,6 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
               const uplink = Number(entry.uplink || 0);
               const downlink = Number(entry.downlink || 0);
               const total = uplink + downlink;
-              series.push(total);
-              labels.push(entry.node_name || `Node ${key}`);
               list.push({
                 node_id: entry.node_id,
                 node_name: entry.node_name || `Node ${key}`,
@@ -114,13 +148,13 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
           }
           list.sort((a, b) => b.total - a.total);
           setRows(list);
-          setUsage(createUsageConfig(colorMode, usageTitle, series, labels));
+          setTimeseries(ts || { granularity: "day", points: [] });
         })
         .finally(() => {
           setLoading(false);
         });
     },
-    [colorMode, fetchNodesUsage, usageTitle]
+    [fetchNodesUsage]
   );
 
   useEffect(() => {
@@ -132,6 +166,107 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
   const totalTraffic = rows.reduce((sum, r) => sum + r.total, 0);
   const totalUplink = rows.reduce((sum, r) => sum + r.uplink, 0);
   const totalDownlink = rows.reduce((sum, r) => sum + r.downlink, 0);
+
+  const chartCategories = useMemo(
+    () =>
+      timeseries.points.map((p) =>
+        formatBucketLabel(p.timestamp, timeseries.granularity)
+      ),
+    [timeseries]
+  );
+
+  const chartSeries = useMemo(
+    () => [
+      {
+        name: "Download",
+        data: timeseries.points.map((p) => p.downlink),
+      },
+      {
+        name: "Upload",
+        data: timeseries.points.map((p) => p.uplink),
+      },
+    ],
+    [timeseries]
+  );
+
+  const chartOptions: ApexOptions = useMemo(
+    () => ({
+      chart: {
+        type: "area",
+        toolbar: { show: false },
+        zoom: { enabled: false },
+        background: "transparent",
+        fontFamily: "inherit",
+      },
+      theme: {
+        mode: isDark ? "dark" : "light",
+      },
+      colors: ["#5865F2", "#10B981"],
+      stroke: {
+        curve: "smooth",
+        width: 2.5,
+      },
+      fill: {
+        type: "gradient",
+        gradient: {
+          shadeIntensity: 1,
+          opacityFrom: isDark ? 0.35 : 0.28,
+          opacityTo: 0.02,
+          stops: [0, 95, 100],
+        },
+      },
+      dataLabels: {
+        enabled: false,
+      },
+      markers: {
+        size: timeseries.points.length <= 12 ? 4 : 0,
+        strokeWidth: 2,
+        hover: { size: 6 },
+      },
+      grid: {
+        borderColor: isDark ? "#282D3D" : "#E2E6F0",
+        strokeDashArray: 4,
+        padding: { left: 8, right: 12 },
+      },
+      xaxis: {
+        categories: chartCategories,
+        axisBorder: { show: false },
+        axisTicks: { show: false },
+        labels: {
+          style: {
+            colors: isDark ? "#8E95A9" : "#687086",
+            fontSize: "11px",
+          },
+          rotate: -25,
+          hideOverlappingLabels: true,
+        },
+      },
+      yaxis: {
+        labels: {
+          style: {
+            colors: isDark ? "#8E95A9" : "#687086",
+            fontSize: "11px",
+          },
+          formatter: (val: number) => String(formatBytes(Math.max(0, val))),
+        },
+      },
+      tooltip: {
+        theme: isDark ? "dark" : "light",
+        y: {
+          formatter: (val: number) => String(formatBytes(Math.max(0, val))),
+        },
+      },
+      legend: {
+        position: "top",
+        horizontalAlign: "right",
+        fontSize: "12px",
+        labels: {
+          colors: isDark ? "#C6C5D7" : "#4A5065",
+        },
+      },
+    }),
+    [chartCategories, isDark, timeseries.points.length]
+  );
 
   return (
     <PagePanel isOpen={isShowingNodesUsage}>
@@ -157,7 +292,7 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
             color="#4338CA"
             _dark={{ bg: "#3F447D", color: "#AEB4F4" }}
           >
-            <MaterialIcon name="donut_large" size={20} />
+            <MaterialIcon name="show_chart" size={20} />
           </Flex>
           <Text fontFamily="heading" fontSize="18px" fontWeight="600">
             Nodes Usage
@@ -308,26 +443,40 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
             </Box>
           </Flex>
 
-          {/* 2-Column Chart & Breakdown */}
+          {/* 2-Column Trend Chart & Server Breakdown */}
           <Grid
-            templateColumns={{ base: "1fr", lg: "1fr 1.15fr" }}
+            templateColumns={{ base: "1fr", lg: "1.55fr 1fr" }}
             gap={4}
             alignItems="start"
           >
-            {/* Left: Donut Chart */}
+            {/* Left: Area Trend Chart */}
             <Box {...cardProps} p={5}>
-              <HStack spacing={2} mb={3}>
-                <MaterialIcon name="pie_chart" size={18} />
-                <Text fontSize="14px" fontWeight="700">
-                  Distribusi Traffic
-                </Text>
-              </HStack>
+              <Flex justify="space-between" align="center" mb={2} gap={2} flexWrap="wrap">
+                <HStack spacing={2}>
+                  <MaterialIcon name="show_chart" size={18} />
+                  <Text fontSize="14px" fontWeight="700">
+                    Grafik Tren Traffic
+                  </Text>
+                </HStack>
+                <Box
+                  px={2}
+                  py="2px"
+                  borderRadius="6px"
+                  fontSize="11px"
+                  fontWeight="600"
+                  bg="#EEF1F8"
+                  color="#687086"
+                  _dark={{ bg: "#232734", color: "#8E95A9" }}
+                >
+                  {timeseries.granularity === "hour" ? "Per jam" : "Per hari"}
+                </Box>
+              </Flex>
 
-              {loading && rows.length === 0 ? (
+              {loading && timeseries.points.length === 0 ? (
                 <Flex justify="center" align="center" h="300px">
                   <Spinner />
                 </Flex>
-              ) : totalTraffic === 0 ? (
+              ) : timeseries.points.length === 0 ? (
                 <Flex
                   direction="column"
                   justify="center"
@@ -337,24 +486,22 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
                   color="#687086"
                   _dark={{ color: "#8E95A9" }}
                 >
-                  <MaterialIcon name="donut_large" size={36} />
+                  <MaterialIcon name="show_chart" size={36} />
                   <Text fontSize="13.5px" fontWeight="600">
                     Belum ada data traffic pada rentang waktu ini.
                   </Text>
                 </Flex>
               ) : (
-                <Flex justify="center" align="center" pt={2}>
-                  <Box w="full" maxW="360px">
-                    <Suspense fallback={<CircularProgress isIndeterminate />}>
-                      <ReactApexChart
-                        options={usage.options}
-                        series={usage.series}
-                        type="donut"
-                        height="340px"
-                      />
-                    </Suspense>
-                  </Box>
-                </Flex>
+                <Box w="full" pt={1}>
+                  <Suspense fallback={<CircularProgress isIndeterminate />}>
+                    <ReactApexChart
+                      options={chartOptions}
+                      series={chartSeries}
+                      type="area"
+                      height="320px"
+                    />
+                  </Suspense>
+                </Box>
               )}
             </Box>
 
@@ -368,7 +515,7 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
                   </Text>
                 </HStack>
                 <Text fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }}>
-                  Urut traffic terbesar
+                  Xray + SSH
                 </Text>
               </Flex>
 

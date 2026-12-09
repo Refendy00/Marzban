@@ -215,3 +215,15 @@ def get_usage(
     usages = crud.get_nodes_usage(db, start, end)
 
     return {"usages": usages}
+
+
+@router.get("/nodes/usage/timeseries")
+def get_usage_timeseries(
+    db: Session = Depends(get_db),
+    start: str = "",
+    end: str = "",
+    _: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Retrieve time-bucketed usage statistics across nodes within a date range."""
+    start, end = validate_dates(start, end)
+    return crud.get_nodes_usage_timeseries(db, start, end)

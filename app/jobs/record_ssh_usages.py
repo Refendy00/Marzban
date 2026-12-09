@@ -1,5 +1,5 @@
 """Pull per-user SSH byte deltas from the Go SSH service and fold them
-into users.used_traffic.
+into users.used_traffic, System.downlink, and Master NodeUsage.
 
 The Go sidecar counts bytes per SSH session and exposes them via
 GET /stats as {"username": delta_bytes}; the counters reset on read,
@@ -12,9 +12,9 @@ from datetime import datetime
 
 from app import logger, scheduler
 from app.db import GetDB
-from app.db.models import System, User
+from app.db.models import NodeUsage, System, User
 from app.utils.ssh_service import fetch_ssh_usage_stats
-from config import JOB_RECORD_SSH_USAGES_INTERVAL
+from config import DISABLE_RECORDING_NODE_USAGE, JOB_RECORD_SSH_USAGES_INTERVAL
 
 
 def record_ssh_usages():
@@ -43,6 +43,27 @@ def record_ssh_usages():
                 system = db.query(System).first()
                 if system:
                     system.downlink = (system.downlink or 0) + total_delta
+                if total_delta > 0 and not DISABLE_RECORDING_NODE_USAGE:
+                    created_at = now.replace(minute=0, second=0, microsecond=0)
+                    node_usage = (
+                        db.query(NodeUsage)
+                        .filter(
+                            NodeUsage.node_id.is_(None),
+                            NodeUsage.created_at == created_at,
+                        )
+                        .first()
+                    )
+                    if node_usage is None:
+                        db.add(
+                            NodeUsage(
+                                created_at=created_at,
+                                node_id=None,
+                                uplink=0,
+                                downlink=total_delta,
+                            )
+                        )
+                    else:
+                        node_usage.downlink = (node_usage.downlink or 0) + total_delta
                 db.commit()
     except Exception:
         logger.exception("Failed to record SSH usages")
