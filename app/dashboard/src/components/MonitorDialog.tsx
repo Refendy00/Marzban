@@ -153,6 +153,90 @@ const barTone = (pct: number) => {
   return { light: "#5865F2", dark: "#7C87FF", badgeBg: "#DCFCE7", badgeColor: "#15803D", badgeBgDark: "#005236", badgeColorDark: "#6FFBBE" };
 };
 
+const speedToGaugePercent = (bytesPerSec: number) => {
+  if (!Number.isFinite(bytesPerSec) || bytesPerSec <= 0) return 0;
+  // Logarithmic scale: 1 KB/s -> ~15%, 100 KB/s -> ~45%, 10 MB/s -> ~75%, 100 MB/s -> 100%
+  const maxLog = Math.log10(100 * 1024 * 1024);
+  const valLog = Math.log10(Math.max(1024, bytesPerSec));
+  return Math.max(6, Math.min(100, Math.round((valLog / maxLog) * 100)));
+};
+
+const CircularGauge: FC<{
+  percent: number;
+  centerLabel: string;
+  centerSub?: string;
+  strokeColor: string;
+  isDark: boolean;
+}> = ({ percent, centerLabel, centerSub, strokeColor, isDark }) => {
+  const size = 116;
+  const strokeWidth = 9;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.max(0, Math.min(100, percent));
+  const offset = circumference - (clamped / 100) * circumference;
+
+  return (
+    <Box position="relative" w={`${size}px`} h={`${size}px`} mx="auto">
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        style={{ transform: "rotate(-90deg)" }}
+      >
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={isDark ? "#232734" : "#E2E6F0"}
+          strokeWidth={strokeWidth}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          style={{ transition: "stroke-dashoffset 400ms ease, stroke 250ms ease" }}
+        />
+      </svg>
+      <Flex
+        position="absolute"
+        inset={0}
+        direction="column"
+        align="center"
+        justify="center"
+        textAlign="center"
+        px={2}
+      >
+        <Text
+          fontSize={centerLabel.length > 7 ? "13.5px" : "18px"}
+          fontWeight="700"
+          fontFamily="mono"
+          lineHeight="1.15"
+        >
+          {centerLabel}
+        </Text>
+        {centerSub && (
+          <Text
+            fontSize="10px"
+            fontWeight="600"
+            color="#687086"
+            _dark={{ color: "#8E95A9" }}
+            mt={0.5}
+          >
+            {centerSub}
+          </Text>
+        )}
+      </Flex>
+    </Box>
+  );
+};
+
 export const MonitorDialog: FC = () => {
   const { isShowingMonitor } = useDashboard();
   const { i18n } = useTranslation();
@@ -553,178 +637,139 @@ export const MonitorDialog: FC = () => {
               </Flex>
             </SimpleGrid>
 
-            {/* 3 Resource Cards: CPU, RAM & Swap, Storage */}
-            <SimpleGrid columns={{ base: 1, lg: 3 }} spacing={4}>
-              {/* CPU */}
-              <Box {...cardProps} p={5}>
-                <Flex justify="space-between" align="center" mb={2.5}>
+            {/* 4 Circular Gauge Cards: CPU, RAM, Storage, Live Speed */}
+            <SimpleGrid columns={{ base: 1, sm: 2, xl: 4 }} spacing={4}>
+              {/* CPU Gauge */}
+              <Flex {...cardProps} p={5} direction="column" align="center" gap={3.5}>
+                <HStack spacing={2} w="full" justify="space-between">
                   <HStack spacing={2}>
                     <MaterialIcon name="memory" size={18} />
                     <Text fontSize="14px" fontWeight="700">
                       CPU
                     </Text>
                   </HStack>
-                  <Text
-                    fontSize="18px"
-                    fontWeight="700"
-                    fontFamily="mono"
-                    color={cpuTone.light}
-                    _dark={{ color: cpuTone.dark }}
-                  >
-                    {data.cpu.percent.toFixed(1)}%
+                  <Text fontSize="11.5px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }}>
+                    {data.cpu.cores} core
                   </Text>
-                </Flex>
+                </HStack>
 
-                <Box
-                  w="100%"
-                  h="6px"
-                  borderRadius="full"
-                  overflow="hidden"
-                  bg="#E2E6F0"
-                  _dark={{ bg: "#232734" }}
-                  mb={3}
-                >
-                  <Box
-                    h="100%"
-                    w={`${Math.min(100, data.cpu.percent)}%`}
-                    borderRadius="full"
-                    bg={cpuTone.light}
-                    _dark={{ bg: cpuTone.dark }}
-                    transition="width 300ms ease"
-                  />
-                </Box>
+                <CircularGauge
+                  percent={data.cpu.percent}
+                  centerLabel={`${data.cpu.percent.toFixed(1)}%`}
+                  centerSub="CPU"
+                  strokeColor={isDark ? cpuTone.dark : cpuTone.light}
+                  isDark={isDark}
+                />
 
-                <Box {...innerCardProps} px={3.5} py={2.5}>
-                  <Text
-                    fontSize="12px"
-                    fontWeight="600"
-                    isTruncated
-                    title={data.cpu.model}
-                  >
+                <Box {...innerCardProps} w="full" px={3} py={2} textAlign="center">
+                  <Text fontSize="11.5px" fontWeight="600" isTruncated title={data.cpu.model}>
                     {data.cpu.model}
                   </Text>
-                  <Text
-                    fontSize="11.5px"
-                    fontFamily="mono"
-                    color="#687086"
-                    _dark={{ color: "#8E95A9" }}
-                    mt={1}
-                  >
-                    {data.cpu.cores} core · Load {data.cpu.load_1} / {data.cpu.load_5} / {data.cpu.load_15}
+                  <Text fontSize="11px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }} mt={0.5}>
+                    Load {data.cpu.load_1} / {data.cpu.load_5} / {data.cpu.load_15}
                   </Text>
                 </Box>
-              </Box>
+              </Flex>
 
-              {/* RAM & Swap */}
-              <Box {...cardProps} p={5}>
-                <Flex justify="space-between" align="center" mb={2.5}>
+              {/* RAM Gauge */}
+              <Flex {...cardProps} p={5} direction="column" align="center" gap={3.5}>
+                <HStack spacing={2} w="full" justify="space-between">
                   <HStack spacing={2}>
                     <MaterialIcon name="developer_board" size={18} />
                     <Text fontSize="14px" fontWeight="700">
-                      RAM &amp; Swap
+                      RAM
                     </Text>
                   </HStack>
-                  <Text
-                    fontSize="18px"
-                    fontWeight="700"
-                    fontFamily="mono"
-                    color={ramTone.light}
-                    _dark={{ color: ramTone.dark }}
-                  >
-                    {data.memory.percent.toFixed(1)}%
+                  <Text fontSize="11.5px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }}>
+                    {safeFormatBytes(data.memory.total)}
                   </Text>
-                </Flex>
+                </HStack>
 
-                <Box
-                  w="100%"
-                  h="6px"
-                  borderRadius="full"
-                  overflow="hidden"
-                  bg="#E2E6F0"
-                  _dark={{ bg: "#232734" }}
-                  mb={3}
-                >
-                  <Box
-                    h="100%"
-                    w={`${Math.min(100, data.memory.percent)}%`}
-                    borderRadius="full"
-                    bg={ramTone.light}
-                    _dark={{ bg: ramTone.dark }}
-                    transition="width 300ms ease"
-                  />
-                </Box>
+                <CircularGauge
+                  percent={data.memory.percent}
+                  centerLabel={`${data.memory.percent.toFixed(1)}%`}
+                  centerSub="RAM"
+                  strokeColor={isDark ? ramTone.dark : ramTone.light}
+                  isDark={isDark}
+                />
 
-                <Box {...innerCardProps} px={3.5} py={2.5}>
-                  <Text fontSize="12px" fontWeight="600" fontFamily="mono">
+                <Box {...innerCardProps} w="full" px={3} py={2} textAlign="center">
+                  <Text fontSize="11.5px" fontWeight="600" fontFamily="mono">
                     {safeFormatBytes(data.memory.used)} / {safeFormatBytes(data.memory.total)}
                   </Text>
-                  <Text
-                    fontSize="11.5px"
-                    fontFamily="mono"
-                    color="#687086"
-                    _dark={{ color: "#8E95A9" }}
-                    mt={1}
-                  >
-                    Swap: {safeFormatBytes(data.memory.swap_used)} /{" "}
-                    {safeFormatBytes(data.memory.swap_total)}
+                  <Text fontSize="11px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }} mt={0.5}>
+                    Swap {safeFormatBytes(data.memory.swap_used)} / {safeFormatBytes(data.memory.swap_total)}
                   </Text>
                 </Box>
-              </Box>
+              </Flex>
 
-              {/* Storage */}
-              <Box {...cardProps} p={5}>
-                <Flex justify="space-between" align="center" mb={2.5}>
+              {/* Storage Gauge */}
+              <Flex {...cardProps} p={5} direction="column" align="center" gap={3.5}>
+                <HStack spacing={2} w="full" justify="space-between">
                   <HStack spacing={2}>
                     <MaterialIcon name="storage" size={18} />
                     <Text fontSize="14px" fontWeight="700">
                       Storage
                     </Text>
                   </HStack>
-                  <Text
-                    fontSize="18px"
-                    fontWeight="700"
-                    fontFamily="mono"
-                    color={diskTone.light}
-                    _dark={{ color: diskTone.dark }}
-                  >
-                    {data.disk.percent.toFixed(1)}%
+                  <Text fontSize="11.5px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }}>
+                    {data.disk.mount}
                   </Text>
-                </Flex>
+                </HStack>
 
-                <Box
-                  w="100%"
-                  h="6px"
-                  borderRadius="full"
-                  overflow="hidden"
-                  bg="#E2E6F0"
-                  _dark={{ bg: "#232734" }}
-                  mb={3}
-                >
-                  <Box
-                    h="100%"
-                    w={`${Math.min(100, data.disk.percent)}%`}
-                    borderRadius="full"
-                    bg={diskTone.light}
-                    _dark={{ bg: diskTone.dark }}
-                    transition="width 300ms ease"
-                  />
-                </Box>
+                <CircularGauge
+                  percent={data.disk.percent}
+                  centerLabel={`${data.disk.percent.toFixed(1)}%`}
+                  centerSub="Disk"
+                  strokeColor={isDark ? diskTone.dark : diskTone.light}
+                  isDark={isDark}
+                />
 
-                <Box {...innerCardProps} px={3.5} py={2.5}>
-                  <Text fontSize="12px" fontWeight="600" fontFamily="mono">
+                <Box {...innerCardProps} w="full" px={3} py={2} textAlign="center">
+                  <Text fontSize="11.5px" fontWeight="600" fontFamily="mono">
                     {safeFormatBytes(data.disk.used)} / {safeFormatBytes(data.disk.total)}
                   </Text>
-                  <Text
-                    fontSize="11.5px"
-                    fontFamily="mono"
-                    color="#687086"
-                    _dark={{ color: "#8E95A9" }}
-                    mt={1}
-                  >
-                    {safeFormatBytes(data.disk.free)} {L("tersedia", "free")} ({data.disk.mount})
+                  <Text fontSize="11px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }} mt={0.5}>
+                    {safeFormatBytes(data.disk.free)} {L("tersedia", "free")}
                   </Text>
                 </Box>
-              </Box>
+              </Flex>
+
+              {/* Live Speed Gauge */}
+              <Flex {...cardProps} p={5} direction="column" align="center" gap={3.5}>
+                <HStack spacing={2} w="full" justify="space-between">
+                  <HStack spacing={2}>
+                    <MaterialIcon name="speed" size={18} />
+                    <Text fontSize="14px" fontWeight="700">
+                      Speed
+                    </Text>
+                  </HStack>
+                  <Text fontSize="11.5px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }}>
+                    {data.network.interface}
+                  </Text>
+                </HStack>
+
+                <CircularGauge
+                  percent={speedToGaugePercent(
+                    data.network.rx_bytes_per_sec + data.network.tx_bytes_per_sec
+                  )}
+                  centerLabel={formatSpeed(
+                    data.network.rx_bytes_per_sec + data.network.tx_bytes_per_sec
+                  )}
+                  centerSub="Live"
+                  strokeColor={isDark ? "#4ADE80" : "#16A34A"}
+                  isDark={isDark}
+                />
+
+                <Box {...innerCardProps} w="full" px={3} py={2} textAlign="center">
+                  <Text fontSize="11.5px" fontWeight="600" fontFamily="mono" color="#4338CA" _dark={{ color: "#AEB4F4" }}>
+                    ↓ {formatSpeed(data.network.rx_bytes_per_sec)}
+                  </Text>
+                  <Text fontSize="11px" fontWeight="600" fontFamily="mono" color="#15803D" _dark={{ color: "#6FFBBE" }} mt={0.5}>
+                    ↑ {formatSpeed(data.network.tx_bytes_per_sec)}
+                  </Text>
+                </Box>
+              </Flex>
             </SimpleGrid>
 
             {/* Live Network Speed & Chart */}
