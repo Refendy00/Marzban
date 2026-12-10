@@ -146,7 +146,7 @@ def _read_host_uptime() -> int:
 
 
 def _read_os_pretty() -> str:
-    for path in ("/etc/os-release",):
+    for path in ("/host/etc/os-release", "/etc/os-release"):
         try:
             with open(path, "r", encoding="utf-8", errors="ignore") as f:
                 for line in f:

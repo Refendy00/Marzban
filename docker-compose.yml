@@ -7,6 +7,7 @@ services:
     network_mode: host
     volumes:
       - /var/lib/bvpn:/var/lib/bvpn
+      - /etc/os-release:/host/etc/os-release:ro
     logging:
       driver: json-file
       options:
