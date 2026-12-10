@@ -1,25 +1,23 @@
-import { PagePanel, PagePanelBody, PagePanelFooter, PagePanelHeader } from "./PagePanel";
+import { PagePanel, PagePanelBody } from "./PagePanel";
 import {
-  Badge,
   Box,
   Button,
-  chakra,
+  Flex,
   FormControl,
   FormLabel,
+  Grid,
   HStack,
   Input,
+  Spinner,
   Switch,
   Text,
-  useToast,
   VStack,
+  useToast,
 } from "@chakra-ui/react";
-import { PaperAirplaneIcon } from "@heroicons/react/24/outline";
 import { useDashboard } from "contexts/DashboardContext";
 import { FC, useCallback, useEffect, useState } from "react";
 import { fetch } from "service/http";
-import { Icon } from "./Icon";
-
-const TelegramIcon = chakra(PaperAirplaneIcon, { baseStyle: { w: 5, h: 5 } });
+import { MaterialIcon } from "./MaterialIcon";
 
 type TelegramStatus = {
   enabled: boolean;
@@ -33,13 +31,107 @@ type TelegramStatus = {
   notify_users: boolean;
 };
 
+const cardProps = {
+  bg: "#F7F8FC",
+  border: "1px solid #D5DAE6",
+  borderRadius: "12px",
+  _dark: {
+    bg: "#171B26",
+    borderColor: "#32384A",
+  },
+};
+
+const innerCardProps = {
+  bg: "#FFFFFF",
+  border: "1px solid #E2E6F0",
+  borderRadius: "10px",
+  _dark: {
+    bg: "#12151E",
+    borderColor: "#282D3D",
+  },
+};
+
+const inputProps = {
+  h: "38px",
+  fontSize: "13px",
+  fontFamily: "mono",
+  borderRadius: "8px",
+  bg: "#FFFFFF",
+  borderColor: "#D5DAE6",
+  _hover: { borderColor: "#9AA3B8" },
+  _focus: {
+    borderColor: "#5865F2",
+    boxShadow: "0 0 0 1px #5865F2",
+  },
+  _dark: {
+    bg: "#12151E",
+    borderColor: "#32384A",
+    color: "#E4E7F5",
+    _placeholder: { color: "#687086" },
+    _hover: { borderColor: "#485069" },
+    _focus: {
+      borderColor: "#5865F2",
+      boxShadow: "0 0 0 1px #5865F2",
+    },
+  },
+};
+
+const labelProps = {
+  fontSize: "11px",
+  fontWeight: "700",
+  letterSpacing: "0.04em",
+  textTransform: "uppercase" as const,
+  color: "#687086",
+  mb: 1.5,
+  _dark: { color: "#9AA3B8" },
+};
+
+const secondaryBtnProps = {
+  h: "36px",
+  px: 3.5,
+  fontSize: "13px",
+  fontWeight: "600",
+  borderRadius: "8px",
+  bg: "#FFFFFF",
+  border: "1px solid #D5DAE6",
+  color: "#4A5065",
+  transition: "all 120ms ease-out",
+  _hover: { bg: "#EEF1F8", color: "#141824" },
+  _dark: {
+    bg: "#1B1F2A",
+    borderColor: "#32384A",
+    color: "#C6C5D7",
+    _hover: { bg: "#262A35", color: "#DFE2F1" },
+  },
+};
+
+const refreshBtnProps = {
+  h: "36px",
+  px: 3.5,
+  fontSize: "13px",
+  fontWeight: "600",
+  borderRadius: "8px",
+  bg: "#EEF1F8",
+  border: "1px solid #D5DAE6",
+  color: "#141824",
+  transition: "all 120ms ease-out",
+  _hover: { bg: "#E2E6F0" },
+  _dark: {
+    bg: "#262A35",
+    borderColor: "#32384A",
+    color: "#DFE2F1",
+    _hover: { bg: "#353945" },
+  },
+};
+
 const errorMessage = (error: any, fallback: string) =>
   error?.response?._data?.detail || error?.data?.detail || error?.message || fallback;
 
 export const TelegramDialog: FC = () => {
-  const { isShowingTelegram, onShowingTelegram, refetchUsers } = useDashboard();
+  const { isShowingTelegram } = useDashboard();
   const toast = useToast();
   const [status, setStatus] = useState<TelegramStatus | null>(null);
+  const [loading, setLoading] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [botToken, setBotToken] = useState("");
   const [adminIds, setAdminIds] = useState("");
@@ -63,26 +155,24 @@ export const TelegramDialog: FC = () => {
   };
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       applyStatus(await fetch("/telegram"));
     } catch (error: any) {
       toast({
-        title: errorMessage(error, "Failed to load Telegram settings"),
+        title: errorMessage(error, "Gagal memuat pengaturan Telegram"),
         status: "error",
         isClosable: true,
         position: "top",
       });
+    } finally {
+      setLoading(false);
     }
   }, [toast]);
 
   useEffect(() => {
     if (isShowingTelegram) load();
   }, [isShowingTelegram, load]);
-
-  const close = () => {
-    onShowingTelegram(false);
-    refetchUsers();
-  };
 
   const run = async (key: string, action: () => Promise<any>, success: string) => {
     setBusy(key);
@@ -92,7 +182,7 @@ export const TelegramDialog: FC = () => {
       return result;
     } catch (error: any) {
       toast({
-        title: errorMessage(error, "Telegram operation failed"),
+        title: errorMessage(error, "Operasi Telegram gagal"),
         status: "error",
         isClosable: true,
         position: "top",
@@ -124,154 +214,338 @@ export const TelegramDialog: FC = () => {
         });
         applyStatus(result);
       },
-      "Telegram settings saved"
+      "Pengaturan Telegram berhasil disimpan"
     );
 
-  const toggle = (
+  const renderToggleRow = (
+    icon: string,
     label: string,
     description: string,
     checked: boolean,
     onChange: (value: boolean) => void
   ) => (
-    <HStack justifyContent="space-between" alignItems="flex-start">
-      <Box>
-        <Text fontSize="sm" fontWeight="semibold">
-          {label}
-        </Text>
-        <Text fontSize="xs" opacity={0.65}>
-          {description}
-        </Text>
-      </Box>
-      <Switch isChecked={checked} onChange={(event) => onChange(event.target.checked)} />
-    </HStack>
+    <Flex
+      {...innerCardProps}
+      px={4}
+      py={3}
+      justify="space-between"
+      align="center"
+      gap={3}
+    >
+      <HStack spacing={3} minW={0}>
+        <Flex
+          w="32px"
+          h="32px"
+          borderRadius="8px"
+          align="center"
+          justify="center"
+          flexShrink={0}
+          bg="#EEF1FF"
+          color="#4338CA"
+          _dark={{ bg: "#2B3052", color: "#AEB4F4" }}
+        >
+          <MaterialIcon name={icon} size={17} />
+        </Flex>
+        <Box minW={0}>
+          <Text fontSize="13.5px" fontWeight="700">
+            {label}
+          </Text>
+          <Text fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }}>
+            {description}
+          </Text>
+        </Box>
+      </HStack>
+      <Switch
+        colorScheme="primary"
+        isChecked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+    </Flex>
   );
 
   return (
     <PagePanel isOpen={isShowingTelegram}>
-        <PagePanelHeader pt={6}>
-          <HStack gap={2}>
-            <Icon color="primary">
-              <TelegramIcon color="white" />
-            </Icon>
-            <Text fontWeight="semibold" fontSize="lg">
-              Telegram
+      {/* Header */}
+      <Flex
+        px={6}
+        py={4}
+        align="center"
+        justify="space-between"
+        gap={3}
+        flexWrap="wrap"
+        borderBottom="1px solid #D5DAE6"
+        _dark={{ borderColor: "#32384A" }}
+      >
+        <HStack spacing={3}>
+          <Flex
+            w="36px"
+            h="36px"
+            borderRadius="8px"
+            align="center"
+            justify="center"
+            bg="#EEF1FF"
+            color="#4338CA"
+            _dark={{ bg: "#3F447D", color: "#AEB4F4" }}
+          >
+            <MaterialIcon name="send" size={19} />
+          </Flex>
+          <Text fontFamily="heading" fontSize="18px" fontWeight="600">
+            Telegram
+          </Text>
+          <Box
+            px={2.5}
+            py="2px"
+            borderRadius="full"
+            fontSize="11px"
+            fontWeight="700"
+            textTransform="uppercase"
+            bg={status?.configured ? "#DCFCE7" : "#EEF1F8"}
+            color={status?.configured ? "#15803D" : "#687086"}
+            _dark={{
+              bg: status?.configured ? "#005236" : "#262A35",
+              color: status?.configured ? "#6FFBBE" : "#8E95A9",
+            }}
+          >
+            {status?.configured ? "Terkonfigurasi" : "Belum Diatur"}
+          </Box>
+        </HStack>
+
+        <Button
+          {...refreshBtnProps}
+          leftIcon={<MaterialIcon name="refresh" size={16} />}
+          isLoading={loading}
+          onClick={load}
+        >
+          Refresh
+        </Button>
+      </Flex>
+
+      <PagePanelBody px={6} py={5}>
+        {loading && !status ? (
+          <Flex justify="center" py={12}>
+            <Spinner />
+          </Flex>
+        ) : (
+          <VStack align="stretch" spacing={4}>
+            <Text fontSize="13px" color="#687086" _dark={{ color: "#9AA3B8" }}>
+              Buat bot di <b>@BotFather</b>, kirim <code>/start</code> ke bot tersebut, lalu masukkan Bot Token dan ID numerik Telegram kamu. Pengaturan langsung aktif setelah disimpan.
             </Text>
-            <Badge colorScheme={status?.configured ? "green" : "gray"}>
-              {status?.configured ? "Configured" : "Not configured"}
-            </Badge>
-          </HStack>
-        </PagePanelHeader>
-<PagePanelBody>
-          <VStack align="stretch" spacing={5}>
-            <Text fontSize="sm" opacity={0.72}>
-              Create a bot with @BotFather, start a chat with the bot, then enter its token and
-              your Telegram numeric ID. Settings apply immediately.
-            </Text>
 
-            {toggle(
-              "Enable Telegram notifications",
-              "Turn all Telegram notifications on or off.",
-              enabled,
-              setEnabled
-            )}
+            {/* 2-Column Layout */}
+            <Grid
+              templateColumns={{ base: "1fr", lg: "1fr 1.1fr" }}
+              gap={4}
+              alignItems="start"
+            >
+              {/* Left Column: Bot Credentials */}
+              <VStack align="stretch" spacing={4}>
+                {/* Master Enable Card */}
+                <Flex
+                  {...cardProps}
+                  px={5}
+                  py={4}
+                  justify="space-between"
+                  align="center"
+                  gap={4}
+                >
+                  <Box>
+                    <Text fontSize="14px" fontWeight="700">
+                      Aktifkan Notifikasi Telegram
+                    </Text>
+                    <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }} mt={0.5}>
+                      Nyalakan atau matikan seluruh pengiriman notifikasi bot Telegram.
+                    </Text>
+                  </Box>
+                  <Switch
+                    colorScheme="primary"
+                    size="md"
+                    isChecked={enabled}
+                    onChange={(event) => setEnabled(event.target.checked)}
+                  />
+                </Flex>
 
-            <FormControl>
-              <FormLabel fontSize="sm">Bot Token</FormLabel>
-              <Input
-                name="bvpn-telegram-bot-token"
-                autoComplete="new-password"
-                type="password"
-                placeholder={status?.token_set ? "Token saved — leave blank to keep it" : "123456:ABC..."}
-                value={botToken}
-                onChange={(event) => setBotToken(event.target.value)}
-              />
-            </FormControl>
+                {/* Credentials Card */}
+                <Box {...cardProps} p={5}>
+                  <HStack justify="space-between" mb={4}>
+                    <HStack spacing={2}>
+                      <MaterialIcon name="key" size={18} />
+                      <Text fontSize="14px" fontWeight="700">
+                        Kredensial Bot
+                      </Text>
+                    </HStack>
+                    {status?.token_set && (
+                      <Box
+                        px={2}
+                        py="2px"
+                        borderRadius="6px"
+                        fontSize="11px"
+                        fontWeight="700"
+                        bg="#DCFCE7"
+                        color="#15803D"
+                        _dark={{ bg: "#005236", color: "#6FFBBE" }}
+                      >
+                        Token tersimpan
+                      </Box>
+                    )}
+                  </HStack>
 
-            <FormControl>
-              <FormLabel fontSize="sm">Admin Telegram IDs</FormLabel>
-              <Input
-                name="bvpn-telegram-admin-ids"
-                autoComplete="off"
-                placeholder="123456789, 987654321"
-                value={adminIds}
-                onChange={(event) => setAdminIds(event.target.value)}
-              />
-            </FormControl>
+                  <VStack align="stretch" spacing={4}>
+                    <FormControl>
+                      <FormLabel {...labelProps}>Bot Token</FormLabel>
+                      <Input
+                        {...inputProps}
+                        name="bvpn-telegram-bot-token"
+                        autoComplete="new-password"
+                        type="password"
+                        placeholder={
+                          status?.token_set
+                            ? "Token tersimpan — kosongkan jika tidak ingin mengubah"
+                            : "123456789:ABCdefGHI..."
+                        }
+                        value={botToken}
+                        onChange={(event) => setBotToken(event.target.value)}
+                      />
+                    </FormControl>
 
-            <FormControl>
-              <FormLabel fontSize="sm">Logger Channel ID (optional)</FormLabel>
-              <Input
-                name="bvpn-telegram-logger-channel-id"
-                autoComplete="off"
-                placeholder="-1001234567890"
-                value={loggerChannelId}
-                onChange={(event) => setLoggerChannelId(event.target.value)}
-              />
-            </FormControl>
+                    <FormControl>
+                      <FormLabel {...labelProps}>Admin Telegram IDs</FormLabel>
+                      <Input
+                        {...inputProps}
+                        name="bvpn-telegram-admin-ids"
+                        autoComplete="off"
+                        placeholder="123456789, 987654321"
+                        value={adminIds}
+                        onChange={(event) => setAdminIds(event.target.value)}
+                      />
+                      <Text fontSize="11.5px" color="#687086" _dark={{ color: "#8E95A9" }} mt={1}>
+                        Pisahkan dengan koma jika lebih dari satu admin.
+                      </Text>
+                    </FormControl>
 
-            <VStack align="stretch" spacing={4}>
-              {toggle(
-                "Backup notifications",
-                "Notify after the daily backup is created.",
-                notifyBackup,
-                setNotifyBackup
-              )}
-              {toggle(
-                "Send backup file",
-                "Attach the backup ZIP to the Telegram notification.",
-                sendBackupFile,
-                setSendBackupFile
-              )}
-              {toggle(
-                "Service alerts",
-                "SSH, Xray, Nginx down/recovered and disk usage above 85%.",
-                notifyService,
-                setNotifyService
-              )}
-              {toggle(
-                "User alerts",
-                "Users expiring within 3 days or reaching 90% data quota.",
-                notifyUsers,
-                setNotifyUsers
-              )}
-            </VStack>
+                    <FormControl>
+                      <FormLabel {...labelProps}>Logger Channel ID (Opsional)</FormLabel>
+                      <Input
+                        {...inputProps}
+                        name="bvpn-telegram-logger-channel-id"
+                        autoComplete="off"
+                        placeholder="-1001234567890"
+                        value={loggerChannelId}
+                        onChange={(event) => setLoggerChannelId(event.target.value)}
+                      />
+                      <Text fontSize="11.5px" color="#687086" _dark={{ color: "#8E95A9" }} mt={1}>
+                        Kosongkan jika notifikasi cukup dikirim ke chat admin.
+                      </Text>
+                    </FormControl>
+                  </VStack>
+                </Box>
+              </VStack>
 
-            <HStack flexWrap="wrap">
-              <Button size="sm" colorScheme="primary" onClick={save} isLoading={busy === "save"}>
-                Save Settings
-              </Button>
+              {/* Right Column: Notification Preferences */}
+              <Box {...cardProps} p={5}>
+                <HStack spacing={2} mb={1}>
+                  <MaterialIcon name="notifications_active" size={18} />
+                  <Text fontSize="14px" fontWeight="700">
+                    Jenis Notifikasi
+                  </Text>
+                </HStack>
+                <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }} mb={3.5}>
+                  Pilih laporan dan peringatan yang ingin dikirim otomatis ke Telegram.
+                </Text>
+
+                <VStack align="stretch" spacing={2.5}>
+                  {renderToggleRow(
+                    "cloud_done",
+                    "Notifikasi Backup",
+                    "Beri tahu setelah backup harian otomatis selesai dibuat.",
+                    notifyBackup,
+                    setNotifyBackup
+                  )}
+                  {renderToggleRow(
+                    "folder_zip",
+                    "Kirim File ZIP Backup",
+                    "Lampirkan langsung file arsip ZIP backup ke pesan Telegram.",
+                    sendBackupFile,
+                    setSendBackupFile
+                  )}
+                  {renderToggleRow(
+                    "monitor_heart",
+                    "Peringatan Layanan",
+                    "Notifikasi jika SSH, Xray, Nginx down/pulih atau disk > 85%.",
+                    notifyService,
+                    setNotifyService
+                  )}
+                  {renderToggleRow(
+                    "group",
+                    "Peringatan User",
+                    "User akan kedaluwarsa dalam 3 hari atau kuota mencapai 90%.",
+                    notifyUsers,
+                    setNotifyUsers
+                  )}
+                </VStack>
+              </Box>
+            </Grid>
+
+            {/* Bottom Action Bar */}
+            <Flex
+              {...cardProps}
+              px={5}
+              py={3.5}
+              justify="space-between"
+              align={{ base: "stretch", md: "center" }}
+              direction={{ base: "column", md: "row" }}
+              gap={3}
+            >
+              <HStack spacing={2.5} flexWrap="wrap">
+                <Button
+                  {...secondaryBtnProps}
+                  leftIcon={<MaterialIcon name="mark_chat_read" size={16} />}
+                  onClick={() =>
+                    run(
+                      "test",
+                      () => fetch("/telegram/test", { method: "POST" }),
+                      "Pesan tes berhasil dikirim"
+                    )
+                  }
+                  isLoading={busy === "test"}
+                >
+                  Kirim Pesan Tes
+                </Button>
+                <Button
+                  {...secondaryBtnProps}
+                  leftIcon={<MaterialIcon name="backup" size={16} />}
+                  onClick={() =>
+                    run(
+                      "backup",
+                      () => fetch("/telegram/send-latest-backup", { method: "POST" }),
+                      "File backup terbaru berhasil dikirim"
+                    )
+                  }
+                  isLoading={busy === "backup"}
+                >
+                  Kirim Backup Terbaru
+                </Button>
+              </HStack>
+
               <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  run("test", () => fetch("/telegram/test", { method: "POST" }), "Test message sent")
-                }
-                isLoading={busy === "test"}
+                h="36px"
+                px={5}
+                fontSize="13px"
+                fontWeight="600"
+                borderRadius="8px"
+                bg="#5865F2"
+                color="#FFFFFF"
+                _hover={{ bg: "#4752C4" }}
+                _active={{ bg: "#3C45A5" }}
+                leftIcon={<MaterialIcon name="save" size={16} />}
+                onClick={save}
+                isLoading={busy === "save"}
               >
-                Send Test Message
+                Simpan Pengaturan
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  run(
-                    "backup",
-                    () => fetch("/telegram/send-latest-backup", { method: "POST" }),
-                    "Latest backup sent"
-                  )
-                }
-                isLoading={busy === "backup"}
-              >
-                Send Latest Backup
-              </Button>
-            </HStack>
+            </Flex>
           </VStack>
-        </PagePanelBody>
-        <PagePanelFooter>
-          <Button size="sm" variant="ghost" onClick={close}>
-            Close
-          </Button>
-        </PagePanelFooter>
-      </PagePanel>
+        )}
+      </PagePanelBody>
+    </PagePanel>
   );
 };
