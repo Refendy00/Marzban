@@ -2,19 +2,19 @@ import { PagePanel, PagePanelBody } from "./PagePanel";
 import {
   Box,
   Button,
-  CircularProgress,
   Flex,
+  Grid,
   HStack,
   SimpleGrid,
   Spinner,
   Text,
+  Tooltip,
   VStack,
   useColorMode,
+  useToast,
 } from "@chakra-ui/react";
-import { ApexOptions } from "apexcharts";
 import { useDashboard } from "contexts/DashboardContext";
-import { FC, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import ReactApexChart from "react-apexcharts";
+import { FC, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fetch } from "service/http";
 import { formatBytes } from "utils/formatByte";
@@ -62,36 +62,30 @@ type MonitorData = {
   };
 };
 
-type SpeedSample = {
-  label: string;
-  rx: number;
-  tx: number;
-};
-
 const cardProps = {
-  bg: "#F7F8FC",
+  bg: "#FFFFFF",
   border: "1px solid #D5DAE6",
   borderRadius: "12px",
+  _dark: {
+    bg: "#1B1F2A",
+    borderColor: "#32384A",
+  },
+};
+
+const footerBoxProps = {
+  bg: "#F7F8FC",
+  border: "1px solid #E2E6F0",
+  borderRadius: "8px",
   _dark: {
     bg: "#171B26",
     borderColor: "#32384A",
   },
 };
 
-const innerCardProps = {
-  bg: "#FFFFFF",
-  border: "1px solid #E2E6F0",
-  borderRadius: "10px",
-  _dark: {
-    bg: "#12151E",
-    borderColor: "#282D3D",
-  },
-};
-
 const secondaryBtnProps = {
-  h: "36px",
-  px: 3.5,
-  fontSize: "13px",
+  h: "34px",
+  px: 3,
+  fontSize: "12.5px",
   fontWeight: "600",
   borderRadius: "8px",
   bg: "#FFFFFF",
@@ -107,131 +101,164 @@ const secondaryBtnProps = {
   },
 };
 
-const refreshBtnProps = {
-  h: "36px",
-  px: 3.5,
-  fontSize: "13px",
-  fontWeight: "600",
-  borderRadius: "8px",
-  bg: "#EEF1F8",
-  border: "1px solid #D5DAE6",
-  color: "#141824",
-  transition: "all 120ms ease-out",
-  _hover: { bg: "#E2E6F0" },
-  _dark: {
-    bg: "#262A35",
-    borderColor: "#32384A",
-    color: "#DFE2F1",
-    _hover: { bg: "#353945" },
-  },
-};
-
 const safeFormatBytes = (val: number) => {
   if (!Number.isFinite(val) || val < 1) return "0 B";
   return String(formatBytes(val));
 };
 
+const splitSpeed = (bytesPerSec: number): { value: string; unit: string } => {
+  if (!Number.isFinite(bytesPerSec) || bytesPerSec < 1) {
+    return { value: "0", unit: "B/s" };
+  }
+  const formatted = String(formatBytes(bytesPerSec, 1));
+  const [val, unit] = formatted.split(" ");
+  return { value: val || "0", unit: `${unit || "B"}/s` };
+};
+
 const formatSpeed = (bytesPerSec: number) => `${safeFormatBytes(bytesPerSec)}/s`;
 
 const formatUptime = (seconds: number, isEn: boolean) => {
-  if (!seconds || seconds < 60) return isEn ? "< 1 min" : "< 1 menit";
+  if (!seconds || seconds < 60) return isEn ? "< 1m" : "< 1 mnt";
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const mins = Math.floor((seconds % 3600) / 60);
   if (days > 0) {
-    return isEn ? `${days}d ${hours}h ${mins}m` : `${days} hari ${hours} jam`;
+    return isEn ? `${days}d ${hours}h ${mins}m` : `${days}h ${hours}j ${mins}m`;
   }
   if (hours > 0) {
-    return isEn ? `${hours}h ${mins}m` : `${hours} jam ${mins} mnt`;
+    return isEn ? `${hours}h ${mins}m` : `${hours}j ${mins}m`;
   }
-  return isEn ? `${mins} min` : `${mins} menit`;
+  return isEn ? `${mins}m` : `${mins} mnt`;
 };
 
-const barTone = (pct: number) => {
-  if (pct >= 85) return { light: "#DC2626", dark: "#F87171", badgeBg: "#FEE2E2", badgeColor: "#B91C1C", badgeBgDark: "#93000A", badgeColorDark: "#FFDAD6" };
-  if (pct >= 65) return { light: "#D97706", dark: "#FBBF24", badgeBg: "#FFEDD5", badgeColor: "#C2410C", badgeBgDark: "rgba(187,90,0,0.4)", badgeColorDark: "#FDBA74" };
-  return { light: "#5865F2", dark: "#7C87FF", badgeBg: "#DCFCE7", badgeColor: "#15803D", badgeBgDark: "#005236", badgeColorDark: "#6FFBBE" };
+const shortenCpuModel = (model: string) =>
+  model
+    .replace(/\s+\d+-Core\s+Processor/i, "")
+    .replace(/\s+Processor/i, "")
+    .replace(/\(R\)|\(TM\)/gi, "")
+    .trim();
+
+const shortenOs = (os: string) =>
+  os
+    .replace(/GNU\/Linux\s*/i, "")
+    .replace(/\s*\([^)]*\)/g, "")
+    .trim();
+
+const shortenKernel = (kernel: string) => kernel.replace(/-generic$/i, "");
+
+const dialToneColor = (pct: number, isDark: boolean) => {
+  if (pct >= 85) return isDark ? "#FFB4AB" : "#DC2626";
+  if (pct >= 65) return isDark ? "#FFB689" : "#D97706";
+  return "#5865F2";
 };
 
 const speedToGaugePercent = (bytesPerSec: number) => {
   if (!Number.isFinite(bytesPerSec) || bytesPerSec <= 0) return 0;
-  // Logarithmic scale: 1 KB/s -> ~15%, 100 KB/s -> ~45%, 10 MB/s -> ~75%, 100 MB/s -> 100%
   const maxLog = Math.log10(100 * 1024 * 1024);
   const valLog = Math.log10(Math.max(1024, bytesPerSec));
-  return Math.max(6, Math.min(100, Math.round((valLog / maxLog) * 100)));
+  return Math.max(8, Math.min(100, Math.round((valLog / maxLog) * 100)));
 };
 
-const CircularGauge: FC<{
+const ARC_FULL = 289.03; // 2 * pi * 46
+const ARC_MAX = 192.68; // 240 / 360 * 289.03
+
+const ArcDial: FC<{
   percent: number;
-  centerLabel: string;
-  centerSub?: string;
+  valueText: string;
+  subLabel: string;
   strokeColor: string;
   isDark: boolean;
-}> = ({ percent, centerLabel, centerSub, strokeColor, isDark }) => {
-  const size = 116;
-  const strokeWidth = 9;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
+}> = ({ percent, valueText, subLabel, strokeColor, isDark }) => {
   const clamped = Math.max(0, Math.min(100, percent));
-  const offset = circumference - (clamped / 100) * circumference;
+  const fillLen = Number(((clamped / 100) * ARC_MAX).toFixed(2));
 
   return (
-    <Box position="relative" w={`${size}px`} h={`${size}px`} mx="auto">
+    <Box
+      position="relative"
+      w="132px"
+      h="116px"
+      mx="auto"
+      display="flex"
+      alignItems="center"
+      justifyContent="center"
+    >
       <svg
-        width={size}
-        height={size}
-        viewBox={`0 0 ${size} ${size}`}
-        style={{ transform: "rotate(-90deg)" }}
+        width="132"
+        height="116"
+        viewBox="0 0 120 108"
+        aria-hidden="true"
       >
+        {/* Outer subtle dotted tick ring */}
         <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
+          cx="60"
+          cy="60"
+          r="52"
           fill="none"
-          stroke={isDark ? "#232734" : "#E2E6F0"}
-          strokeWidth={strokeWidth}
+          stroke={isDark ? "#454655" : "#CBD2E1"}
+          strokeWidth="1.5"
+          strokeDasharray="1.5 5.5"
+          transform="rotate(150 60 60)"
         />
+        {/* 240° Open-Arc Track */}
         <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
+          cx="60"
+          cy="60"
+          r="46"
           fill="none"
-          stroke={strokeColor}
-          strokeWidth={strokeWidth}
+          stroke={isDark ? "#313540" : "#E2E6F0"}
+          strokeWidth="8"
           strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          style={{ transition: "stroke-dashoffset 400ms ease, stroke 250ms ease" }}
+          strokeDasharray={`${ARC_MAX} ${ARC_FULL}`}
+          transform="rotate(150 60 60)"
         />
+        {/* 240° Active Progress Arc */}
+        {fillLen > 0 && (
+          <circle
+            cx="60"
+            cy="60"
+            r="46"
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={`${fillLen} ${ARC_FULL}`}
+            transform="rotate(150 60 60)"
+            style={{ transition: "stroke-dasharray 400ms ease, stroke 250ms ease" }}
+          />
+        )}
       </svg>
+
       <Flex
         position="absolute"
         inset={0}
+        pt={2}
         direction="column"
         align="center"
         justify="center"
         textAlign="center"
-        px={2}
       >
         <Text
-          fontSize={centerLabel.length > 7 ? "13.5px" : "18px"}
+          fontFamily="heading"
+          fontSize={valueText.length > 6 ? "19px" : "22px"}
           fontWeight="700"
-          fontFamily="mono"
-          lineHeight="1.15"
+          lineHeight="1.2"
+          className="tabular-nums"
+          color="#141824"
+          _dark={{ color: "#DFE2F1" }}
         >
-          {centerLabel}
+          {valueText}
         </Text>
-        {centerSub && (
-          <Text
-            fontSize="10px"
-            fontWeight="600"
-            color="#687086"
-            _dark={{ color: "#8E95A9" }}
-            mt={0.5}
-          >
-            {centerSub}
-          </Text>
-        )}
+        <Text
+          fontSize="11px"
+          fontWeight="600"
+          letterSpacing="0.06em"
+          textTransform="uppercase"
+          color="#687086"
+          _dark={{ color: "#8F8FA0" }}
+          mt={0.5}
+        >
+          {subLabel}
+        </Text>
       </Flex>
     </Box>
   );
@@ -244,46 +271,32 @@ export const MonitorDialog: FC = () => {
   const L = (idText: string, enText: string) => (isEn ? enText : idText);
   const { colorMode } = useColorMode();
   const isDark = colorMode === "dark";
+  const toast = useToast();
 
   const [data, setData] = useState<MonitorData | null>(null);
-  const [samples, setSamples] = useState<SpeedSample[]>([]);
   const [loading, setLoading] = useState(false);
   const [paused, setPaused] = useState(false);
   const [error, setError] = useState("");
 
-  const load = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const res = await fetch<MonitorData>("/system/monitor");
-      setData(res);
-      setError("");
-      const timeLabel = new Date().toLocaleTimeString(isEn ? "en-US" : "id-ID", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-      });
-      setSamples((prev) => {
-        const next = [
-          ...prev,
-          {
-            label: timeLabel,
-            rx: res.network.rx_bytes_per_sec || 0,
-            tx: res.network.tx_bytes_per_sec || 0,
-          },
-        ];
-        return next.slice(-28);
-      });
-    } catch {
-      setError(
-        isEn
-          ? "Failed to load VPS monitor data."
-          : "Gagal mengambil data monitor VPS."
-      );
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, [isEn]);
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const res = await fetch<MonitorData>("/system/monitor");
+        setData(res);
+        setError("");
+      } catch {
+        setError(
+          isEn
+            ? "Failed to load VPS monitor data."
+            : "Gagal mengambil data monitor VPS."
+        );
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [isEn]
+  );
 
   useEffect(() => {
     if (!isShowingMonitor) return;
@@ -293,87 +306,31 @@ export const MonitorDialog: FC = () => {
     return () => window.clearInterval(timer);
   }, [isShowingMonitor, paused, load]);
 
-  const chartSeries = useMemo(
-    () => [
-      { name: "Download (RX)", data: samples.map((s) => s.rx) },
-      { name: "Upload (TX)", data: samples.map((s) => s.tx) },
-    ],
-    [samples]
-  );
-
-  const chartOptions: ApexOptions = useMemo(
-    () => ({
-      chart: {
-        type: "area",
-        toolbar: { show: false },
-        zoom: { enabled: false },
-        animations: { enabled: false },
-        background: "transparent",
-        fontFamily: "inherit",
-      },
-      theme: { mode: isDark ? "dark" : "light" },
-      colors: ["#5865F2", "#10B981"],
-      stroke: { curve: "straight", width: 2.2 },
-      fill: {
-        type: "gradient",
-        gradient: {
-          shadeIntensity: 1,
-          opacityFrom: isDark ? 0.3 : 0.22,
-          opacityTo: 0.02,
-          stops: [0, 95, 100],
-        },
-      },
-      dataLabels: { enabled: false },
-      markers: { size: 0, hover: { size: 5 } },
-      grid: {
-        borderColor: isDark ? "#282D3D" : "#E2E6F0",
-        strokeDashArray: 4,
-        padding: { left: 8, right: 12 },
-      },
-      xaxis: {
-        type: "category",
-        categories: samples.map((s) => s.label),
-        axisBorder: { show: false },
-        axisTicks: { show: false },
-        labels: {
-          style: {
-            colors: isDark ? "#8E95A9" : "#687086",
-            fontSize: "10.5px",
-          },
-          rotate: 0,
-          hideOverlappingLabels: true,
-        },
-      },
-      yaxis: {
-        min: 0,
-        forceNiceScale: true,
-        labels: {
-          style: {
-            colors: isDark ? "#8E95A9" : "#687086",
-            fontSize: "11px",
-          },
-          formatter: (val: number) => formatSpeed(val),
-        },
-      },
-      tooltip: {
-        theme: isDark ? "dark" : "light",
-        y: {
-          formatter: (val: number) => formatSpeed(val),
-        },
-      },
-      legend: {
+  const copyIp = async () => {
+    if (!data?.public_ip) return;
+    try {
+      await navigator.clipboard.writeText(data.public_ip);
+      toast({
+        title: L("IP Publik disalin", "Public IP copied"),
+        status: "success",
+        duration: 2000,
+        isClosable: true,
         position: "top",
-        horizontalAlign: "right",
-        fontSize: "12px",
-        labels: { colors: isDark ? "#C6C5D7" : "#4A5065" },
-      },
-    }),
-    [isDark, samples]
-  );
+      });
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
-  const cpuTone = barTone(data?.cpu.percent || 0);
-  const ramTone = barTone(data?.memory.percent || 0);
-  const diskTone = barTone(data?.disk.percent || 0);
+  const totalSpeedBps =
+    (data?.network.rx_bytes_per_sec || 0) +
+    (data?.network.tx_bytes_per_sec || 0);
+  const speedSplit = splitSpeed(totalSpeedBps);
+
+  const cpuStroke = dialToneColor(data?.cpu.percent || 0, isDark);
+  const ramStroke = dialToneColor(data?.memory.percent || 0, isDark);
+  const diskStroke = dialToneColor(data?.disk.percent || 0, isDark);
+  const speedStroke = isDark ? "#4EDEA3" : "#16A34A";
 
   return (
     <PagePanel isOpen={isShowingMonitor}>
@@ -399,9 +356,9 @@ export const MonitorDialog: FC = () => {
             color="#4338CA"
             _dark={{ bg: "#3F447D", color: "#AEB4F4" }}
           >
-            <MaterialIcon name="monitoring" size={20} />
+            <MaterialIcon name="monitoring" size={19} />
           </Flex>
-          <Text fontFamily="heading" fontSize="18px" fontWeight="600">
+          <Text fontFamily="heading" fontSize="20px" fontWeight="700">
             Monitor
           </Text>
           <HStack
@@ -411,38 +368,35 @@ export const MonitorDialog: FC = () => {
             borderRadius="full"
             fontSize="11px"
             fontWeight="700"
-            bg={paused ? "#FFEDD5" : "#DCFCE7"}
-            color={paused ? "#C2410C" : "#15803D"}
+            bg={paused ? "#EEF1F8" : "#DCFCE7"}
+            color={paused ? "#687086" : "#15803D"}
             _dark={{
-              bg: paused ? "rgba(187,90,0,0.4)" : "#005236",
-              color: paused ? "#FDBA74" : "#6FFBBE",
+              bg: paused ? "#313540" : "#005236",
+              color: paused ? "#C6C5D7" : "#6FFBBE",
             }}
           >
             <Box
               w="6px"
               h="6px"
               borderRadius="full"
-              bg={paused ? "#F59E0B" : "#22C55E"}
+              bg={paused ? "#8F8FA0" : "#4EDEA3"}
             />
             <Text as="span">{paused ? L("Dijeda", "Paused") : "Live · 3s"}</Text>
           </HStack>
         </HStack>
 
-        <HStack spacing={2.5}>
+        <HStack spacing={2}>
           <Button
             {...secondaryBtnProps}
             leftIcon={
-              <MaterialIcon
-                name={paused ? "play_arrow" : "pause"}
-                size={16}
-              />
+              <MaterialIcon name={paused ? "play_arrow" : "pause"} size={16} />
             }
             onClick={() => setPaused((p) => !p)}
           >
             {paused ? L("Lanjut", "Resume") : L("Jeda", "Pause")}
           </Button>
           <Button
-            {...refreshBtnProps}
+            {...secondaryBtnProps}
             leftIcon={<MaterialIcon name="refresh" size={16} />}
             isLoading={loading}
             onClick={() => load(false)}
@@ -465,123 +419,153 @@ export const MonitorDialog: FC = () => {
           </Box>
         ) : data ? (
           <VStack align="stretch" spacing={4}>
-            {/* 4 Uniform VPS Identity Cards */}
-            <SimpleGrid columns={{ base: 1, sm: 2, xl: 4 }} spacing={3}>
-              <Flex {...cardProps} px={4} py={3.5} align="center" gap={3.5}>
-                <Flex
-                  w="38px"
-                  h="38px"
-                  borderRadius="10px"
-                  align="center"
-                  justify="center"
-                  flexShrink={0}
-                  bg="#EEF1FF"
-                  color="#4338CA"
-                  _dark={{ bg: "#3F447D", color: "#AEB4F4" }}
-                >
-                  <MaterialIcon name="public" size={20} />
-                </Flex>
-                <Box minW={0}>
-                  <Text
-                    fontSize="11px"
-                    fontWeight="700"
-                    letterSpacing="0.04em"
-                    textTransform="uppercase"
-                    color="#687086"
-                    _dark={{ color: "#8E95A9" }}
+            {/* Unified Server Info Bar */}
+            <Grid
+              {...cardProps}
+              templateColumns={{
+                base: "1fr",
+                sm: "repeat(2, 1fr)",
+                lg: "repeat(4, 1fr)",
+              }}
+              overflow="hidden"
+            >
+              {/* Public IP */}
+              <Flex
+                px={4}
+                py={3.5}
+                align="center"
+                justify="space-between"
+                gap={2}
+                borderBottom={{ base: "1px solid #E2E6F0", lg: "none" }}
+                borderRight={{ base: "none", sm: "1px solid #E2E6F0" }}
+                _dark={{ borderColor: "#32384A" }}
+              >
+                <HStack spacing={2.5} minW={0}>
+                  <Box color="#4338CA" _dark={{ color: "#BEC2FF" }} flexShrink={0}>
+                    <MaterialIcon name="public" size={18} />
+                  </Box>
+                  <Box minW={0}>
+                    <Text
+                      fontSize="10.5px"
+                      fontWeight="700"
+                      letterSpacing="0.05em"
+                      textTransform="uppercase"
+                      color="#687086"
+                      _dark={{ color: "#8F8FA0" }}
+                    >
+                      {L("IP Publik", "Public IP")}
+                    </Text>
+                    <Text
+                      fontFamily="mono"
+                      fontSize="12.5px"
+                      fontWeight="600"
+                      className="tabular-nums"
+                      isTruncated
+                    >
+                      {data.public_ip || "-"}
+                    </Text>
+                  </Box>
+                </HStack>
+                <Tooltip label={L("Salin IP Publik", "Copy Public IP")} placement="top">
+                  <Box
+                    as="button"
+                    type="button"
+                    aria-label="Copy Public IP"
+                    onClick={copyIp}
+                    w="28px"
+                    h="28px"
+                    borderRadius="6px"
+                    display="inline-flex"
+                    alignItems="center"
+                    justifyContent="center"
+                    flexShrink={0}
+                    bg="#EEF1F8"
+                    color="#4A5065"
+                    _hover={{ bg: "#E2E6F0", color: "#141824" }}
+                    _dark={{
+                      bg: "#262A35",
+                      color: "#C6C5D7",
+                      _hover: { bg: "#353945", color: "#FFFFFF" },
+                    }}
                   >
-                    {L("IP Publik", "Public IP")}
-                  </Text>
-                  <Text
-                    fontSize="15px"
-                    fontWeight="700"
-                    fontFamily="mono"
-                    lineHeight="1.25"
-                    mt={0.5}
-                    isTruncated
-                  >
-                    {data.public_ip || "-"}
-                  </Text>
-                </Box>
+                    <MaterialIcon name="content_copy" size={14} />
+                  </Box>
+                </Tooltip>
               </Flex>
 
-              <Flex {...cardProps} px={4} py={3.5} align="center" gap={3.5}>
-                <Flex
-                  w="38px"
-                  h="38px"
-                  borderRadius="10px"
-                  align="center"
-                  justify="center"
-                  flexShrink={0}
-                  bg="#DCFCE7"
-                  color="#15803D"
-                  _dark={{ bg: "#005236", color: "#6FFBBE" }}
-                >
-                  <MaterialIcon name="router" size={20} />
-                </Flex>
+              {/* ISP & Location */}
+              <Flex
+                px={4}
+                py={3.5}
+                align="center"
+                gap={2.5}
+                minW={0}
+                borderBottom={{ base: "1px solid #E2E6F0", lg: "none" }}
+                borderRight={{ base: "none", lg: "1px solid #E2E6F0" }}
+                _dark={{ borderColor: "#32384A" }}
+              >
+                <Box color="#16A34A" _dark={{ color: "#4EDEA3" }} flexShrink={0}>
+                  <MaterialIcon name="router" size={18} />
+                </Box>
                 <Box minW={0}>
                   <Text
-                    fontSize="11px"
+                    fontSize="10.5px"
                     fontWeight="700"
-                    letterSpacing="0.04em"
+                    letterSpacing="0.05em"
                     textTransform="uppercase"
                     color="#687086"
-                    _dark={{ color: "#8E95A9" }}
+                    _dark={{ color: "#8F8FA0" }}
                   >
                     {L("ISP & Lokasi", "ISP & Location")}
                   </Text>
                   <Text
-                    fontSize="14px"
-                    fontWeight="700"
-                    lineHeight="1.25"
-                    mt={0.5}
+                    fontSize="13px"
+                    fontWeight="500"
                     isTruncated
-                    title={`${data.isp} · ${data.location}`}
+                    title={`${data.location} · ${data.isp}`}
                   >
-                    {data.location || "-"}
-                  </Text>
-                  <Text
-                    fontSize="11.5px"
-                    color="#687086"
-                    _dark={{ color: "#8E95A9" }}
-                    isTruncated
-                    title={data.isp}
-                  >
-                    {data.isp || "-"}
+                    {data.location || "-"}{" "}
+                    <Box
+                      as="span"
+                      color="#687086"
+                      _dark={{ color: "#8F8FA0" }}
+                    >
+                      · {data.isp || "-"}
+                    </Box>
                   </Text>
                 </Box>
               </Flex>
 
-              <Flex {...cardProps} px={4} py={3.5} align="center" gap={3.5}>
-                <Flex
-                  w="38px"
-                  h="38px"
-                  borderRadius="10px"
-                  align="center"
-                  justify="center"
-                  flexShrink={0}
-                  bg="#EEF1FF"
-                  color="#4338CA"
-                  _dark={{ bg: "#3F447D", color: "#AEB4F4" }}
-                >
-                  <MaterialIcon name="schedule" size={20} />
-                </Flex>
+              {/* VPS Uptime */}
+              <Flex
+                px={4}
+                py={3.5}
+                align="center"
+                gap={2.5}
+                minW={0}
+                borderBottom={{ base: "1px solid #E2E6F0", sm: "none" }}
+                borderRight={{ base: "none", sm: "1px solid #E2E6F0" }}
+                _dark={{ borderColor: "#32384A" }}
+              >
+                <Box color="#4338CA" _dark={{ color: "#BEC2FF" }} flexShrink={0}>
+                  <MaterialIcon name="schedule" size={18} />
+                </Box>
                 <Box minW={0}>
                   <Text
-                    fontSize="11px"
+                    fontSize="10.5px"
                     fontWeight="700"
-                    letterSpacing="0.04em"
+                    letterSpacing="0.05em"
                     textTransform="uppercase"
                     color="#687086"
-                    _dark={{ color: "#8E95A9" }}
+                    _dark={{ color: "#8F8FA0" }}
                   >
                     {L("Uptime VPS", "VPS Uptime")}
                   </Text>
                   <Text
-                    fontSize="15px"
-                    fontWeight="700"
-                    lineHeight="1.25"
-                    mt={0.5}
+                    fontFamily="mono"
+                    fontSize="12.5px"
+                    fontWeight="600"
+                    className="tabular-nums"
                     isTruncated
                   >
                     {formatUptime(data.uptime_seconds, isEn)}
@@ -589,291 +573,321 @@ export const MonitorDialog: FC = () => {
                 </Box>
               </Flex>
 
-              <Flex {...cardProps} px={4} py={3.5} align="center" gap={3.5}>
-                <Flex
-                  w="38px"
-                  h="38px"
-                  borderRadius="10px"
-                  align="center"
-                  justify="center"
-                  flexShrink={0}
-                  bg="#EEF1F8"
-                  color="#4A5065"
-                  _dark={{ bg: "#262A35", color: "#C6C5D7" }}
-                >
-                  <MaterialIcon name="dns" size={20} />
-                </Flex>
+              {/* OS & Kernel */}
+              <Flex px={4} py={3.5} align="center" gap={2.5} minW={0}>
+                <Box color="#687086" _dark={{ color: "#C6C5D7" }} flexShrink={0}>
+                  <MaterialIcon name="dns" size={18} />
+                </Box>
                 <Box minW={0}>
                   <Text
-                    fontSize="11px"
+                    fontSize="10.5px"
                     fontWeight="700"
-                    letterSpacing="0.04em"
+                    letterSpacing="0.05em"
                     textTransform="uppercase"
                     color="#687086"
-                    _dark={{ color: "#8E95A9" }}
+                    _dark={{ color: "#8F8FA0" }}
                   >
-                    {L("OS & Kernel", "OS & Kernel")}
+                    OS &amp; Kernel
                   </Text>
                   <Text
-                    fontSize="14px"
-                    fontWeight="700"
-                    lineHeight="1.25"
-                    mt={0.5}
+                    fontSize="13px"
+                    fontWeight="500"
                     isTruncated
-                    title={data.os}
+                    title={`${data.os} · ${data.kernel}`}
                   >
-                    {data.os}
-                  </Text>
-                  <Text
-                    fontSize="11.5px"
-                    fontFamily="mono"
-                    color="#687086"
-                    _dark={{ color: "#8E95A9" }}
-                    isTruncated
-                  >
-                    {data.kernel} · {data.arch}
+                    {shortenOs(data.os)}{" "}
+                    <Box
+                      as="span"
+                      fontFamily="mono"
+                      fontSize="12px"
+                      color="#687086"
+                      _dark={{ color: "#8F8FA0" }}
+                    >
+                      · {shortenKernel(data.kernel)}
+                    </Box>
                   </Text>
                 </Box>
               </Flex>
-            </SimpleGrid>
+            </Grid>
 
-            {/* 4 Circular Gauge Cards: CPU, RAM, Storage, Live Speed */}
-            <SimpleGrid columns={{ base: 1, sm: 2, xl: 4 }} spacing={4}>
-              {/* CPU Gauge */}
-              <Flex {...cardProps} p={5} direction="column" align="center" gap={3.5}>
-                <HStack spacing={2} w="full" justify="space-between">
+            {/* 4 Open-Arc (240°) Speedometer Dial Cards */}
+            <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} spacing={3.5}>
+              {/* CPU Arc Dial */}
+              <Flex
+                {...cardProps}
+                p={4}
+                direction="column"
+                justify="space-between"
+                gap={3}
+              >
+                <Flex align="center" justify="space-between" gap={2}>
                   <HStack spacing={2}>
-                    <MaterialIcon name="memory" size={18} />
-                    <Text fontSize="14px" fontWeight="700">
+                    <Box color="#4338CA" _dark={{ color: "#BEC2FF" }}>
+                      <MaterialIcon name="memory" size={18} />
+                    </Box>
+                    <Text fontSize="15px" fontWeight="600">
                       CPU
                     </Text>
                   </HStack>
-                  <Text fontSize="11.5px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }}>
+                  <Box
+                    px={2}
+                    py="2px"
+                    borderRadius="6px"
+                    fontFamily="mono"
+                    fontSize="11.5px"
+                    bg="#EEF1F8"
+                    color="#687086"
+                    _dark={{ bg: "#262A35", color: "#8F8FA0" }}
+                  >
                     {data.cpu.cores} core
-                  </Text>
-                </HStack>
+                  </Box>
+                </Flex>
 
-                <CircularGauge
+                <ArcDial
                   percent={data.cpu.percent}
-                  centerLabel={`${data.cpu.percent.toFixed(1)}%`}
-                  centerSub="CPU"
-                  strokeColor={isDark ? cpuTone.dark : cpuTone.light}
+                  valueText={`${data.cpu.percent.toFixed(1)}%`}
+                  subLabel="CPU"
+                  strokeColor={cpuStroke}
                   isDark={isDark}
                 />
 
-                <Box {...innerCardProps} w="full" px={3} py={2} textAlign="center">
-                  <Text fontSize="11.5px" fontWeight="600" isTruncated title={data.cpu.model}>
-                    {data.cpu.model}
-                  </Text>
-                  <Text fontSize="11px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }} mt={0.5}>
-                    Load {data.cpu.load_1} / {data.cpu.load_5} / {data.cpu.load_15}
-                  </Text>
-                </Box>
+                <VStack {...footerBoxProps} align="stretch" spacing={1} px={3} py={2}>
+                  <Flex justify="space-between" align="center" gap={2}>
+                    <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                      Model
+                    </Text>
+                    <Text
+                      fontSize="12px"
+                      fontWeight="500"
+                      isTruncated
+                      maxW="150px"
+                      title={data.cpu.model}
+                    >
+                      {shortenCpuModel(data.cpu.model)}
+                    </Text>
+                  </Flex>
+                  <Flex justify="space-between" align="center" gap={2}>
+                    <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                      Load
+                    </Text>
+                    <Text
+                      fontFamily="mono"
+                      fontSize="11.5px"
+                      color="#4A5065"
+                      _dark={{ color: "#C6C5D7" }}
+                      className="tabular-nums"
+                    >
+                      {data.cpu.load_1} · {data.cpu.load_5} · {data.cpu.load_15}
+                    </Text>
+                  </Flex>
+                </VStack>
               </Flex>
 
-              {/* RAM Gauge */}
-              <Flex {...cardProps} p={5} direction="column" align="center" gap={3.5}>
-                <HStack spacing={2} w="full" justify="space-between">
+              {/* RAM Arc Dial */}
+              <Flex
+                {...cardProps}
+                p={4}
+                direction="column"
+                justify="space-between"
+                gap={3}
+              >
+                <Flex align="center" justify="space-between" gap={2}>
                   <HStack spacing={2}>
-                    <MaterialIcon name="developer_board" size={18} />
-                    <Text fontSize="14px" fontWeight="700">
+                    <Box color="#4338CA" _dark={{ color: "#BEC2FF" }}>
+                      <MaterialIcon name="developer_board" size={18} />
+                    </Box>
+                    <Text fontSize="15px" fontWeight="600">
                       RAM
                     </Text>
                   </HStack>
-                  <Text fontSize="11.5px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }}>
+                  <Box
+                    px={2}
+                    py="2px"
+                    borderRadius="6px"
+                    fontFamily="mono"
+                    fontSize="11.5px"
+                    bg="#EEF1F8"
+                    color="#687086"
+                    _dark={{ bg: "#262A35", color: "#8F8FA0" }}
+                    className="tabular-nums"
+                  >
                     {safeFormatBytes(data.memory.total)}
-                  </Text>
-                </HStack>
+                  </Box>
+                </Flex>
 
-                <CircularGauge
+                <ArcDial
                   percent={data.memory.percent}
-                  centerLabel={`${data.memory.percent.toFixed(1)}%`}
-                  centerSub="RAM"
-                  strokeColor={isDark ? ramTone.dark : ramTone.light}
+                  valueText={`${data.memory.percent.toFixed(1)}%`}
+                  subLabel={L("Memori", "Memory")}
+                  strokeColor={ramStroke}
                   isDark={isDark}
                 />
 
-                <Box {...innerCardProps} w="full" px={3} py={2} textAlign="center">
-                  <Text fontSize="11.5px" fontWeight="600" fontFamily="mono">
-                    {safeFormatBytes(data.memory.used)} / {safeFormatBytes(data.memory.total)}
-                  </Text>
-                  <Text fontSize="11px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }} mt={0.5}>
-                    Swap {safeFormatBytes(data.memory.swap_used)} / {safeFormatBytes(data.memory.swap_total)}
-                  </Text>
-                </Box>
+                <VStack {...footerBoxProps} align="stretch" spacing={1} px={3} py={2}>
+                  <Flex justify="space-between" align="center" gap={2}>
+                    <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                      {L("Terpakai", "Used")}
+                    </Text>
+                    <Text fontFamily="mono" fontSize="11.5px" fontWeight="500" className="tabular-nums">
+                      {safeFormatBytes(data.memory.used)}
+                    </Text>
+                  </Flex>
+                  <Flex justify="space-between" align="center" gap={2}>
+                    <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                      Swap
+                    </Text>
+                    <Text
+                      fontFamily="mono"
+                      fontSize="11.5px"
+                      color="#4A5065"
+                      _dark={{ color: "#C6C5D7" }}
+                      className="tabular-nums"
+                    >
+                      {safeFormatBytes(data.memory.swap_used)} / {safeFormatBytes(data.memory.swap_total)}
+                    </Text>
+                  </Flex>
+                </VStack>
               </Flex>
 
-              {/* Storage Gauge */}
-              <Flex {...cardProps} p={5} direction="column" align="center" gap={3.5}>
-                <HStack spacing={2} w="full" justify="space-between">
+              {/* Storage Arc Dial */}
+              <Flex
+                {...cardProps}
+                p={4}
+                direction="column"
+                justify="space-between"
+                gap={3}
+              >
+                <Flex align="center" justify="space-between" gap={2}>
                   <HStack spacing={2}>
-                    <MaterialIcon name="storage" size={18} />
-                    <Text fontSize="14px" fontWeight="700">
+                    <Box color="#D97706" _dark={{ color: "#FFB689" }}>
+                      <MaterialIcon name="storage" size={18} />
+                    </Box>
+                    <Text fontSize="15px" fontWeight="600">
                       Storage
                     </Text>
                   </HStack>
-                  <Text fontSize="11.5px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }}>
+                  <Box
+                    px={2}
+                    py="2px"
+                    borderRadius="6px"
+                    fontFamily="mono"
+                    fontSize="11.5px"
+                    bg="#EEF1F8"
+                    color="#687086"
+                    _dark={{ bg: "#262A35", color: "#8F8FA0" }}
+                  >
                     {data.disk.mount}
-                  </Text>
-                </HStack>
+                  </Box>
+                </Flex>
 
-                <CircularGauge
+                <ArcDial
                   percent={data.disk.percent}
-                  centerLabel={`${data.disk.percent.toFixed(1)}%`}
-                  centerSub="Disk"
-                  strokeColor={isDark ? diskTone.dark : diskTone.light}
+                  valueText={`${data.disk.percent.toFixed(1)}%`}
+                  subLabel="Disk"
+                  strokeColor={diskStroke}
                   isDark={isDark}
                 />
 
-                <Box {...innerCardProps} w="full" px={3} py={2} textAlign="center">
-                  <Text fontSize="11.5px" fontWeight="600" fontFamily="mono">
-                    {safeFormatBytes(data.disk.used)} / {safeFormatBytes(data.disk.total)}
-                  </Text>
-                  <Text fontSize="11px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }} mt={0.5}>
-                    {safeFormatBytes(data.disk.free)} {L("tersedia", "free")}
-                  </Text>
-                </Box>
+                <VStack {...footerBoxProps} align="stretch" spacing={1} px={3} py={2}>
+                  <Flex justify="space-between" align="center" gap={2}>
+                    <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                      {L("Terpakai", "Used")}
+                    </Text>
+                    <Text fontFamily="mono" fontSize="11.5px" fontWeight="500" className="tabular-nums">
+                      {safeFormatBytes(data.disk.used)} / {safeFormatBytes(data.disk.total)}
+                    </Text>
+                  </Flex>
+                  <Flex justify="space-between" align="center" gap={2}>
+                    <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                      {L("Tersedia", "Free")}
+                    </Text>
+                    <Text
+                      fontFamily="mono"
+                      fontSize="11.5px"
+                      fontWeight="600"
+                      color="#D97706"
+                      _dark={{ color: "#FFB689" }}
+                      className="tabular-nums"
+                    >
+                      {safeFormatBytes(data.disk.free)}
+                    </Text>
+                  </Flex>
+                </VStack>
               </Flex>
 
-              {/* Live Speed Gauge */}
-              <Flex {...cardProps} p={5} direction="column" align="center" gap={3.5}>
-                <HStack spacing={2} w="full" justify="space-between">
+              {/* Speed Arc Dial */}
+              <Flex
+                {...cardProps}
+                p={4}
+                direction="column"
+                justify="space-between"
+                gap={3}
+              >
+                <Flex align="center" justify="space-between" gap={2}>
                   <HStack spacing={2}>
-                    <MaterialIcon name="speed" size={18} />
-                    <Text fontSize="14px" fontWeight="700">
+                    <Box color="#16A34A" _dark={{ color: "#4EDEA3" }}>
+                      <MaterialIcon name="speed" size={18} />
+                    </Box>
+                    <Text fontSize="15px" fontWeight="600">
                       Speed
                     </Text>
                   </HStack>
-                  <Text fontSize="11.5px" fontFamily="mono" color="#687086" _dark={{ color: "#8E95A9" }}>
-                    {data.network.interface}
-                  </Text>
-                </HStack>
-
-                <CircularGauge
-                  percent={speedToGaugePercent(
-                    data.network.rx_bytes_per_sec + data.network.tx_bytes_per_sec
-                  )}
-                  centerLabel={formatSpeed(
-                    data.network.rx_bytes_per_sec + data.network.tx_bytes_per_sec
-                  )}
-                  centerSub="Live"
-                  strokeColor={isDark ? "#4ADE80" : "#16A34A"}
-                  isDark={isDark}
-                />
-
-                <Box {...innerCardProps} w="full" px={3} py={2} textAlign="center">
-                  <Text fontSize="11.5px" fontWeight="600" fontFamily="mono" color="#4338CA" _dark={{ color: "#AEB4F4" }}>
-                    ↓ {formatSpeed(data.network.rx_bytes_per_sec)}
-                  </Text>
-                  <Text fontSize="11px" fontWeight="600" fontFamily="mono" color="#15803D" _dark={{ color: "#6FFBBE" }} mt={0.5}>
-                    ↑ {formatSpeed(data.network.tx_bytes_per_sec)}
-                  </Text>
-                </Box>
-              </Flex>
-            </SimpleGrid>
-
-            {/* Live Network Speed & Chart */}
-            <Box {...cardProps} p={5} minW={0} overflow="hidden">
-              <Flex
-                justify="space-between"
-                align={{ base: "stretch", md: "center" }}
-                direction={{ base: "column", md: "row" }}
-                gap={3}
-                mb={3}
-              >
-                <HStack spacing={2.5} flexWrap="wrap">
-                  <MaterialIcon name="speed" size={19} />
-                  <Text fontSize="14.5px" fontWeight="700">
-                    {L("Kecepatan Internet VPS (Real-Time)", "Real-Time VPS Network Speed")}
-                  </Text>
                   <Box
                     px={2}
-                    py="1px"
-                    borderRadius="5px"
-                    fontSize="11px"
-                    fontWeight="600"
+                    py="2px"
+                    borderRadius="6px"
                     fontFamily="mono"
+                    fontSize="11.5px"
                     bg="#EEF1F8"
                     color="#687086"
-                    _dark={{ bg: "#232734", color: "#8E95A9" }}
+                    _dark={{ bg: "#262A35", color: "#8F8FA0" }}
                   >
                     {data.network.interface}
                   </Box>
-                </HStack>
+                </Flex>
 
-                <HStack spacing={2.5} flexWrap="wrap">
-                  <HStack
-                    spacing={1.5}
-                    px={3}
-                    py={1}
-                    borderRadius="8px"
-                    bg="#EEF1FF"
-                    color="#4338CA"
-                    _dark={{ bg: "rgba(88,101,242,0.18)", color: "#AEB4F4" }}
-                    fontSize="12.5px"
-                    fontWeight="700"
-                    fontFamily="mono"
-                  >
-                    <Text as="span">↓</Text>
-                    <Text as="span">{formatSpeed(data.network.rx_bytes_per_sec)}</Text>
-                  </HStack>
+                <ArcDial
+                  percent={speedToGaugePercent(totalSpeedBps)}
+                  valueText={speedSplit.value}
+                  subLabel={speedSplit.unit}
+                  strokeColor={speedStroke}
+                  isDark={isDark}
+                />
 
-                  <HStack
-                    spacing={1.5}
-                    px={3}
-                    py={1}
-                    borderRadius="8px"
-                    bg="#DCFCE7"
-                    color="#15803D"
-                    _dark={{ bg: "rgba(0,82,54,0.45)", color: "#6FFBBE" }}
-                    fontSize="12.5px"
-                    fontWeight="700"
-                    fontFamily="mono"
-                  >
-                    <Text as="span">↑</Text>
-                    <Text as="span">{formatSpeed(data.network.tx_bytes_per_sec)}</Text>
-                  </HStack>
-                </HStack>
+                <VStack {...footerBoxProps} align="stretch" spacing={1} px={3} py={2}>
+                  <Flex justify="space-between" align="center" gap={2}>
+                    <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                      Down
+                    </Text>
+                    <Text
+                      fontFamily="mono"
+                      fontSize="11.5px"
+                      fontWeight="600"
+                      color="#4338CA"
+                      _dark={{ color: "#BEC2FF" }}
+                      className="tabular-nums"
+                    >
+                      ↓ {formatSpeed(data.network.rx_bytes_per_sec)}
+                    </Text>
+                  </Flex>
+                  <Flex justify="space-between" align="center" gap={2}>
+                    <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                      Up
+                    </Text>
+                    <Text
+                      fontFamily="mono"
+                      fontSize="11.5px"
+                      fontWeight="600"
+                      color="#16A34A"
+                      _dark={{ color: "#4EDEA3" }}
+                      className="tabular-nums"
+                    >
+                      ↑ {formatSpeed(data.network.tx_bytes_per_sec)}
+                    </Text>
+                  </Flex>
+                </VStack>
               </Flex>
-
-              <Box w="full" minW={0}>
-                <Suspense fallback={<CircularProgress isIndeterminate />}>
-                  <ReactApexChart
-                    key={`monitor-net-${isDark ? "d" : "l"}`}
-                    options={chartOptions}
-                    series={chartSeries}
-                    type="area"
-                    width="100%"
-                    height={270}
-                  />
-                </Suspense>
-              </Box>
-
-              <Flex
-                mt={3}
-                pt={3}
-                borderTop="1px solid #E2E6F0"
-                justify="space-between"
-                align="center"
-                flexWrap="wrap"
-                gap={2}
-                fontSize="12px"
-                color="#687086"
-                _dark={{ borderColor: "#282D3D", color: "#8E95A9" }}
-              >
-                <Text fontFamily="mono">
-                  Hostname: {data.hostname}
-                </Text>
-                <HStack spacing={4} fontFamily="mono">
-                  <Text>
-                    {L("Total RX (boot)", "Total RX (boot)")}: {safeFormatBytes(data.network.rx_total)}
-                  </Text>
-                  <Text>
-                    {L("Total TX (boot)", "Total TX (boot)")}: {safeFormatBytes(data.network.tx_total)}
-                  </Text>
-                </HStack>
-              </Flex>
-            </Box>
+            </SimpleGrid>
           </VStack>
         ) : null}
       </PagePanelBody>
