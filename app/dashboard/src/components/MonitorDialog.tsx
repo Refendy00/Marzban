@@ -265,7 +265,7 @@ const ArcDial: FC<{
 };
 
 export const MonitorDialog: FC = () => {
-  const { isShowingMonitor } = useDashboard();
+  const { isShowingMonitor, openOnlyPage } = useDashboard();
   const { i18n } = useTranslation();
   const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
   const L = (idText: string, enText: string) => (isEn ? enText : idText);
@@ -274,6 +274,13 @@ export const MonitorDialog: FC = () => {
   const toast = useToast();
 
   const [data, setData] = useState<MonitorData | null>(null);
+  const [tunnel, setTunnel] = useState<{
+    xray?: any;
+    ssh?: any;
+    domainMgr?: any;
+    certs?: any;
+    system?: any;
+  }>({});
   const [loading, setLoading] = useState(false);
   const [paused, setPaused] = useState(false);
   const [error, setError] = useState("");
@@ -282,8 +289,28 @@ export const MonitorDialog: FC = () => {
     async (silent = false) => {
       if (!silent) setLoading(true);
       try {
-        const res = await fetch<MonitorData>("/system/monitor");
+        const requests: Promise<any>[] = [
+          fetch<MonitorData>("/system/monitor"),
+          fetch("/xray-server").catch(() => undefined),
+          fetch("/ssh-server").catch(() => undefined),
+        ];
+        if (!silent) {
+          requests.push(
+            fetch("/domain-manager").catch(() => undefined),
+            fetch("/domain-certificates").catch(() => undefined),
+            fetch("/system").catch(() => undefined)
+          );
+        }
+        const results = await Promise.all(requests);
+        const res = results[0] as MonitorData;
         setData(res);
+        setTunnel((prev) => ({
+          xray: results[1] !== undefined ? results[1] : prev.xray,
+          ssh: results[2] !== undefined ? results[2] : prev.ssh,
+          domainMgr: !silent && results[3] !== undefined ? results[3] : prev.domainMgr,
+          certs: !silent && results[4] !== undefined ? results[4] : prev.certs,
+          system: !silent && results[5] !== undefined ? results[5] : prev.system,
+        }));
         setError("");
       } catch {
         setError(
@@ -331,6 +358,28 @@ export const MonitorDialog: FC = () => {
   const ramStroke = dialToneColor(data?.memory.percent || 0, isDark);
   const diskStroke = dialToneColor(data?.disk.percent || 0, isDark);
   const speedStroke = isDark ? "#4EDEA3" : "#16A34A";
+
+  const xrayInbounds: any[] = tunnel.xray?.inbounds || [];
+  const xrayReachable = xrayInbounds.filter((i) => i.reachable).length;
+  const xrayOnlineUsers = tunnel.xray?.online_user_count || 0;
+  const xrayOnlineIps = tunnel.xray?.online_ip_count || 0;
+  const xrayCooldown = tunnel.xray?.cooldown_user_count || 0;
+
+  const sshOnline = Boolean(tunnel.ssh?.online);
+  const sshSessions = tunnel.ssh?.sessions?.total || 0;
+  const sshUsersOnline = tunnel.ssh?.sessions?.users?.length || 0;
+  const sshCooldown = tunnel.ssh?.cooldown?.count || 0;
+  const sshListeners: Record<string, string> = tunnel.ssh?.listeners || {};
+
+  const nginxOnline = Boolean(tunnel.domainMgr?.nginx_available);
+  const certList: any[] = tunnel.certs?.domains || [];
+  const validCerts = certList.filter((c) => c.certificate_status === "valid").length;
+  const dueCerts = certList.filter((c) => c.renewal_due).length;
+
+  const totalCooldown = xrayCooldown + sshCooldown;
+  const totalXrayUsers = tunnel.system?.users_xray ?? 0;
+  const totalSshUsers = tunnel.system?.users_ssh ?? 0;
+  const activeUsersCount = tunnel.system?.users_active ?? 0;
 
   return (
     <PagePanel isOpen={isShowingMonitor}>
@@ -888,6 +937,350 @@ export const MonitorDialog: FC = () => {
                 </VStack>
               </Flex>
             </SimpleGrid>
+
+            {/* Info Tunneling Section */}
+            <VStack align="stretch" spacing={3} pt={1}>
+              <Flex justify="space-between" align="center" gap={2} flexWrap="wrap">
+                <HStack spacing={2}>
+                  <Box color="#4338CA" _dark={{ color: "#BEC2FF" }}>
+                    <MaterialIcon name="vpn_lock" size={18} />
+                  </Box>
+                  <Text fontSize="14.5px" fontWeight="700">
+                    {L("Info Tunneling", "Tunneling Overview")}
+                  </Text>
+                </HStack>
+                <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                  {L("Klik kartu untuk membuka detail layanan", "Click a card to open service details")}
+                </Text>
+              </Flex>
+
+              <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} spacing={3.5}>
+                {/* 1. Xray Core Card */}
+                <Box
+                  {...cardProps}
+                  p={4}
+                  cursor="pointer"
+                  transition="border-color 140ms ease, transform 140ms ease"
+                  _hover={{ borderColor: "#5865F2" }}
+                  onClick={() => openOnlyPage("xray")}
+                >
+                  <Flex justify="space-between" align="center" gap={2} mb={2.5}>
+                    <HStack spacing={2}>
+                      <Box color="#4338CA" _dark={{ color: "#BEC2FF" }}>
+                        <MaterialIcon name="hub" size={18} />
+                      </Box>
+                      <Text fontSize="14px" fontWeight="700">
+                        Xray Core
+                      </Text>
+                    </HStack>
+                    <Box
+                      px={2}
+                      py="2px"
+                      borderRadius="full"
+                      fontSize="10.5px"
+                      fontWeight="700"
+                      textTransform="uppercase"
+                      bg={tunnel.xray?.online ? "#DCFCE7" : "#FEE2E2"}
+                      color={tunnel.xray?.online ? "#15803D" : "#B91C1C"}
+                      _dark={{
+                        bg: tunnel.xray?.online ? "#005236" : "#93000A",
+                        color: tunnel.xray?.online ? "#6FFBBE" : "#FFDAD6",
+                      }}
+                    >
+                      {tunnel.xray?.online ? "Online" : "Offline"}
+                    </Box>
+                  </Flex>
+
+                  <VStack {...footerBoxProps} align="stretch" spacing={1} px={3} py={2}>
+                    <Flex justify="space-between" align="center" gap={2}>
+                      <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                        {L("Versi · Inbound", "Version · Inbounds")}
+                      </Text>
+                      <Text fontFamily="mono" fontSize="11.5px" fontWeight="600" className="tabular-nums">
+                        v{tunnel.xray?.version || "-"} · {xrayReachable}/{xrayInbounds.length}
+                      </Text>
+                    </Flex>
+                    <Flex justify="space-between" align="center" gap={2}>
+                      <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                        Online
+                      </Text>
+                      <Text
+                        fontFamily="mono"
+                        fontSize="11.5px"
+                        fontWeight="600"
+                        color="#4338CA"
+                        _dark={{ color: "#BEC2FF" }}
+                        className="tabular-nums"
+                      >
+                        {xrayOnlineUsers} {L("user", "users")} · {xrayOnlineIps} IP
+                      </Text>
+                    </Flex>
+                  </VStack>
+                </Box>
+
+                {/* 2. SSH Server Card */}
+                <Box
+                  {...cardProps}
+                  p={4}
+                  cursor="pointer"
+                  transition="border-color 140ms ease, transform 140ms ease"
+                  _hover={{ borderColor: "#5865F2" }}
+                  onClick={() => openOnlyPage("ssh")}
+                >
+                  <Flex justify="space-between" align="center" gap={2} mb={2.5}>
+                    <HStack spacing={2}>
+                      <Box color="#16A34A" _dark={{ color: "#4EDEA3" }}>
+                        <MaterialIcon name="terminal" size={18} />
+                      </Box>
+                      <Text fontSize="14px" fontWeight="700">
+                        SSH Server
+                      </Text>
+                    </HStack>
+                    <Box
+                      px={2}
+                      py="2px"
+                      borderRadius="full"
+                      fontSize="10.5px"
+                      fontWeight="700"
+                      textTransform="uppercase"
+                      bg={sshOnline ? "#DCFCE7" : "#FEE2E2"}
+                      color={sshOnline ? "#15803D" : "#B91C1C"}
+                      _dark={{
+                        bg: sshOnline ? "#005236" : "#93000A",
+                        color: sshOnline ? "#6FFBBE" : "#FFDAD6",
+                      }}
+                    >
+                      {sshOnline ? "Online" : "Offline"}
+                    </Box>
+                  </Flex>
+
+                  <VStack {...footerBoxProps} align="stretch" spacing={1} px={3} py={2}>
+                    <Flex justify="space-between" align="center" gap={2}>
+                      <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                        Uptime
+                      </Text>
+                      <Text fontFamily="mono" fontSize="11.5px" fontWeight="600" className="tabular-nums">
+                        {formatUptime(tunnel.ssh?.uptime_seconds || 0, isEn)}
+                      </Text>
+                    </Flex>
+                    <Flex justify="space-between" align="center" gap={2}>
+                      <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                        {L("Sesi Online", "Sessions")}
+                      </Text>
+                      <Text
+                        fontFamily="mono"
+                        fontSize="11.5px"
+                        fontWeight="600"
+                        color="#16A34A"
+                        _dark={{ color: "#4EDEA3" }}
+                        className="tabular-nums"
+                      >
+                        {sshSessions} {L("sesi", "sess")} · {sshUsersOnline} {L("user", "usr")}
+                      </Text>
+                    </Flex>
+                  </VStack>
+                </Box>
+
+                {/* 3. Nginx & SSL Card */}
+                <Box
+                  {...cardProps}
+                  p={4}
+                  cursor="pointer"
+                  transition="border-color 140ms ease, transform 140ms ease"
+                  _hover={{ borderColor: "#5865F2" }}
+                  onClick={() => openOnlyPage("domain")}
+                >
+                  <Flex justify="space-between" align="center" gap={2} mb={2.5}>
+                    <HStack spacing={2}>
+                      <Box color="#4338CA" _dark={{ color: "#BEC2FF" }}>
+                        <MaterialIcon name="verified_user" size={18} />
+                      </Box>
+                      <Text fontSize="14px" fontWeight="700">
+                        Nginx &amp; SSL
+                      </Text>
+                    </HStack>
+                    <Box
+                      px={2}
+                      py="2px"
+                      borderRadius="full"
+                      fontSize="10.5px"
+                      fontWeight="700"
+                      textTransform="uppercase"
+                      bg={nginxOnline ? "#DCFCE7" : "#FEE2E2"}
+                      color={nginxOnline ? "#15803D" : "#B91C1C"}
+                      _dark={{
+                        bg: nginxOnline ? "#005236" : "#93000A",
+                        color: nginxOnline ? "#6FFBBE" : "#FFDAD6",
+                      }}
+                    >
+                      {nginxOnline ? "Online" : "Offline"}
+                    </Box>
+                  </Flex>
+
+                  <VStack {...footerBoxProps} align="stretch" spacing={1} px={3} py={2}>
+                    <Flex justify="space-between" align="center" gap={2}>
+                      <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                        {L("Sertifikat SSL", "SSL Certs")}
+                      </Text>
+                      <Text fontFamily="mono" fontSize="11.5px" fontWeight="600" className="tabular-nums">
+                        {validCerts}/{certList.length} valid
+                      </Text>
+                    </Flex>
+                    <Flex justify="space-between" align="center" gap={2}>
+                      <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                        {L("Status Renew", "Renewal")}
+                      </Text>
+                      <Text
+                        fontFamily="mono"
+                        fontSize="11.5px"
+                        fontWeight="600"
+                        color={dueCerts > 0 ? "#D97706" : "#16A34A"}
+                        _dark={{ color: dueCerts > 0 ? "#FFB689" : "#4EDEA3" }}
+                      >
+                        {dueCerts > 0
+                          ? `${dueCerts} ${L("perlu renew", "due")}`
+                          : L("Semua aman", "All healthy")}
+                      </Text>
+                    </Flex>
+                  </VStack>
+                </Box>
+
+                {/* 4. Users & Cooldown Card */}
+                <Box
+                  {...cardProps}
+                  p={4}
+                  cursor="pointer"
+                  transition="border-color 140ms ease, transform 140ms ease"
+                  _hover={{ borderColor: "#5865F2" }}
+                  onClick={() => openOnlyPage("users")}
+                >
+                  <Flex justify="space-between" align="center" gap={2} mb={2.5}>
+                    <HStack spacing={2}>
+                      <Box color="#D97706" _dark={{ color: "#FFB689" }}>
+                        <MaterialIcon name="group" size={18} />
+                      </Box>
+                      <Text fontSize="14px" fontWeight="700">
+                        {L("User & Cooldown", "Users & Cooldown")}
+                      </Text>
+                    </HStack>
+                    <Box
+                      px={2}
+                      py="2px"
+                      borderRadius="full"
+                      fontSize="10.5px"
+                      fontWeight="700"
+                      textTransform="uppercase"
+                      bg={totalCooldown > 0 ? "#FFEDD5" : "#DCFCE7"}
+                      color={totalCooldown > 0 ? "#C2410C" : "#15803D"}
+                      _dark={{
+                        bg: totalCooldown > 0 ? "rgba(187,90,0,0.45)" : "#005236",
+                        color: totalCooldown > 0 ? "#FFB689" : "#6FFBBE",
+                      }}
+                    >
+                      {totalCooldown > 0
+                        ? `${totalCooldown} Cooldown`
+                        : L("Aman", "Clear")}
+                    </Box>
+                  </Flex>
+
+                  <VStack {...footerBoxProps} align="stretch" spacing={1} px={3} py={2}>
+                    <Flex justify="space-between" align="center" gap={2}>
+                      <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                        {L("User Aktif", "Active Users")}
+                      </Text>
+                      <Text fontFamily="mono" fontSize="11.5px" fontWeight="600" className="tabular-nums">
+                        {activeUsersCount} {L("user", "users")}
+                      </Text>
+                    </Flex>
+                    <Flex justify="space-between" align="center" gap={2}>
+                      <Text fontSize="12px" color="#687086" _dark={{ color: "#8F8FA0" }}>
+                        Mode
+                      </Text>
+                      <Text
+                        fontFamily="mono"
+                        fontSize="11.5px"
+                        color="#4A5065"
+                        _dark={{ color: "#C6C5D7" }}
+                        className="tabular-nums"
+                      >
+                        Xray {totalXrayUsers} · SSH {totalSshUsers}
+                      </Text>
+                    </Flex>
+                  </VStack>
+                </Box>
+              </SimpleGrid>
+
+              {/* Compact Active Ports & Endpoints Strip */}
+              <Flex
+                {...cardProps}
+                px={4}
+                py={3}
+                align="center"
+                justify="space-between"
+                gap={2.5}
+                flexWrap="wrap"
+              >
+                <Text
+                  fontSize="11px"
+                  fontWeight="700"
+                  letterSpacing="0.05em"
+                  textTransform="uppercase"
+                  color="#687086"
+                  _dark={{ color: "#8F8FA0" }}
+                >
+                  {L("Port & Jalur Aktif", "Active Ports & Endpoints")}
+                </Text>
+
+                <HStack spacing={2} flexWrap="wrap">
+                  {[
+                    { label: "HTTPS :443", ok: nginxOnline },
+                    { label: "HTTP :80", ok: nginxOnline },
+                    {
+                      label: `SSH-WS ${
+                        sshListeners.ws ? `:${sshListeners.ws.split(":").pop()}` : ":8880"
+                      }`,
+                      ok: sshOnline,
+                    },
+                    {
+                      label: `Raw SSH ${
+                        sshListeners.raw ? `:${sshListeners.raw.split(":").pop()}` : ":143"
+                      }`,
+                      ok: sshOnline,
+                    },
+                    {
+                      label: `UDPGW ${sshListeners.udpgw || "7000-7999"}`,
+                      ok: sshOnline,
+                    },
+                    ...xrayInbounds.map((ib) => ({
+                      label: `${ib.tag}`,
+                      ok: Boolean(ib.reachable),
+                    })),
+                  ].map((pill) => (
+                    <HStack
+                      key={pill.label}
+                      spacing={1.5}
+                      px={2.5}
+                      py={1}
+                      borderRadius="6px"
+                      fontFamily="mono"
+                      fontSize="11.5px"
+                      fontWeight="600"
+                      bg="#F7F8FC"
+                      border="1px solid #E2E6F0"
+                      _dark={{ bg: "#171B26", borderColor: "#32384A" }}
+                    >
+                      <Box
+                        w="6px"
+                        h="6px"
+                        borderRadius="full"
+                        bg={pill.ok ? "#4EDEA3" : "#EF4444"}
+                      />
+                      <Text as="span">{pill.label}</Text>
+                    </HStack>
+                  ))}
+                </HStack>
+              </Flex>
+            </VStack>
           </VStack>
         ) : null}
       </PagePanelBody>
