@@ -199,17 +199,22 @@ def get_xray_server(
         )
 
     online = [XrayOnlineUser(**item) for item in online_snapshot()]
-    missing_username_ids = [item.user_id for item in online if not item.username]
-    if missing_username_ids:
-        usernames = {
-            user.id: user.username
+    online_ids = [item.user_id for item in online]
+    if online_ids:
+        user_map = {
+            user.id: user
             for user in db.query(db_models.User)
-            .filter(db_models.User.id.in_(missing_username_ids))
+            .filter(db_models.User.id.in_(online_ids))
             .all()
         }
         for item in online:
-            if not item.username:
-                item.username = usernames.get(item.user_id, f"user-{item.user_id}")
+            u = user_map.get(item.user_id)
+            if u is not None:
+                if not item.username:
+                    item.username = u.username
+                item.max_ip = u.xray_max_ip
+            elif not item.username:
+                item.username = f"user-{item.user_id}"
 
     dns_servers = []
     for server in (xray.config.get("dns") or {}).get("servers") or []:

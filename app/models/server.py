@@ -104,11 +104,18 @@ class XrayInboundStatus(BaseModel):
     hosts: List[XrayHostSummary] = []
 
 
+class XrayOnlineIPSession(BaseModel):
+    ip: str
+    last_seen: Optional[str] = None
+
+
 class XrayOnlineUser(BaseModel):
     user_id: int
     username: str = ""
     ips: List[str] = []
+    ip_sessions: List[XrayOnlineIPSession] = []
     ip_count: int = 0
+    max_ip: Optional[int] = None
     cooldown_remaining_seconds: int = 0
 
 

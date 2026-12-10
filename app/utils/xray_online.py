@@ -9,6 +9,7 @@ the job module twice.
 import ipaddress
 import re
 import threading
+from datetime import datetime, timezone
 import time
 from typing import Dict, List
 
@@ -58,6 +59,7 @@ def observe_xray_log(line: str) -> None:
 def online_snapshot() -> List[dict]:
     """Return active Xray users/IPs and cooldowns for the admin API."""
     now = time.monotonic()
+    wall_now = time.time()
     cutoff = now - ACTIVE_IP_WINDOW
     with lock:
         active = {}
@@ -72,7 +74,13 @@ def online_snapshot() -> List[dict]:
                 prev = by_subnet.get(subnet)
                 if prev is None or seen_at > prev[0]:
                     by_subnet[subnet] = (seen_at, ip)
-            active[email] = sorted(ip for _, ip in by_subnet.values())
+            sessions = []
+            for seen_at, ip in sorted(by_subnet.values(), key=lambda pair: pair[1]):
+                ts = datetime.fromtimestamp(
+                    wall_now - max(0.0, now - seen_at), tz=timezone.utc
+                ).isoformat()
+                sessions.append({"ip": ip, "last_seen": ts})
+            active[email] = sessions
         blocked = {
             user_id: max(0, int(until - now))
             for user_id, until in blocked_until.items()
@@ -90,11 +98,13 @@ def online_snapshot() -> List[dict]:
             user_id = int(user_id_text)
         except ValueError:
             continue
+        ip_list = [s["ip"] for s in ips]
         by_user_id[user_id] = {
             "user_id": user_id,
             "username": username,
-            "ips": ips,
-            "ip_count": len(ips),
+            "ips": ip_list,
+            "ip_sessions": ips,
+            "ip_count": len(ip_list),
             "cooldown_remaining_seconds": blocked.pop(user_id, 0),
         }
 
@@ -105,6 +115,7 @@ def online_snapshot() -> List[dict]:
             "user_id": user_id,
             "username": "",
             "ips": [],
+            "ip_sessions": [],
             "ip_count": 0,
             "cooldown_remaining_seconds": remaining,
         }

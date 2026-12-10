@@ -109,7 +109,9 @@ type XrayServerData = {
     user_id: number;
     username: string;
     ips: string[];
+    ip_sessions?: { ip: string; last_seen?: string | null }[];
     ip_count: number;
+    max_ip?: number | null;
     cooldown_remaining_seconds: number;
   }[];
   online_user_count: number;
@@ -2057,6 +2059,9 @@ export const XrayServerDialog: FC = () => {
                                     className="tabular-nums"
                                   >
                                     {user.ips.length} IP aktif
+                                    {user.max_ip
+                                      ? ` · maks ${user.max_ip} IP`
+                                      : ""}
                                   </Text>
                                 </HStack>
 
@@ -2115,7 +2120,34 @@ export const XrayServerDialog: FC = () => {
                                     borderColor: "#262C3D",
                                   }}
                                 >
-                                  {user.ips.length ? (
+                                  {user.ip_sessions && user.ip_sessions.length ? (
+                                    user.ip_sessions.map((sess) => (
+                                      <Flex
+                                        key={sess.ip}
+                                        justify="space-between"
+                                        align="center"
+                                        gap={2}
+                                        wrap="wrap"
+                                      >
+                                        <Text
+                                          fontFamily="mono"
+                                          fontSize="12px"
+                                          color="#141824"
+                                          _dark={{ color: "#DFE2F1" }}
+                                        >
+                                          {sess.ip}
+                                        </Text>
+                                        <Text
+                                          fontSize="11px"
+                                          color="#687086"
+                                          _dark={{ color: "#8F8FA0" }}
+                                          className="tabular-nums"
+                                        >
+                                          {formatDateTime(sess.last_seen)}
+                                        </Text>
+                                      </Flex>
+                                    ))
+                                  ) : user.ips.length ? (
                                     user.ips.map((ip) => (
                                       <Flex
                                         key={ip}
