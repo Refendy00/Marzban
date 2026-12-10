@@ -88,8 +88,16 @@ export const Language: FC<HeaderProps> = () => {
         <MenuItem
           fontSize="13px"
           fontWeight={!isEn ? "700" : "500"}
+          bg="transparent"
           color={!isEn ? "#4338CA" : "#141824"}
-          _dark={{ color: !isEn ? "#BEC2FF" : "#DFE2F1" }}
+          _hover={{ bg: "#EEF1F8" }}
+          _focus={{ bg: "#EEF1F8" }}
+          _dark={{
+            bg: "transparent",
+            color: !isEn ? "#BEC2FF" : "#DFE2F1",
+            _hover: { bg: "#262B3A", color: "#FFFFFF" },
+            _focus: { bg: "#262B3A", color: "#FFFFFF" },
+          }}
           onClick={() => changeLanguage("id")}
         >
           <HStack w="full" justify="space-between">
@@ -100,8 +108,16 @@ export const Language: FC<HeaderProps> = () => {
         <MenuItem
           fontSize="13px"
           fontWeight={isEn ? "700" : "500"}
+          bg="transparent"
           color={isEn ? "#4338CA" : "#141824"}
-          _dark={{ color: isEn ? "#BEC2FF" : "#DFE2F1" }}
+          _hover={{ bg: "#EEF1F8" }}
+          _focus={{ bg: "#EEF1F8" }}
+          _dark={{
+            bg: "transparent",
+            color: isEn ? "#BEC2FF" : "#DFE2F1",
+            _hover: { bg: "#262B3A", color: "#FFFFFF" },
+            _focus: { bg: "#262B3A", color: "#FFFFFF" },
+          }}
           onClick={() => changeLanguage("en")}
         >
           <HStack w="full" justify="space-between">

@@ -286,6 +286,15 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
                 <MenuItem
                   fontSize="13px"
                   fontWeight="500"
+                  bg="transparent"
+                  _hover={{ bg: "#EEF1F8" }}
+                  _focus={{ bg: "#EEF1F8" }}
+                  _dark={{
+                    bg: "transparent",
+                    color: "#DFE2F1",
+                    _hover: { bg: "#262B3A", color: "#FFFFFF" },
+                    _focus: { bg: "#262B3A", color: "#FFFFFF" },
+                  }}
                   icon={<MaterialIcon name="backup" size={17} />}
                   onClick={() => openOnlyPage("backup")}
                 >
@@ -294,6 +303,15 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
                 <MenuItem
                   fontSize="13px"
                   fontWeight="500"
+                  bg="transparent"
+                  _hover={{ bg: "#EEF1F8" }}
+                  _focus={{ bg: "#EEF1F8" }}
+                  _dark={{
+                    bg: "transparent",
+                    color: "#DFE2F1",
+                    _hover: { bg: "#262B3A", color: "#FFFFFF" },
+                    _focus: { bg: "#262B3A", color: "#FFFFFF" },
+                  }}
                   icon={<MaterialIcon name="send" size={17} />}
                   onClick={() => openOnlyPage("telegram")}
                 >
