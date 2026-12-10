@@ -17,6 +17,7 @@ import {
 import { useCoreSettings } from "contexts/CoreSettingsContext";
 import { useDashboard } from "contexts/DashboardContext";
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { fetch } from "service/http";
 import { formatBytes } from "utils/formatByte";
 import { JsonEditor } from "./JsonEditor";
@@ -285,6 +286,9 @@ const parseLogTimestamp = (line: string): number | null => {
 };
 
 export const CoreSettingsModal: FC = () => {
+  const { i18n } = useTranslation();
+  const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
+  const L = (idText: string, enText: string) => (isEn ? enText : idText);
   const toast = useToast();
   const { isEditingCore } = useDashboard();
   const {
@@ -679,7 +683,7 @@ export const CoreSettingsModal: FC = () => {
               color="#C2410C"
               _dark={{ bg: "#BB5A00", color: "#FFFFFF" }}
             >
-              Belum disimpan
+              {L("Belum disimpan", "Unsaved")}
             </Box>
           )}
         </HStack>
@@ -765,22 +769,22 @@ export const CoreSettingsModal: FC = () => {
                     icon="hub"
                     label="Xray Core"
                     online={Boolean(overview.xray?.online)}
-                    line1={`Versi ${overview.xray?.version || version || "-"}`}
-                    line2={`${reachableInbounds}/${xrayInbounds.length} inbound aktif`}
+                    line1={`${L("Versi", "Version")} ${overview.xray?.version || version || "-"}`}
+                    line2={`${reachableInbounds}/${xrayInbounds.length} ${L("inbound aktif", "inbounds reachable")}`}
                   />
                   <ServiceCard
                     icon="terminal"
                     label="SSH Service"
                     online={Boolean(overview.ssh?.online)}
                     line1={`Uptime ${formatUptime(overview.ssh?.uptime_seconds)}`}
-                    line2={`${overview.ssh?.sessions?.total || 0} sesi online`}
+                    line2={`${overview.ssh?.sessions?.total || 0} ${L("sesi online", "active sessions")}`}
                   />
                   <ServiceCard
                     icon="dashboard"
                     label="Bvpn Panel"
                     online={Boolean(overview.system)}
-                    line1={`Versi ${overview.system?.version || "-"}`}
-                    line2={`${overview.system?.total_user || 0} total user`}
+                    line1={`${L("Versi", "Version")} ${overview.system?.version || "-"}`}
+                    line2={`${overview.system?.total_user || 0} ${L("total user", "total users")}`}
                   />
                   <ServiceCard
                     icon="language"
@@ -858,7 +862,7 @@ export const CoreSettingsModal: FC = () => {
                               {backups.length}
                             </Text>
                             <Text fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }}>
-                              titik rollback tersedia
+                              {L("titik rollback tersedia", "rollback points available")}
                             </Text>
                           </HStack>
                         </Box>
@@ -877,7 +881,7 @@ export const CoreSettingsModal: FC = () => {
                           leftIcon={<MaterialIcon name="article" size={16} />}
                           onClick={() => setTab("logs")}
                         >
-                          Buka Live Logs
+                          {L("Buka Live Logs", "Open Live Logs")}
                         </Button>
                       </HStack>
                     </Flex>
@@ -901,7 +905,7 @@ export const CoreSettingsModal: FC = () => {
               <Box>
                 <HStack spacing={2} flexWrap="wrap">
                   <Text fontSize="14px" fontWeight="700">
-                    Konfigurasi Xray Core (JSON)
+                    {L("Konfigurasi Xray Core (JSON)", "Xray Core Configuration (JSON)")}
                   </Text>
                   {validation && (
                     <Box
@@ -922,7 +926,10 @@ export const CoreSettingsModal: FC = () => {
                   )}
                 </HStack>
                 <Text fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }} mt={0.5}>
-                  Validasi JSON terlebih dahulu sebelum menyimpan agar Xray Core tetap berjalan lancar.
+                  {L(
+                    "Validasi JSON terlebih dahulu sebelum menyimpan agar Xray Core tetap berjalan lancar.",
+                    "Validate JSON before saving to ensure Xray Core keeps running smoothly."
+                  )}
                 </Text>
               </Box>
 
@@ -945,7 +952,7 @@ export const CoreSettingsModal: FC = () => {
                   isLoading={validating}
                   onClick={validate}
                 >
-                  Validasi
+                  {L("Validasi", "Validate")}
                 </Button>
                 <Button
                   h="34px"
@@ -961,7 +968,7 @@ export const CoreSettingsModal: FC = () => {
                   isLoading={isPostLoading}
                   onClick={save}
                 >
-                  Simpan & Terapkan
+                  {L("Simpan & Terapkan", "Save & Apply")}
                 </Button>
               </HStack>
             </Flex>
@@ -1004,13 +1011,13 @@ export const CoreSettingsModal: FC = () => {
                   _dark={{ color: "#9AA3B8" }}
                   mb={1.5}
                 >
-                  Rollback Backup Konfigurasi Xray
+                  {L("Rollback Backup Konfigurasi Xray", "Xray Configuration Rollback")}
                 </Text>
                 <Select
                   {...selectProps}
                   value={selectedBackup}
                   onChange={(event) => setSelectedBackup(event.target.value)}
-                  placeholder={backups.length ? undefined : "Belum ada backup konfigurasi"}
+                  placeholder={backups.length ? undefined : L("Belum ada backup konfigurasi", "No configuration backups yet")}
                 >
                   {backups.map((backup) => (
                     <option key={backup.name} value={backup.name}>
@@ -1054,7 +1061,7 @@ export const CoreSettingsModal: FC = () => {
                 >
                   {(
                     [
-                      { id: "all", label: "Semua" },
+                      { id: "all", label: L("Semua", "All") },
                       { id: "xray", label: "Xray" },
                       { id: "ssh", label: "SSH" },
                       { id: "panel", label: "Panel" },
@@ -1092,7 +1099,7 @@ export const CoreSettingsModal: FC = () => {
                   <Input
                     {...inputProps}
                     maxW={{ base: "full", md: "260px" }}
-                    placeholder="Cari baris log..."
+                    placeholder={L("Cari baris log...", "Search log lines...")}
                     value={logSearch}
                     onChange={(event) => setLogSearch(event.target.value)}
                   />
@@ -1106,14 +1113,14 @@ export const CoreSettingsModal: FC = () => {
                     }
                     onClick={() => setLogsPaused((value) => !value)}
                   >
-                    {logsPaused ? "Lanjut" : "Jeda"}
+                    {logsPaused ? L("Lanjut", "Resume") : L("Jeda", "Pause")}
                   </Button>
                   <Button
                     {...secondaryBtnProps}
                     leftIcon={<MaterialIcon name="delete_sweep" size={16} />}
                     onClick={clearLogs}
                   >
-                    Bersihkan
+                    {L("Bersihkan", "Clear")}
                   </Button>
                   <Button
                     {...secondaryBtnProps}
@@ -1121,7 +1128,7 @@ export const CoreSettingsModal: FC = () => {
                     onClick={downloadLogs}
                     isDisabled={!visibleLogs.length}
                   >
-                    Unduh
+                    {L("Unduh", "Download")}
                   </Button>
                 </HStack>
               </Flex>
@@ -1134,7 +1141,7 @@ export const CoreSettingsModal: FC = () => {
                   onChange={(event) => setAutoScroll(event.target.checked)}
                 >
                   <Text fontSize="12.5px" color="#687086" _dark={{ color: "#9AA3B8" }}>
-                    Auto-scroll ke baris terbaru
+                    {L("Auto-scroll ke baris terbaru", "Auto-scroll to latest line")}
                   </Text>
                 </Checkbox>
 
@@ -1146,11 +1153,11 @@ export const CoreSettingsModal: FC = () => {
                     bg={logsPaused ? "#F59E0B" : "#22C55E"}
                   />
                   <Text>
-                    {visibleLogs.length} baris
+                    {visibleLogs.length} {L("baris", "lines")}
                     {logsUpdatedAt
-                      ? ` · diperbarui ${logsUpdatedAt.toLocaleTimeString("id-ID")}`
+                      ? ` · ${L("diperbarui", "updated")} ${logsUpdatedAt.toLocaleTimeString(isEn ? "en-US" : "id-ID")}`
                       : ""}
-                    {logsPaused ? " · dijeda" : " · live"}
+                    {logsPaused ? ` · ${L("dijeda", "paused")}` : " · live"}
                   </Text>
                 </HStack>
               </Flex>
@@ -1193,7 +1200,7 @@ export const CoreSettingsModal: FC = () => {
                 })
               ) : (
                 <Flex justify="center" align="center" h="full" color="#687086">
-                  <Text fontSize="13px">Belum ada baris log untuk ditampilkan.</Text>
+                  <Text fontSize="13px">{L("Belum ada baris log untuk ditampilkan.", "No log lines to display.")}</Text>
                 </Flex>
               )}
             </Box>

@@ -166,7 +166,9 @@ const NodeForm: NodeFormType = ({
   btnLeftAdornment,
   addAsHost = false,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
+  const L = (idText: string, enText: string) => (isEn ? enText : idText);
   const errors = form.formState?.errors;
 
   return (
@@ -174,10 +176,10 @@ const NodeForm: NodeFormType = ({
       <VStack align="stretch" spacing={3.5}>
         <Flex gap={3} align="flex-end">
           <FormControl isInvalid={Boolean(errors?.name)} flex="1">
-            <FormLabel {...labelProps}>Nama Node</FormLabel>
+            <FormLabel {...labelProps}>{L("Nama Node", "Node Name")}</FormLabel>
             <Input
               {...inputProps}
-              placeholder="Contoh: SG-1"
+              placeholder={L("Contoh: SG-1", "e.g. SG-1")}
               {...form.register("name")}
             />
             <FormErrorMessage fontSize="11.5px">
@@ -205,7 +207,7 @@ const NodeForm: NodeFormType = ({
                   _dark={{ bg: "#12151E", borderColor: "#32384A" }}
                 >
                   <Text fontSize="12px" fontWeight="600" color="#687086" _dark={{ color: "#9AA3B8" }}>
-                    Aktif
+                    {L("Aktif", "Active")}
                   </Text>
                   <Switch
                     size="sm"
@@ -222,11 +224,11 @@ const NodeForm: NodeFormType = ({
         </Flex>
 
         <FormControl isInvalid={Boolean(errors?.address)}>
-          <FormLabel {...labelProps}>Alamat IP / Domain</FormLabel>
+          <FormLabel {...labelProps}>{L("Alamat IP / Domain", "IP Address / Domain")}</FormLabel>
           <Input
             {...inputProps}
             fontFamily="mono"
-            placeholder="sg.domainkamu.com atau 103.x.x.x"
+            placeholder={L("sg.domainkamu.com atau 103.x.x.x", "sg.yourdomain.com or 103.x.x.x")}
             {...form.register("address")}
           />
           <FormErrorMessage fontSize="11.5px">
@@ -262,7 +264,7 @@ const NodeForm: NodeFormType = ({
           </FormControl>
 
           <FormControl isInvalid={Boolean(errors?.usage_coefficient)}>
-            <FormLabel {...labelProps}>Koefisien</FormLabel>
+            <FormLabel {...labelProps}>{L("Koefisien", "Ratio")}</FormLabel>
             <Input
               {...inputProps}
               fontFamily="mono"
@@ -458,6 +460,9 @@ const NodeAccordion: FC<AccordionInboundType> = ({ toggleAccordion, node }) => {
 
 export const NodesDialog: FC = () => {
   const { isEditingNodes } = useDashboard();
+  const { i18n } = useTranslation();
+  const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
+  const L = (idText: string, enText: string) => (isEn ? enText : idText);
   const toast = useToast();
   const queryClient = useQueryClient();
   const [openAccordions, setOpenAccordions] = useState<Record<string, boolean>>({});
@@ -593,7 +598,10 @@ export const NodesDialog: FC = () => {
         <PagePanelBody px={6} py={5}>
           <VStack align="stretch" spacing={4}>
             <Text fontSize="13px" color="#687086" _dark={{ color: "#9AA3B8" }}>
-              Kelola server node Xray tambahan untuk mendistribusikan traffic ke lokasi lain. Akun Xray otomatis disinkronkan ke semua node yang aktif.
+              {L(
+                "Kelola server node Xray tambahan untuk mendistribusikan traffic ke lokasi lain. Akun Xray otomatis disinkronkan ke semua node yang aktif.",
+                "Manage additional Xray node servers to distribute traffic across locations. Xray accounts sync automatically to all active nodes."
+              )}
             </Text>
 
             {/* 3 Uniform Compact Stat Cards */}
@@ -621,14 +629,14 @@ export const NodesDialog: FC = () => {
                     color="#687086"
                     _dark={{ color: "#8E95A9" }}
                   >
-                    Total Node
+                    {L("Total Node", "Total Nodes")}
                   </Text>
                   <HStack spacing={2} align="baseline" mt={0.5}>
                     <Text fontSize="16px" fontWeight="700" lineHeight="1.2">
                       {nodeList.length}
                     </Text>
                     <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }}>
-                      {connectedCount} terhubung
+                      {connectedCount} {L("terhubung", "connected")}
                     </Text>
                   </HStack>
                 </Box>
@@ -660,14 +668,14 @@ export const NodesDialog: FC = () => {
                     color="#687086"
                     _dark={{ color: "#8E95A9" }}
                   >
-                    Status Koneksi
+                    {L("Status Koneksi", "Connection Status")}
                   </Text>
                   <Text fontSize="16px" fontWeight="700" lineHeight="1.2" mt={0.5}>
                     {errorCount > 0
-                      ? `${errorCount} bermasalah`
+                      ? `${errorCount} ${L("bermasalah", "error")}`
                       : nodeList.length > 0
-                      ? "Semua normal"
-                      : "Server utama"}
+                      ? L("Semua normal", "All healthy")
+                      : L("Server utama", "Main server")}
                   </Text>
                 </Box>
               </Flex>
@@ -695,7 +703,7 @@ export const NodesDialog: FC = () => {
                     color="#687086"
                     _dark={{ color: "#8E95A9" }}
                   >
-                    Min. Versi Node
+                    {L("Min. Versi Node", "Min. Node Version")}
                   </Text>
                   <Text fontSize="16px" fontWeight="700" lineHeight="1.2" mt={0.5} fontFamily="mono">
                     {nodeSettings?.min_node_version || "-"}
@@ -717,11 +725,11 @@ export const NodesDialog: FC = () => {
                     <HStack spacing={2}>
                       <MaterialIcon name="dns" size={18} />
                       <Text fontSize="14px" fontWeight="700">
-                        Daftar Node Xray
+                        {L("Daftar Node Xray", "Xray Nodes")}
                       </Text>
                     </HStack>
                     <Text fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }}>
-                      Klik node untuk edit
+                      {L("Klik node untuk edit", "Click a node to edit")}
                     </Text>
                   </Flex>
 
@@ -735,10 +743,13 @@ export const NodesDialog: FC = () => {
                         <MaterialIcon name="hub" size={30} />
                       </Box>
                       <Text fontSize="14px" fontWeight="700" mb={1}>
-                        Belum ada node tambahan
+                        {L("Belum ada node tambahan", "No additional nodes yet")}
                       </Text>
                       <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }}>
-                        Saat ini Xray berjalan di server utama saja. Isi formulir di sebelah kanan untuk menghubungkan VPS node baru.
+                        {L(
+                          "Saat ini Xray berjalan di server utama saja. Isi formulir di sebelah kanan untuk menghubungkan VPS node baru.",
+                          "Xray is currently running on the main server only. Fill out the form on the right to connect a new VPS node."
+                        )}
                       </Text>
                     </Box>
                   ) : (
@@ -773,7 +784,7 @@ export const NodesDialog: FC = () => {
                         <HStack spacing={2}>
                           <MaterialIcon name="key" size={18} />
                           <Text fontSize="14px" fontWeight="700">
-                            Sertifikat Klien Node
+                            {L("Sertifikat Klien Node", "Node Client Certificate")}
                           </Text>
                         </HStack>
                         <Text
@@ -782,7 +793,10 @@ export const NodesDialog: FC = () => {
                           _dark={{ color: "#8E95A9" }}
                           mt={0.5}
                         >
-                          Pasang file ini di VPS node (`ssl_client_cert.pem`) sebelum menghubungkan ke panel utama.
+                          {L(
+                            "Pasang file ini di VPS node (ssl_client_cert.pem) sebelum menghubungkan ke panel utama.",
+                            "Install this certificate on the node VPS (ssl_client_cert.pem) before connecting to the main panel."
+                          )}
                         </Text>
                       </Box>
 
@@ -798,14 +812,14 @@ export const NodesDialog: FC = () => {
                             })
                           )}
                         >
-                          Unduh
+                          {L("Unduh", "Download")}
                         </Button>
                         <Button
                           {...secondaryBtnProps}
                           leftIcon={<MaterialIcon name="content_copy" size={15} />}
                           onClick={copyCertificate}
                         >
-                          Salin
+                          {L("Salin", "Copy")}
                         </Button>
                         <IconButton
                           {...secondaryBtnProps}
@@ -850,7 +864,7 @@ export const NodesDialog: FC = () => {
                 <HStack spacing={2} mb={1}>
                   <MaterialIcon name="add_circle" size={18} />
                   <Text fontSize="14px" fontWeight="700">
-                    Tambah Node Baru
+                    {L("Tambah Node Baru", "Add New Node")}
                   </Text>
                 </HStack>
                 <Text
@@ -859,14 +873,14 @@ export const NodesDialog: FC = () => {
                   _dark={{ color: "#8E95A9" }}
                   mb={4}
                 >
-                  Hubungkan VPS node Xray baru ke panel ini.
+                  {L("Hubungkan VPS node Xray baru ke panel ini.", "Connect a new Xray node VPS to this panel.")}
                 </Text>
 
                 <NodeForm
                   form={addForm}
                   mutate={submitAddNode}
                   isLoading={isAdding}
-                  submitBtnText="Tambah Node"
+                  submitBtnText={L("Tambah Node", "Add Node")}
                   addAsHost
                 />
               </Box>

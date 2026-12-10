@@ -29,7 +29,8 @@ export const Sidebar: FC<SidebarProps> = ({
 }) => {
   const { userData, getUserIsSuccess, getUserIsPending } = useGetUser();
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
 
   const isSudo = !getUserIsPending && getUserIsSuccess && Boolean(userData?.is_sudo);
   const adminName = (!getUserIsPending && getUserIsSuccess && userData?.username) || "admin";
@@ -230,7 +231,7 @@ export const Sidebar: FC<SidebarProps> = ({
         {/* Expand chevron row when in collapsed rail mode */}
         {isRail && (
           <Flex justify="center" pt={2} pb={1}>
-            <Tooltip label="Perlebar sidebar" placement="right">
+            <Tooltip label={isEn ? "Expand sidebar" : "Perlebar sidebar"} placement="right">
               <Box
                 as="button"
                 type="button"
@@ -277,7 +278,7 @@ export const Sidebar: FC<SidebarProps> = ({
               px={2.5}
               pb={1}
             >
-              Menu Utama
+              {isEn ? "Main Menu" : "Menu Utama"}
             </Text>
           )}
 
@@ -444,7 +445,7 @@ export const Sidebar: FC<SidebarProps> = ({
                 >
                   <Flex align="center" gap={2.5}>
                     <MaterialIcon name="language" size={18} />
-                    <span>Network</span>
+                    <span>{isEn ? "Network" : "Jaringan"}</span>
                   </Flex>
                   <Box
                     display="inline-flex"
@@ -517,7 +518,7 @@ export const Sidebar: FC<SidebarProps> = ({
                 >
                   <Flex align="center" gap={2.5}>
                     <MaterialIcon name="tune" size={18} />
-                    <span>System</span>
+                    <span>{isEn ? "System" : "Sistem"}</span>
                   </Flex>
                   <Box
                     display="inline-flex"

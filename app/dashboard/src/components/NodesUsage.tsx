@@ -19,6 +19,7 @@ import { useNodes } from "contexts/NodesContext";
 import dayjs from "dayjs";
 import { FC, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactApexChart from "react-apexcharts";
+import { useTranslation } from "react-i18next";
 import { fetch } from "service/http";
 import { formatBytes } from "utils/formatByte";
 import { MaterialIcon } from "./MaterialIcon";
@@ -111,6 +112,9 @@ export type NodesUsageProps = {};
 export const NodesUsage: FC<NodesUsageProps> = () => {
   const { isShowingNodesUsage } = useDashboard();
   const { fetchNodesUsage } = useNodes();
+  const { i18n } = useTranslation();
+  const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
+  const L = (idText: string, enText: string) => (isEn ? enText : idText);
   const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -501,7 +505,7 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
             gap={3}
           >
             <Text fontSize="13px" fontWeight="600" color="#687086" _dark={{ color: "#9AA3B8" }}>
-              Rentang Waktu
+              {L("Rentang Waktu", "Time Range")}
             </Text>
             <Box w={{ base: "full", md: "auto" }} maxW="520px">
               <UsageFilter
@@ -526,7 +530,7 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
                 <HStack spacing={2}>
                   <MaterialIcon name="show_chart" size={18} />
                   <Text fontSize="14px" fontWeight="700">
-                    Grafik Tren Traffic
+                    {L("Grafik Tren Traffic", "Traffic Trend Chart")}
                   </Text>
                 </HStack>
                 <Box
@@ -539,7 +543,9 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
                   color="#687086"
                   _dark={{ bg: "#232734", color: "#8E95A9" }}
                 >
-                  {timeseries.granularity === "hour" ? "Per jam" : "Per hari"}
+                  {timeseries.granularity === "hour"
+                    ? L("Per jam", "Hourly")
+                    : L("Per hari", "Daily")}
                 </Box>
               </Flex>
 
@@ -559,7 +565,10 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
                 >
                   <MaterialIcon name="show_chart" size={36} />
                   <Text fontSize="13.5px" fontWeight="600">
-                    Belum ada data traffic pada rentang waktu ini.
+                    {L(
+                      "Belum ada data traffic pada rentang waktu ini.",
+                      "No traffic data recorded in this time range."
+                    )}
                   </Text>
                 </Flex>
               ) : (
@@ -584,7 +593,7 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
                 <HStack spacing={2}>
                   <MaterialIcon name="dns" size={18} />
                   <Text fontSize="14px" fontWeight="700">
-                    Rincian per Server
+                    {L("Rincian per Server", "Per-Server Breakdown")}
                   </Text>
                 </HStack>
                 <Text fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }}>
@@ -601,7 +610,10 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
                   _dark={{ color: "#8E95A9" }}
                 >
                   <Text fontSize="13px">
-                    Belum ada statistik penggunaan node yang tercatat.
+                    {L(
+                      "Belum ada statistik penggunaan node yang tercatat.",
+                      "No node usage statistics recorded yet."
+                    )}
                   </Text>
                 </Box>
               ) : (

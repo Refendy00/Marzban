@@ -18,6 +18,7 @@ import {
 } from "@chakra-ui/react";
 import { useDashboard } from "contexts/DashboardContext";
 import { FC, useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { fetch } from "service/http";
 import { MaterialIcon } from "./MaterialIcon";
 
@@ -277,6 +278,9 @@ const DnsBadge: FC<{ ips?: string[] }> = ({ ips }) => {
 
 export const DomainDialog: FC = () => {
   const { isShowingDomain } = useDashboard();
+  const { i18n } = useTranslation();
+  const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
+  const L = (idText: string, enText: string) => (isEn ? enText : idText);
   const toast = useToast();
   const [tab, setTab] = useState<"manager" | "ssl">("manager");
   const [data, setData] = useState<DomainData | null>(null);
@@ -559,7 +563,7 @@ export const DomainDialog: FC = () => {
                 color: manager.nginx_available ? "#6FFBBE" : "#FFDAD6",
               }}
             >
-              {manager.nginx_available ? "Nginx Aktif" : "Nginx Offline"}
+              {manager.nginx_available ? L("Nginx Aktif", "Nginx Active") : "Nginx Offline"}
             </Box>
           )}
         </HStack>
@@ -651,7 +655,10 @@ export const DomainDialog: FC = () => {
         {tab === "manager" ? (
           <VStack align="stretch" spacing={4}>
             <Text fontSize="13px" color="#687086" _dark={{ color: "#9AA3B8" }}>
-              Atur domain publik untuk Panel, SSH, dan setiap Inbound Xray. Menerapkan perubahan akan menyinkronkan Host Settings, Xray Core, dan rute Nginx — pastikan record DNS sudah diarahkan terlebih dahulu.
+              {L(
+                "Atur domain publik untuk Panel, SSH, dan setiap Inbound Xray. Menerapkan perubahan akan menyinkronkan Host Settings, Xray Core, dan rute Nginx — pastikan record DNS sudah diarahkan terlebih dahulu.",
+                "Manage public domains for Panel, SSH, and each Xray Inbound. Applying updates synchronizes Host Settings, Xray Core, and Nginx routes — make sure DNS records point here first."
+              )}
             </Text>
 
             {managerError && (
@@ -706,7 +713,7 @@ export const DomainDialog: FC = () => {
                         <HStack spacing={2}>
                           <MaterialIcon name="dns" size={18} />
                           <Text fontSize="14px" fontWeight="700">
-                            Domain Utama
+                            {L("Domain Utama", "Primary Domains")}
                           </Text>
                         </HStack>
                         <Text fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }}>
@@ -795,7 +802,7 @@ export const DomainDialog: FC = () => {
                     >
                       <Box>
                         <Text fontSize="13.5px" fontWeight="700">
-                          Pertahankan domain panel lama sebagai alias
+                          {L("Pertahankan domain panel lama sebagai alias", "Keep previous panel domain as alias")}
                         </Text>
                         <Text
                           fontSize="12.5px"
@@ -803,7 +810,10 @@ export const DomainDialog: FC = () => {
                           _dark={{ color: "#8E95A9" }}
                           mt={0.5}
                         >
-                          Disarankan saat ganti domain panel agar alamat lama tetap bisa dibuka.
+                          {L(
+                            "Disarankan saat ganti domain panel agar alamat lama tetap bisa dibuka.",
+                            "Recommended when migrating the panel so the old address stays accessible."
+                          )}
                         </Text>
                       </Box>
                       <Switch
@@ -823,7 +833,7 @@ export const DomainDialog: FC = () => {
                       <HStack spacing={2}>
                         <MaterialIcon name="hub" size={18} />
                         <Text fontSize="14px" fontWeight="700">
-                          Domain Inbound Xray
+                          {L("Domain Inbound Xray", "Xray Inbound Domains")}
                         </Text>
                       </HStack>
                       <Box
@@ -845,7 +855,10 @@ export const DomainDialog: FC = () => {
                       _dark={{ color: "#8E95A9" }}
                       mb={3.5}
                     >
-                      Mengikuti Xray Core Configuration saat ini. Setiap inbound dapat memakai domain masing-masing.
+                      {L(
+                        "Mengikuti Xray Core Configuration saat ini. Setiap inbound dapat memakai domain masing-masing.",
+                        "Follows the current Xray Core Configuration. Each inbound can use its own domain."
+                      )}
                     </Text>
 
                     <VStack align="stretch" spacing={2.5}>
@@ -1077,7 +1090,7 @@ export const DomainDialog: FC = () => {
                       isDisabled={applying}
                       onClick={previewManager}
                     >
-                      Pratinjau
+                      {L("Pratinjau", "Preview")}
                     </Button>
                     <Button
                       {...buttonProps}
@@ -1089,7 +1102,7 @@ export const DomainDialog: FC = () => {
                       isDisabled={previewing || !manager.nginx_available}
                       onClick={applyManager}
                     >
-                      Terapkan Domain
+                      {L("Terapkan Domain", "Apply Domains")}
                     </Button>
                   </HStack>
                 </Flex>
@@ -1145,7 +1158,7 @@ export const DomainDialog: FC = () => {
                           {data.domains.length}
                         </Text>
                         <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }} isTruncated>
-                          {dueCount > 0 ? `${dueCount} perlu renew` : "semua aman"}
+                          {dueCount > 0 ? `${dueCount} ${L("perlu renew", "due for renew")}` : L("semua aman", "all valid")}
                         </Text>
                       </HStack>
                     </Box>
@@ -1191,7 +1204,7 @@ export const DomainDialog: FC = () => {
                             color: data.certificate_manager.available ? "#6FFBBE" : "#FFDAD6",
                           }}
                         >
-                          {data.certificate_manager.available ? "Aktif" : "Offline"}
+                          {data.certificate_manager.available ? L("Aktif", "Active") : "Offline"}
                         </Text>
                       </HStack>
                     </Box>
@@ -1225,10 +1238,10 @@ export const DomainDialog: FC = () => {
                         </Text>
                         <HStack spacing={2} align="baseline" mt={0.5}>
                           <Text fontSize="16px" fontWeight="700" lineHeight="1.2">
-                            {data.auto_renew ? "Aktif" : "Nonaktif"}
+                            {data.auto_renew ? L("Aktif", "Active") : L("Nonaktif", "Off")}
                           </Text>
                           <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }} isTruncated>
-                            tiap bulan
+                            {L("tiap bulan", "monthly")}
                           </Text>
                         </HStack>
                       </Box>
@@ -1275,13 +1288,15 @@ export const DomainDialog: FC = () => {
                 >
                   <Box minW={0}>
                     <Text fontSize="13.5px" fontWeight="700">
-                      Pembaruan Sertifikat SSL
+                      {L("Pembaruan Sertifikat SSL", "SSL Certificate Renewal")}
                     </Text>
                     <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }} mt={0.5}>
-                      Otomatis melewati domain yang masih aman (hanya renew sisa ≤ {data.renew_before_days} hari).
-                      {" · "}Cek terakhir: {formatDate(data.last_check_at)}
+                      {L(
+                        `Otomatis melewati domain yang masih aman (hanya renew sisa ≤ ${data.renew_before_days} hari). · Cek terakhir: ${formatDate(data.last_check_at)}`,
+                        `Skips healthy domains automatically (only renews when ≤ ${data.renew_before_days} days left). · Last check: ${formatDate(data.last_check_at)}`
+                      )}
                       {data.auto_renew && data.next_auto_check_at
-                        ? ` · Auto-cek berikutnya: ${formatDate(data.next_auto_check_at)} UTC`
+                        ? ` · ${L("Auto-cek berikutnya", "Next auto-check")}: ${formatDate(data.next_auto_check_at)} UTC`
                         : ""}
                     </Text>
                     {data.last_result && (
@@ -1302,7 +1317,7 @@ export const DomainDialog: FC = () => {
                     isDisabled={Boolean(renewing)}
                     onClick={() => renew()}
                   >
-                    Renew Semua
+                    {L("Renew Semua", "Renew All")}
                   </Button>
                 </Flex>
 
@@ -1413,7 +1428,7 @@ export const DomainDialog: FC = () => {
                                       _hover: { bg: "#2E3446", color: "#DFE2F1" },
                                     }}
                                   >
-                                    <Text as="span">{item.sources.length} sumber</Text>
+                                    <Text as="span">{item.sources.length} {L("sumber", "sources")}</Text>
                                     <MaterialIcon
                                       name={expandedSources[item.domain] ? "expand_less" : "expand_more"}
                                       size={14}

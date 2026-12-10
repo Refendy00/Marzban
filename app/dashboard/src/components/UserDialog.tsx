@@ -696,7 +696,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colorMode } = useColorMode();
 
   const [activeMode, setActiveMode] = useState<AccountMode>("xray");
@@ -725,6 +725,8 @@ export const UserDialog: FC<UserDialogProps> = () => {
     });
 
   const isDark = colorMode === "dark";
+  const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
+  const L = (idText: string, enText: string) => (isEn ? enText : idText);
   const [usageLoading, setUsageLoading] = useState(false);
   const [userUsageRows, setUserUsageRows] = useState<
     { node_name: string; used_traffic: number }[]
@@ -2362,7 +2364,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
                         <HStack spacing={2}>
                           <MaterialIcon name="show_chart" size={18} />
                           <Text fontSize="13.5px" fontWeight="700">
-                            Statistik Pemakaian
+                            {L("Statistik Pemakaian", "Usage Statistics")}
                           </Text>
                         </HStack>
                         <Box
@@ -2376,8 +2378,8 @@ export const UserDialog: FC<UserDialogProps> = () => {
                           _dark={{ bg: "#232734", color: "#8E95A9" }}
                         >
                           {userTimeseries.granularity === "hour"
-                            ? "Per jam"
-                            : "Per hari"}
+                            ? L("Per jam", "Hourly")
+                            : L("Per hari", "Daily")}
                         </Box>
                       </Flex>
 
@@ -2397,7 +2399,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
                             color="#687086"
                             _dark={{ color: "#8E95A9" }}
                           >
-                            Total Terpakai
+                            {L("Total Terpakai", "Total Used")}
                           </Text>
                           <Text fontSize="14px" fontWeight="700" mt={0.5}>
                             {safeFormatBytes(editingUser?.used_traffic || 0)}
@@ -2419,7 +2421,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
                             color="#687086"
                             _dark={{ color: "#8E95A9" }}
                           >
-                            Batas Kuota
+                            {L("Batas Kuota", "Data Limit")}
                           </Text>
                           <Text fontSize="14px" fontWeight="700" mt={0.5}>
                             {editingUser?.data_limit
@@ -2443,7 +2445,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
                             color="#687086"
                             _dark={{ color: "#8E95A9" }}
                           >
-                            Periode Dipilih
+                            {L("Periode Dipilih", "Selected Period")}
                           </Text>
                           <Text fontSize="14px" fontWeight="700" mt={0.5}>
                             {safeFormatBytes(
@@ -2489,7 +2491,10 @@ export const UserDialog: FC<UserDialogProps> = () => {
                           >
                             <MaterialIcon name="show_chart" size={28} />
                             <Text fontSize="12.5px" fontWeight="600">
-                              Belum ada riwayat traffic pada periode ini.
+                              {L(
+                                "Belum ada riwayat traffic pada periode ini.",
+                                "No traffic history in this period."
+                              )}
                             </Text>
                           </Flex>
                         ) : (

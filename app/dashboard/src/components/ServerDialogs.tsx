@@ -29,6 +29,7 @@ import {
 } from "@chakra-ui/react";
 import { useDashboard } from "contexts/DashboardContext";
 import { FC, ReactNode, useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { fetch } from "service/http";
 import { formatBytes } from "utils/formatByte";
 import { MaterialIcon } from "./MaterialIcon";
@@ -442,6 +443,9 @@ const ModalTopHeader: FC<{
 export const SSHServerDialog: FC = () => {
   const { isShowingSSHServer } = useDashboard();
   const toast = useToast();
+  const { i18n } = useTranslation();
+  const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
+  const L = (idText: string, enText: string) => (isEn ? enText : idText);
   const [data, setData] = useState<SSHServerData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -629,7 +633,7 @@ export const SSHServerDialog: FC = () => {
               <CompactStatCard
                 icon="group"
                 tone="primary"
-                label="Sesi Online"
+                label={L("Sesi Online", "Online Sessions")}
                 value={
                   <HStack spacing={1.5} align="baseline">
                     <Text as="span">{data?.sessions.total || 0}</Text>
@@ -640,7 +644,7 @@ export const SSHServerDialog: FC = () => {
                       color="#687086"
                       _dark={{ color: "#8F8FA0" }}
                     >
-                      {data?.sessions.users.length || 0} user aktif
+                      {data?.sessions.users.length || 0} {L("user aktif", "active users")}
                     </Text>
                   </HStack>
                 }
@@ -659,7 +663,7 @@ export const SSHServerDialog: FC = () => {
                       color="#687086"
                       _dark={{ color: "#8F8FA0" }}
                     >
-                      batas IP
+                      {L("batas IP", "IP limit")}
                     </Text>
                   </HStack>
                 }
@@ -683,7 +687,7 @@ export const SSHServerDialog: FC = () => {
                       color="#141824"
                       _dark={{ color: "#DFE2F1" }}
                     >
-                      Sesi Online
+                      {L("Sesi Online", "Online Sessions")}
                     </Text>
                     <Text
                       fontSize="12px"
@@ -691,7 +695,7 @@ export const SSHServerDialog: FC = () => {
                       _dark={{ color: "#8F8FA0" }}
                       className="tabular-nums"
                     >
-                      {data?.sessions.total || 0} sesi aktif
+                      {data?.sessions.total || 0} {L("sesi aktif", "active sessions")}
                     </Text>
                   </Flex>
 
@@ -913,7 +917,7 @@ export const SSHServerDialog: FC = () => {
                       _dark={{ color: "#DFE2F1" }}
                       mb={1.5}
                     >
-                      Batas IP &amp; Cooldown
+                      {L("Batas IP & Cooldown", "IP Limit & Cooldown")}
                     </Text>
                     <Text
                       fontSize="12px"
@@ -1090,7 +1094,7 @@ export const SSHServerDialog: FC = () => {
                   isDisabled={!data?.online || !bannerDirty}
                   onClick={saveBanner}
                 >
-                  Simpan banner
+                  {L("Simpan banner", "Save banner")}
                 </Button>
               </Flex>
             </Box>
@@ -1529,6 +1533,9 @@ const HostEditorForm: FC<{
 
 export const XrayServerDialog: FC = () => {
   const { isShowingXrayServer, refetchUsers } = useDashboard();
+  const { i18n } = useTranslation();
+  const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
+  const L = (idText: string, enText: string) => (isEn ? enText : idText);
   const toast = useToast();
   const [data, setData] = useState<XrayServerData | null>(null);
   const [allHosts, setAllHosts] = useState<Record<string, FullProxyHost[]>>({});
@@ -1920,7 +1927,7 @@ export const XrayServerDialog: FC = () => {
                 <CompactStatCard
                   icon="group"
                   tone="primary"
-                  label="User Online"
+                  label={L("User Online", "Online Users")}
                   value={
                     <HStack spacing={1.5} align="baseline">
                       <Text as="span">{data?.online_user_count || 0}</Text>
@@ -1950,7 +1957,7 @@ export const XrayServerDialog: FC = () => {
                         color="#687086"
                         _dark={{ color: "#8F8FA0" }}
                       >
-                        batas IP
+                        {L("batas IP", "IP limit")}
                       </Text>
                     </HStack>
                   }
@@ -1974,7 +1981,7 @@ export const XrayServerDialog: FC = () => {
                         color="#141824"
                         _dark={{ color: "#DFE2F1" }}
                       >
-                        Sesi Online
+                        {L("Sesi Online", "Online Sessions")}
                       </Text>
                       <Text
                         fontSize="12px"
@@ -1982,12 +1989,12 @@ export const XrayServerDialog: FC = () => {
                         _dark={{ color: "#8F8FA0" }}
                         className="tabular-nums"
                       >
-                        {data?.online_users.length || 0} user ·{" "}
+                        {data?.online_users.length || 0} {L("user", "users")} ·{" "}
                         {data?.online_users.reduce(
                           (sum, u) => sum + u.ips.length,
                           0
                         ) || 0}{" "}
-                        IP aktif
+                        {L("IP aktif", "active IPs")}
                       </Text>
                     </Flex>
 
@@ -2193,7 +2200,7 @@ export const XrayServerDialog: FC = () => {
                         color="#687086"
                         _dark={{ color: "#8F8FA0" }}
                       >
-                        Tidak ada user Xray yang terdeteksi online.
+                        {L("Tidak ada user Xray yang terdeteksi online.", "No online Xray users detected.")}
                       </Text>
                     )}
                   </Box>
@@ -2276,7 +2283,10 @@ export const XrayServerDialog: FC = () => {
                         color="#687086"
                         _dark={{ color: "#8F8FA0" }}
                       >
-                        Xray berjalan di panel utama (tanpa node tambahan).
+                        {L(
+                          "Xray berjalan di panel utama (tanpa node tambahan).",
+                          "Xray is running on the main panel (no additional nodes)."
+                        )}
                       </Text>
                     )}
                   </Box>

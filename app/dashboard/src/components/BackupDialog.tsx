@@ -12,6 +12,7 @@ import {
 } from "@chakra-ui/react";
 import { useDashboard } from "contexts/DashboardContext";
 import { FC, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { fetch } from "service/http";
 import { getAuthToken } from "utils/authStorage";
 import { MaterialIcon } from "./MaterialIcon";
@@ -107,6 +108,9 @@ const errorMessage = (error: any, fallback: string) =>
 
 export const BackupDialog: FC = () => {
   const { isShowingBackup } = useDashboard();
+  const { i18n } = useTranslation();
+  const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
+  const L = (idText: string, enText: string) => (isEn ? enText : idText);
   const toast = useToast();
   const [status, setStatus] = useState<BackupStatus | null>(null);
   const [loading, setLoading] = useState(false);
@@ -259,7 +263,7 @@ export const BackupDialog: FC = () => {
             color="#4338CA"
             _dark={{ bg: "#2B3052", color: "#AEB4F4" }}
           >
-            {backups.length} arsip
+            {backups.length} {L("arsip", "archives")}
           </Box>
         </HStack>
 
@@ -273,7 +277,7 @@ export const BackupDialog: FC = () => {
             onClick={() => fileInput.current?.click()}
             isLoading={busy === "upload-restore"}
           >
-            Restore dari File
+            {L("Restore dari File", "Restore from File")}
           </Button>
           <Button
             h="36px"
@@ -290,12 +294,12 @@ export const BackupDialog: FC = () => {
               run(
                 "create",
                 () => fetch("/backup/create", { method: "POST", body: {} }),
-                "Backup baru berhasil dibuat"
+                L("Backup baru berhasil dibuat", "New backup created")
               )
             }
             isLoading={busy === "create"}
           >
-            Buat Backup
+            {L("Buat Backup", "Create Backup")}
           </Button>
           <Button
             {...refreshBtnProps}
@@ -342,7 +346,7 @@ export const BackupDialog: FC = () => {
                   color="#687086"
                   _dark={{ color: "#8E95A9" }}
                 >
-                  Total Backup
+                  {L("Total Backup", "Total Backups")}
                 </Text>
                 <HStack spacing={2} align="baseline" mt={0.5}>
                   <Text fontSize="16px" fontWeight="700" lineHeight="1.2">
@@ -385,11 +389,11 @@ export const BackupDialog: FC = () => {
                 </Text>
                 <HStack spacing={2} align="baseline" mt={0.5}>
                   <Text fontSize="16px" fontWeight="700" lineHeight="1.2">
-                    {status?.auto_backup ? "Aktif" : "Nonaktif"}
+                    {status?.auto_backup ? L("Aktif", "Active") : L("Nonaktif", "Off")}
                   </Text>
                   {status?.auto_backup && (
                     <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }} isTruncated>
-                      harian 03:00 UTC
+                      {L("harian 03:00 UTC", "daily 03:00 UTC")}
                     </Text>
                   )}
                 </HStack>
@@ -419,14 +423,14 @@ export const BackupDialog: FC = () => {
                   color="#687086"
                   _dark={{ color: "#8E95A9" }}
                 >
-                  Retensi Lokal
+                  {L("Retensi Lokal", "Local Retention")}
                 </Text>
                 <HStack spacing={2} align="baseline" mt={0.5}>
                   <Text fontSize="16px" fontWeight="700" lineHeight="1.2">
                     {status?.retention || 7}
                   </Text>
                   <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }}>
-                    file terbaru disimpan
+                    {L("file terbaru disimpan", "latest files kept")}
                   </Text>
                 </HStack>
               </Box>
@@ -451,7 +455,10 @@ export const BackupDialog: FC = () => {
           >
             <MaterialIcon name="lock" size={18} />
             <Text fontSize="12.5px">
-              Arsip backup berisi database panel, konfigurasi Xray, dan password SSH — simpan file hasil unduhan di tempat yang aman dan pribadi.
+              {L(
+                "Arsip backup berisi database panel, konfigurasi Xray, dan password SSH — simpan file hasil unduhan di tempat yang aman dan pribadi.",
+                "Backup archives contain panel database, Xray config, and SSH passwords — keep downloaded files private and secure."
+              )}
             </Text>
           </Flex>
 
@@ -461,7 +468,7 @@ export const BackupDialog: FC = () => {
               <HStack spacing={2}>
                 <MaterialIcon name="storage" size={18} />
                 <Text fontSize="14px" fontWeight="700">
-                  Daftar Backup Lokal
+                  {L("Daftar Backup Lokal", "Local Backups")}
                 </Text>
               </HStack>
               <Text fontSize="12px" color="#687086" _dark={{ color: "#8E95A9" }}>
@@ -479,10 +486,13 @@ export const BackupDialog: FC = () => {
                   <MaterialIcon name="folder_zip" size={32} />
                 </Box>
                 <Text fontSize="14px" fontWeight="700" mb={1}>
-                  Belum ada arsip backup lokal
+                  {L("Belum ada arsip backup lokal", "No local backup archives yet")}
                 </Text>
                 <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }}>
-                  Klik tombol <b>Buat Backup</b> di kanan atas untuk membuat cadangan data panel sekarang.
+                  {L(
+                    "Klik tombol Buat Backup di kanan atas untuk membuat cadangan data panel sekarang.",
+                    "Click Create Backup in the top right to back up panel data now."
+                  )}
                 </Text>
               </Box>
             ) : (
@@ -537,7 +547,7 @@ export const BackupDialog: FC = () => {
                         onClick={() => download(backup.name)}
                         isLoading={busy === `download-${backup.name}`}
                       >
-                        Unduh
+                        {L("Unduh", "Download")}
                       </Button>
                       <Button
                         {...secondaryBtnProps}
@@ -580,7 +590,7 @@ export const BackupDialog: FC = () => {
                           )
                         }
                       >
-                        Hapus
+                        {L("Hapus", "Delete")}
                       </Button>
                     </HStack>
                   </Flex>

@@ -18,6 +18,7 @@ import { FC, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { updateThemeColor } from "utils/themeColor";
+import { Language } from "./Language";
 import { MaterialIcon } from "./MaterialIcon";
 
 type HeaderProps = {
@@ -77,7 +78,8 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
   const adminName =
     (!getUserIsPending && getUserIsSuccess && userData?.username) || "admin";
   const initials = adminName.slice(0, 2).toUpperCase();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
   const { colorMode, toggleColorMode } = useColorMode();
   const navigate = useNavigate();
 
@@ -96,13 +98,13 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
   const pageMeta = (() => {
     if (isShowingSSHServer) return { section: "Servers", title: t("header.sshServer") };
     if (isShowingXrayServer) return { section: "Servers", title: t("header.xrayServer") };
-    if (isShowingDomain) return { section: "Network", title: t("header.domain", { defaultValue: "Domain & SSL" }) };
-    if (isEditingNodes) return { section: "Network", title: t("header.nodeSettings") };
-    if (isShowingNodesUsage) return { section: "Network", title: t("header.nodesUsage") };
-    if (isEditingCore) return { section: "System", title: "Core Settings" };
-    if (isShowingBackup) return { section: "System", title: t("header.backup", { defaultValue: "Backup" }) };
-    if (isShowingTelegram) return { section: "System", title: t("header.telegram", { defaultValue: "Telegram" }) };
-    return { section: "Menu Utama", title: t("users") };
+    if (isShowingDomain) return { section: isEn ? "Network" : "Jaringan", title: t("header.domain", { defaultValue: "Domain & SSL" }) };
+    if (isEditingNodes) return { section: isEn ? "Network" : "Jaringan", title: t("header.nodeSettings") };
+    if (isShowingNodesUsage) return { section: isEn ? "Network" : "Jaringan", title: t("header.nodesUsage") };
+    if (isEditingCore) return { section: isEn ? "System" : "Sistem", title: t("core.title") };
+    if (isShowingBackup) return { section: isEn ? "System" : "Sistem", title: t("header.backup", { defaultValue: "Backup" }) };
+    if (isShowingTelegram) return { section: isEn ? "System" : "Sistem", title: t("header.telegram", { defaultValue: "Telegram" }) };
+    return { section: isEn ? "Main Menu" : "Menu Utama", title: t("users") };
   })();
 
   return (
@@ -162,7 +164,7 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
         </Flex>
       </Flex>
 
-      {/* Right: Theme Toggle + Admin Pill */}
+      {/* Right: Theme Toggle + Language Switcher + Admin Pill */}
       <HStack spacing={2.5}>
         <Box
           as="button"
@@ -179,6 +181,8 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
             size={18}
           />
         </Box>
+
+        <Language />
 
         <Menu placement="bottom-end" isLazy>
           <MenuButton

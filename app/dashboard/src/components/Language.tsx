@@ -1,10 +1,12 @@
 import {
   Box,
   Flex,
+  HStack,
   Menu,
   MenuButton,
   MenuItem,
   MenuList,
+  Text,
 } from "@chakra-ui/react";
 import { FC, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,31 +18,35 @@ type HeaderProps = {
 
 export const Language: FC<HeaderProps> = () => {
   const { i18n } = useTranslation();
+  const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
 
-  const changeLanguage = (lang: string) => {
+  const changeLanguage = (lang: "id" | "en") => {
     i18n.changeLanguage(lang);
   };
 
   return (
-    <Menu placement="bottom-end">
+    <Menu placement="bottom-end" isLazy>
       <MenuButton
         as={Box}
         role="button"
         tabIndex={0}
-        aria-label="Change language"
+        aria-label={isEn ? "Change language" : "Ganti bahasa"}
         display="inline-flex"
         alignItems="center"
         justifyContent="center"
-        w="36px"
         h="36px"
-        p={0}
+        px={2.5}
         borderRadius="8px"
         cursor="pointer"
-        bg="#FFFFFF"
+        bg="#F7F8FC"
         border="1px solid #D5DAE6"
         color="#4A5065"
         transition="all 120ms ease-out"
         _hover={{ bg: "#EEF1F8", color: "#141824" }}
+        _focusVisible={{
+          outline: "none",
+          boxShadow: "0 0 0 2px #BEC2FF",
+        }}
         _dark={{
           bg: "#1B1F2A",
           borderColor: "#32384A",
@@ -52,20 +58,57 @@ export const Language: FC<HeaderProps> = () => {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            width: "100%",
+            gap: "6px",
             height: "100%",
           },
         }}
       >
-        <Flex alignItems="center" justifyContent="center" w="full" h="full">
-          <MaterialIcon name="translate" size={18} />
+        <Flex alignItems="center" justifyContent="center" gap={1.5}>
+          <MaterialIcon name="translate" size={17} />
+          <Text fontSize="11.5px" fontWeight="700" letterSpacing="0.03em">
+            {isEn ? "EN" : "ID"}
+          </Text>
         </Flex>
       </MenuButton>
-      <MenuList minW="130px" zIndex={9999}>
-        <MenuItem onClick={() => changeLanguage("en")}>English</MenuItem>
-        <MenuItem onClick={() => changeLanguage("fa")}>فارسی</MenuItem>
-        <MenuItem onClick={() => changeLanguage("zh-cn")}>简体中文</MenuItem>
-        <MenuItem onClick={() => changeLanguage("ru")}>Русский</MenuItem>
+
+      <MenuList
+        minW="165px"
+        zIndex={9999}
+        py={1.5}
+        bg="#FFFFFF"
+        borderColor="#D5DAE6"
+        borderRadius="12px"
+        boxShadow="0 12px 32px rgba(20, 24, 36, 0.14)"
+        _dark={{
+          bg: "#1B1F2A",
+          borderColor: "#32384A",
+          boxShadow: "0 12px 32px rgba(0, 0, 0, 0.5)",
+        }}
+      >
+        <MenuItem
+          fontSize="13px"
+          fontWeight={!isEn ? "700" : "500"}
+          color={!isEn ? "#4338CA" : "#141824"}
+          _dark={{ color: !isEn ? "#BEC2FF" : "#DFE2F1" }}
+          onClick={() => changeLanguage("id")}
+        >
+          <HStack w="full" justify="space-between">
+            <Text>Bahasa Indonesia</Text>
+            {!isEn && <MaterialIcon name="check" size={16} />}
+          </HStack>
+        </MenuItem>
+        <MenuItem
+          fontSize="13px"
+          fontWeight={isEn ? "700" : "500"}
+          color={isEn ? "#4338CA" : "#141824"}
+          _dark={{ color: isEn ? "#BEC2FF" : "#DFE2F1" }}
+          onClick={() => changeLanguage("en")}
+        >
+          <HStack w="full" justify="space-between">
+            <Text>English</Text>
+            {isEn && <MaterialIcon name="check" size={16} />}
+          </HStack>
+        </MenuItem>
       </MenuList>
     </Menu>
   );

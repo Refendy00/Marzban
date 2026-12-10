@@ -16,6 +16,7 @@ import {
 } from "@chakra-ui/react";
 import { useDashboard } from "contexts/DashboardContext";
 import { FC, useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { fetch } from "service/http";
 import { MaterialIcon } from "./MaterialIcon";
 
@@ -129,6 +130,9 @@ const errorMessage = (error: any, fallback: string) =>
 
 export const TelegramDialog: FC = () => {
   const { isShowingTelegram } = useDashboard();
+  const { i18n } = useTranslation();
+  const isEn = (i18n.language || "id").toLowerCase().startsWith("en");
+  const L = (idText: string, enText: string) => (isEn ? enText : idText);
   const toast = useToast();
   const [status, setStatus] = useState<TelegramStatus | null>(null);
   const [loading, setLoading] = useState(false);
@@ -306,7 +310,7 @@ export const TelegramDialog: FC = () => {
               color: status?.configured ? "#6FFBBE" : "#8E95A9",
             }}
           >
-            {status?.configured ? "Terkonfigurasi" : "Belum Diatur"}
+            {status?.configured ? L("Terkonfigurasi", "Configured") : L("Belum Diatur", "Not Configured")}
           </Box>
         </HStack>
 
@@ -328,7 +332,10 @@ export const TelegramDialog: FC = () => {
         ) : (
           <VStack align="stretch" spacing={4}>
             <Text fontSize="13px" color="#687086" _dark={{ color: "#9AA3B8" }}>
-              Buat bot di <b>@BotFather</b>, kirim <code>/start</code> ke bot tersebut, lalu masukkan Bot Token dan ID numerik Telegram kamu. Pengaturan langsung aktif setelah disimpan.
+              {L(
+                "Buat bot di @BotFather, kirim /start ke bot tersebut, lalu masukkan Bot Token dan ID numerik Telegram kamu. Pengaturan langsung aktif setelah disimpan.",
+                "Create a bot with @BotFather, send /start to the bot, then enter your Bot Token and numeric Telegram ID. Settings apply immediately after saving."
+              )}
             </Text>
 
             {/* 2-Column Layout */}
@@ -350,10 +357,13 @@ export const TelegramDialog: FC = () => {
                 >
                   <Box>
                     <Text fontSize="14px" fontWeight="700">
-                      Aktifkan Notifikasi Telegram
+                      {L("Aktifkan Notifikasi Telegram", "Enable Telegram Notifications")}
                     </Text>
                     <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }} mt={0.5}>
-                      Nyalakan atau matikan seluruh pengiriman notifikasi bot Telegram.
+                      {L(
+                        "Nyalakan atau matikan seluruh pengiriman notifikasi bot Telegram.",
+                        "Turn all Telegram bot notifications on or off."
+                      )}
                     </Text>
                   </Box>
                   <Switch
@@ -370,7 +380,7 @@ export const TelegramDialog: FC = () => {
                     <HStack spacing={2}>
                       <MaterialIcon name="key" size={18} />
                       <Text fontSize="14px" fontWeight="700">
-                        Kredensial Bot
+                        {L("Kredensial Bot", "Bot Credentials")}
                       </Text>
                     </HStack>
                     {status?.token_set && (
@@ -384,7 +394,7 @@ export const TelegramDialog: FC = () => {
                         color="#15803D"
                         _dark={{ bg: "#005236", color: "#6FFBBE" }}
                       >
-                        Token tersimpan
+                        {L("Token tersimpan", "Token saved")}
                       </Box>
                     )}
                   </HStack>
@@ -399,7 +409,7 @@ export const TelegramDialog: FC = () => {
                         type="password"
                         placeholder={
                           status?.token_set
-                            ? "Token tersimpan — kosongkan jika tidak ingin mengubah"
+                            ? L("Token tersimpan — kosongkan jika tidak ingin mengubah", "Token saved — leave blank to keep it")
                             : "123456789:ABCdefGHI..."
                         }
                         value={botToken}
@@ -418,12 +428,12 @@ export const TelegramDialog: FC = () => {
                         onChange={(event) => setAdminIds(event.target.value)}
                       />
                       <Text fontSize="11.5px" color="#687086" _dark={{ color: "#8E95A9" }} mt={1}>
-                        Pisahkan dengan koma jika lebih dari satu admin.
+                        {L("Pisahkan dengan koma jika lebih dari satu admin.", "Separate multiple admin IDs with commas.")}
                       </Text>
                     </FormControl>
 
                     <FormControl>
-                      <FormLabel {...labelProps}>Logger Channel ID (Opsional)</FormLabel>
+                      <FormLabel {...labelProps}>{L("Logger Channel ID (Opsional)", "Logger Channel ID (Optional)")}</FormLabel>
                       <Input
                         {...inputProps}
                         name="bvpn-telegram-logger-channel-id"
@@ -433,7 +443,7 @@ export const TelegramDialog: FC = () => {
                         onChange={(event) => setLoggerChannelId(event.target.value)}
                       />
                       <Text fontSize="11.5px" color="#687086" _dark={{ color: "#8E95A9" }} mt={1}>
-                        Kosongkan jika notifikasi cukup dikirim ke chat admin.
+                        {L("Kosongkan jika notifikasi cukup dikirim ke chat admin.", "Leave empty to send notifications only to admin chats.")}
                       </Text>
                     </FormControl>
                   </VStack>
@@ -445,39 +455,42 @@ export const TelegramDialog: FC = () => {
                 <HStack spacing={2} mb={1}>
                   <MaterialIcon name="notifications_active" size={18} />
                   <Text fontSize="14px" fontWeight="700">
-                    Jenis Notifikasi
+                    {L("Jenis Notifikasi", "Notification Types")}
                   </Text>
                 </HStack>
                 <Text fontSize="12.5px" color="#687086" _dark={{ color: "#8E95A9" }} mb={3.5}>
-                  Pilih laporan dan peringatan yang ingin dikirim otomatis ke Telegram.
+                  {L(
+                    "Pilih laporan dan peringatan yang ingin dikirim otomatis ke Telegram.",
+                    "Choose which alerts and reports are sent automatically to Telegram."
+                  )}
                 </Text>
 
                 <VStack align="stretch" spacing={2.5}>
                   {renderToggleRow(
                     "cloud_done",
-                    "Notifikasi Backup",
-                    "Beri tahu setelah backup harian otomatis selesai dibuat.",
+                    L("Notifikasi Backup", "Backup Notifications"),
+                    L("Beri tahu setelah backup harian otomatis selesai dibuat.", "Notify after the daily automatic backup completes."),
                     notifyBackup,
                     setNotifyBackup
                   )}
                   {renderToggleRow(
                     "folder_zip",
-                    "Kirim File ZIP Backup",
-                    "Lampirkan langsung file arsip ZIP backup ke pesan Telegram.",
+                    L("Kirim File ZIP Backup", "Send Backup ZIP File"),
+                    L("Lampirkan langsung file arsip ZIP backup ke pesan Telegram.", "Attach the backup ZIP archive directly to the Telegram message."),
                     sendBackupFile,
                     setSendBackupFile
                   )}
                   {renderToggleRow(
                     "monitor_heart",
-                    "Peringatan Layanan",
-                    "Notifikasi jika SSH, Xray, Nginx down/pulih atau disk > 85%.",
+                    L("Peringatan Layanan", "Service Alerts"),
+                    L("Notifikasi jika SSH, Xray, Nginx down/pulih atau disk > 85%.", "Alert when SSH, Xray, or Nginx goes down/recovers or disk > 85%."),
                     notifyService,
                     setNotifyService
                   )}
                   {renderToggleRow(
                     "group",
-                    "Peringatan User",
-                    "User akan kedaluwarsa dalam 3 hari atau kuota mencapai 90%.",
+                    L("Peringatan User", "User Alerts"),
+                    L("User akan kedaluwarsa dalam 3 hari atau kuota mencapai 90%.", "Users expiring within 3 days or reaching 90% data quota."),
                     notifyUsers,
                     setNotifyUsers
                   )}
@@ -508,7 +521,7 @@ export const TelegramDialog: FC = () => {
                   }
                   isLoading={busy === "test"}
                 >
-                  Kirim Pesan Tes
+                  {L("Kirim Pesan Tes", "Send Test Message")}
                 </Button>
                 <Button
                   {...secondaryBtnProps}
@@ -517,12 +530,12 @@ export const TelegramDialog: FC = () => {
                     run(
                       "backup",
                       () => fetch("/telegram/send-latest-backup", { method: "POST" }),
-                      "File backup terbaru berhasil dikirim"
+                      L("File backup terbaru berhasil dikirim", "Latest backup sent")
                     )
                   }
                   isLoading={busy === "backup"}
                 >
-                  Kirim Backup Terbaru
+                  {L("Kirim Backup Terbaru", "Send Latest Backup")}
                 </Button>
               </HStack>
 
@@ -540,7 +553,7 @@ export const TelegramDialog: FC = () => {
                 onClick={save}
                 isLoading={busy === "save"}
               >
-                Simpan Pengaturan
+                {L("Simpan Pengaturan", "Save Settings")}
               </Button>
             </Flex>
           </VStack>
