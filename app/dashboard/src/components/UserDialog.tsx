@@ -31,6 +31,7 @@ import {
   useToast,
   VStack,
 } from "@chakra-ui/react";
+import { ApexOptions } from "apexcharts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import classNames from "classnames";
 import { shadowsocksMethods, XTLSFlows } from "constants/Proxies";
@@ -47,6 +48,7 @@ import ReactApexChart from "react-apexcharts";
 import ReactDatePicker from "react-datepicker";
 import { Controller, FormProvider, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { fetch } from "service/http";
 import {
   ProxyKeys,
   ProxyType,
@@ -54,9 +56,43 @@ import {
   UserCreate,
   UserInbounds,
 } from "types/User";
+import { formatBytes } from "utils/formatByte";
 import { z } from "zod";
 import { MaterialIcon } from "./MaterialIcon";
-import { createUsageConfig, UsageFilter } from "./UsageFilter";
+import { UsageFilter } from "./UsageFilter";
+
+const safeFormatBytes = (val: number) => {
+  if (!Number.isFinite(val) || val < 1) return "0 B";
+  return String(formatBytes(val));
+};
+
+const formatBucketLabel = (ts: string, granularity: "hour" | "day") => {
+  const d = new Date(granularity === "day" ? `${ts}T00:00:00Z` : ts);
+  if (Number.isNaN(d.getTime())) return ts;
+  if (granularity === "hour") {
+    return d.toLocaleString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  }
+  return d.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+  });
+};
+
+const darkSelectSx = {
+  ".chakra-ui-dark &": {
+    colorScheme: "dark",
+  },
+  ".chakra-ui-dark & option": {
+    background: "#1B1F2A",
+    color: "#E4E7F5",
+  },
+};
 
 export type UserDialogProps = {};
 
@@ -688,22 +724,134 @@ export const UserDialog: FC<UserDialogProps> = () => {
       ],
     });
 
-  const usageTitle = t("userDialog.total");
-  const [usage, setUsage] = useState(createUsageConfig(colorMode, usageTitle));
+  const isDark = colorMode === "dark";
+  const [usageLoading, setUsageLoading] = useState(false);
+  const [userUsageRows, setUserUsageRows] = useState<
+    { node_name: string; used_traffic: number }[]
+  >([]);
+  const [userTimeseries, setUserTimeseries] = useState<{
+    granularity: "hour" | "day";
+    points: { timestamp: string; used_traffic: number }[];
+  }>({ granularity: "day", points: [] });
   const [usageFilter, setUsageFilter] = useState("1m");
 
   const fetchUsageWithFilter = (query: FilterUsageType) => {
     if (!editingUser) return;
-    fetchUserUsage(editingUser, query).then((data: any) => {
-      const labels: string[] = [];
-      const series: number[] = [];
-      for (const key in data?.usages) {
-        series.push(data.usages[key].used_traffic);
-        labels.push(data.usages[key].node_name);
-      }
-      setUsage(createUsageConfig(colorMode, usageTitle, series, labels));
-    });
+    setUsageLoading(true);
+    Promise.all([
+      fetchUserUsage(editingUser, query).catch(() => ({ usages: [] })),
+      fetch<{
+        granularity: "hour" | "day";
+        points: { timestamp: string; used_traffic: number }[];
+      }>(`/user/${encodeURIComponent(editingUser.username)}/usage/timeseries`, {
+        query,
+      }).catch(() => ({ granularity: "day" as const, points: [] })),
+    ])
+      .then(([data, ts]: [any, any]) => {
+        const list: { node_name: string; used_traffic: number }[] = [];
+        if (data?.usages) {
+          for (const key in data.usages) {
+            const entry = data.usages[key];
+            list.push({
+              node_name: entry.node_name || `Node ${key}`,
+              used_traffic: Number(entry.used_traffic || 0),
+            });
+          }
+        }
+        list.sort((a, b) => b.used_traffic - a.used_traffic);
+        setUserUsageRows(list);
+        setUserTimeseries(ts || { granularity: "day", points: [] });
+      })
+      .finally(() => {
+        setUsageLoading(false);
+      });
   };
+
+  const userChartCategories = useMemo(
+    () =>
+      userTimeseries.points.map((p) =>
+        formatBucketLabel(p.timestamp, userTimeseries.granularity)
+      ),
+    [userTimeseries]
+  );
+
+  const userChartSeries = useMemo(
+    () => [
+      {
+        name: "Traffic",
+        data: userTimeseries.points.map((p) => p.used_traffic),
+      },
+    ],
+    [userTimeseries]
+  );
+
+  const userChartOptions: ApexOptions = useMemo(
+    () => ({
+      chart: {
+        type: "area",
+        toolbar: { show: false },
+        zoom: { enabled: false },
+        background: "transparent",
+        fontFamily: "inherit",
+      },
+      theme: { mode: isDark ? "dark" : "light" },
+      colors: ["#5865F2"],
+      stroke: { curve: "straight", width: 2.5 },
+      fill: {
+        type: "gradient",
+        gradient: {
+          shadeIntensity: 1,
+          opacityFrom: isDark ? 0.32 : 0.24,
+          opacityTo: 0.02,
+          stops: [0, 95, 100],
+        },
+      },
+      dataLabels: { enabled: false },
+      markers: {
+        size: userTimeseries.points.length <= 15 ? 3.5 : 0,
+        strokeWidth: 2,
+        hover: { size: 5 },
+      },
+      grid: {
+        borderColor: isDark ? "#282D3D" : "#E2E6F0",
+        strokeDashArray: 4,
+        padding: { left: 6, right: 10 },
+      },
+      xaxis: {
+        type: "category",
+        categories: userChartCategories,
+        axisBorder: { show: false },
+        axisTicks: { show: false },
+        labels: {
+          style: {
+            colors: isDark ? "#8E95A9" : "#687086",
+            fontSize: "10.5px",
+          },
+          rotate: -25,
+          hideOverlappingLabels: true,
+        },
+      },
+      yaxis: {
+        min: 0,
+        forceNiceScale: true,
+        labels: {
+          style: {
+            colors: isDark ? "#8E95A9" : "#687086",
+            fontSize: "10.5px",
+          },
+          formatter: (val: number) => safeFormatBytes(val),
+        },
+      },
+      tooltip: {
+        theme: isDark ? "dark" : "light",
+        y: {
+          formatter: (val: number) => safeFormatBytes(val),
+        },
+      },
+      legend: { show: false },
+    }),
+    [isDark, userChartCategories, userTimeseries.points.length]
+  );
 
   // Initialize modal state whenever opened for Create or Edit
   useEffect(() => {
@@ -852,10 +1000,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
       data_limit: values.data_limit,
       proxies: mergeProxies(activeProxies, values.proxies),
       inbounds: buildInboundsForProxies(activeProxies, values.inbounds),
-      data_limit_reset_strategy:
-        values.data_limit && values.data_limit > 0
-          ? values.data_limit_reset_strategy
-          : "no_reset",
+      data_limit_reset_strategy: values.data_limit_reset_strategy || "no_reset",
       status:
         values.status === "active" ||
         values.status === "disabled" ||
@@ -1399,43 +1544,43 @@ export const UserDialog: FC<UserDialogProps> = () => {
                   </Flex>
                 </SimpleGrid>
 
-                {/* Conditional Periodic Usage Reset (shown when Data Limit > 0) */}
-                <Collapse
-                  in={Boolean(dataLimit && Number(dataLimit) > 0)}
-                  animateOpacity
-                >
-                  <Flex direction="column" gap={1.5}>
-                    <Text {...fieldLabelProps}>
-                      {t("userDialog.periodicUsageReset")}
-                    </Text>
-                    <Controller
-                      control={form.control}
-                      name="data_limit_reset_strategy"
-                      render={({ field }) => (
-                        <Select
-                          h="38px"
-                          fontSize="13px"
-                          borderRadius="8px"
-                          {...field}
-                          disabled={disabled}
-                          bg="#F8FAFC"
-                          borderColor="#D5DAE6"
-                          _dark={{
-                            bg: "#171B26",
-                            borderColor: "#32384A",
-                            color: "#DFE2F1",
-                          }}
-                        >
-                          {resetStrategy.map((s) => (
-                            <option key={s.value} value={s.value}>
-                              {t("userDialog.resetStrategy" + s.title)}
-                            </option>
-                          ))}
-                        </Select>
-                      )}
-                    />
-                  </Flex>
-                </Collapse>
+                {/* Periodic Usage Reset (always visible in Create & Edit) */}
+                <Flex direction="column" gap={1.5}>
+                  <Text {...fieldLabelProps}>
+                    {t("userDialog.periodicUsageReset")}
+                  </Text>
+                  <Controller
+                    control={form.control}
+                    name="data_limit_reset_strategy"
+                    render={({ field }) => (
+                      <Select
+                        h="38px"
+                        fontSize="13px"
+                        borderRadius="8px"
+                        icon={<MaterialIcon name="expand_more" size={18} />}
+                        iconColor="#687086"
+                        {...field}
+                        disabled={disabled}
+                        bg="#F8FAFC"
+                        borderColor="#D5DAE6"
+                        color="#141824"
+                        _dark={{
+                          bg: "#171B26",
+                          borderColor: "#32384A",
+                          color: "#DFE2F1",
+                          iconColor: "#9AA3B8",
+                        }}
+                        sx={darkSelectSx}
+                      >
+                        {resetStrategy.map((s) => (
+                          <option key={s.value} value={s.value}>
+                            {t("userDialog.resetStrategy" + s.title)}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  />
+                </Flex>
 
                 {/* 4A. Xray Protocols Tab Panel */}
                 {activeMode === "xray" && (
@@ -1868,6 +2013,17 @@ export const UserDialog: FC<UserDialogProps> = () => {
                                     h="34px"
                                     fontSize="12px"
                                     borderRadius="8px"
+                                    icon={<MaterialIcon name="expand_more" size={16} />}
+                                    iconColor="#687086"
+                                    bg="#F8FAFC"
+                                    borderColor="#D5DAE6"
+                                    _dark={{
+                                      bg: "#171B26",
+                                      borderColor: "#32384A",
+                                      color: "#DFE2F1",
+                                      iconColor: "#9AA3B8",
+                                    }}
+                                    sx={darkSelectSx}
                                     {...form.register("proxies.vless.flow")}
                                   >
                                     {XTLSFlows.map((entry) => (
@@ -1933,6 +2089,17 @@ export const UserDialog: FC<UserDialogProps> = () => {
                                     h="34px"
                                     fontSize="12px"
                                     borderRadius="8px"
+                                    icon={<MaterialIcon name="expand_more" size={16} />}
+                                    iconColor="#687086"
+                                    bg="#F8FAFC"
+                                    borderColor="#D5DAE6"
+                                    _dark={{
+                                      bg: "#171B26",
+                                      borderColor: "#32384A",
+                                      color: "#DFE2F1",
+                                      iconColor: "#9AA3B8",
+                                    }}
+                                    sx={darkSelectSx}
                                     {...form.register(
                                       "proxies.shadowsocks.method"
                                     )}
@@ -2174,14 +2341,121 @@ export const UserDialog: FC<UserDialogProps> = () => {
                   )}
                 </Flex>
 
-                {/* Usage Donut Chart (when toggled in Edit mode) */}
+                {/* Usage Trend Chart (when toggled in Edit mode) */}
                 {isEditing && usageVisible && (
                   <Box
-                    pt={3}
-                    borderTop="1px solid #D5DAE6"
-                    _dark={{ borderColor: "#32384A" }}
+                    p={4}
+                    borderRadius="12px"
+                    bg="#F7F8FC"
+                    border="1px solid #D5DAE6"
+                    _dark={{ bg: "#171B26", borderColor: "#32384A" }}
+                    minW={0}
+                    overflow="hidden"
                   >
-                    <VStack spacing={4}>
+                    <VStack align="stretch" spacing={3}>
+                      <Flex
+                        justify="space-between"
+                        align="center"
+                        gap={2}
+                        flexWrap="wrap"
+                      >
+                        <HStack spacing={2}>
+                          <MaterialIcon name="show_chart" size={18} />
+                          <Text fontSize="13.5px" fontWeight="700">
+                            Statistik Pemakaian
+                          </Text>
+                        </HStack>
+                        <Box
+                          px={2}
+                          py="2px"
+                          borderRadius="6px"
+                          fontSize="10.5px"
+                          fontWeight="600"
+                          bg="#EEF1F8"
+                          color="#687086"
+                          _dark={{ bg: "#232734", color: "#8E95A9" }}
+                        >
+                          {userTimeseries.granularity === "hour"
+                            ? "Per jam"
+                            : "Per hari"}
+                        </Box>
+                      </Flex>
+
+                      <SimpleGrid columns={{ base: 1, sm: 3 }} spacing={2.5}>
+                        <Box
+                          px={3}
+                          py={2.5}
+                          borderRadius="8px"
+                          bg="#FFFFFF"
+                          border="1px solid #E2E6F0"
+                          _dark={{ bg: "#12151E", borderColor: "#282D3D" }}
+                        >
+                          <Text
+                            fontSize="10.5px"
+                            fontWeight="700"
+                            textTransform="uppercase"
+                            color="#687086"
+                            _dark={{ color: "#8E95A9" }}
+                          >
+                            Total Terpakai
+                          </Text>
+                          <Text fontSize="14px" fontWeight="700" mt={0.5}>
+                            {safeFormatBytes(editingUser?.used_traffic || 0)}
+                          </Text>
+                        </Box>
+
+                        <Box
+                          px={3}
+                          py={2.5}
+                          borderRadius="8px"
+                          bg="#FFFFFF"
+                          border="1px solid #E2E6F0"
+                          _dark={{ bg: "#12151E", borderColor: "#282D3D" }}
+                        >
+                          <Text
+                            fontSize="10.5px"
+                            fontWeight="700"
+                            textTransform="uppercase"
+                            color="#687086"
+                            _dark={{ color: "#8E95A9" }}
+                          >
+                            Batas Kuota
+                          </Text>
+                          <Text fontSize="14px" fontWeight="700" mt={0.5}>
+                            {editingUser?.data_limit
+                              ? safeFormatBytes(editingUser.data_limit)
+                              : "Unlimited"}
+                          </Text>
+                        </Box>
+
+                        <Box
+                          px={3}
+                          py={2.5}
+                          borderRadius="8px"
+                          bg="#FFFFFF"
+                          border="1px solid #E2E6F0"
+                          _dark={{ bg: "#12151E", borderColor: "#282D3D" }}
+                        >
+                          <Text
+                            fontSize="10.5px"
+                            fontWeight="700"
+                            textTransform="uppercase"
+                            color="#687086"
+                            _dark={{ color: "#8E95A9" }}
+                          >
+                            Periode Dipilih
+                          </Text>
+                          <Text fontSize="14px" fontWeight="700" mt={0.5}>
+                            {safeFormatBytes(
+                              userUsageRows.reduce(
+                                (sum, r) => sum + r.used_traffic,
+                                0
+                              )
+                            )}
+                          </Text>
+                        </Box>
+                      </SimpleGrid>
+
                       <UsageFilter
                         defaultValue={usageFilter}
                         onChange={(filter, query) => {
@@ -2189,13 +2463,73 @@ export const UserDialog: FC<UserDialogProps> = () => {
                           fetchUsageWithFilter(query);
                         }}
                       />
-                      <Box w={{ base: "100%", sm: "75%" }}>
-                        <ReactApexChart
-                          options={usage.options}
-                          series={usage.series}
-                          type="donut"
-                        />
+
+                      <Box
+                        p={2}
+                        borderRadius="10px"
+                        bg="#FFFFFF"
+                        border="1px solid #E2E6F0"
+                        _dark={{ bg: "#12151E", borderColor: "#282D3D" }}
+                        minW={0}
+                        overflow="hidden"
+                      >
+                        {usageLoading && userTimeseries.points.length === 0 ? (
+                          <Flex justify="center" align="center" h="210px">
+                            <Spinner size="sm" />
+                          </Flex>
+                        ) : userTimeseries.points.length === 0 ? (
+                          <Flex
+                            direction="column"
+                            justify="center"
+                            align="center"
+                            h="180px"
+                            gap={1.5}
+                            color="#687086"
+                            _dark={{ color: "#8E95A9" }}
+                          >
+                            <MaterialIcon name="show_chart" size={28} />
+                            <Text fontSize="12.5px" fontWeight="600">
+                              Belum ada riwayat traffic pada periode ini.
+                            </Text>
+                          </Flex>
+                        ) : (
+                          <ReactApexChart
+                            key={`user-chart-${editingUser?.username}-${userTimeseries.granularity}-${userTimeseries.points.length}-${isDark ? "d" : "l"}`}
+                            options={userChartOptions}
+                            series={userChartSeries}
+                            type="area"
+                            width="100%"
+                            height={220}
+                          />
+                        )}
                       </Box>
+
+                      {userUsageRows.length > 0 && (
+                        <HStack spacing={2} flexWrap="wrap">
+                          {userUsageRows.map((row) => (
+                            <HStack
+                              key={row.node_name}
+                              spacing={1.5}
+                              px={2.5}
+                              py={1}
+                              borderRadius="6px"
+                              fontSize="11.5px"
+                              bg="#FFFFFF"
+                              border="1px solid #E2E6F0"
+                              _dark={{ bg: "#12151E", borderColor: "#282D3D" }}
+                            >
+                              <Text fontWeight="700">{row.node_name}</Text>
+                              <Text
+                                fontFamily="mono"
+                                color="#4338CA"
+                                _dark={{ color: "#AEB4F4" }}
+                              >
+                                {safeFormatBytes(row.used_traffic)}
+                              </Text>
+                            </HStack>
+                          ))}
+                        </HStack>
+                      )}
                     </VStack>
                   </Box>
                 )}
@@ -2277,7 +2611,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
                         _hover: { bg: "#262A35", color: "#DFE2F1" },
                       }}
                     >
-                      <MaterialIcon name="pie_chart" size={18} />
+                      <MaterialIcon name="show_chart" size={18} />
                     </Box>
                   </Tooltip>
 

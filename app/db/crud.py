@@ -1396,6 +1396,38 @@ def get_nodes_usage_timeseries(db: Session, start: datetime, end: datetime) -> d
     return {"granularity": granularity, "points": points}
 
 
+def get_user_usage_timeseries(
+    db: Session, dbuser: User, start: datetime, end: datetime
+) -> dict:
+    """Return time-bucketed traffic usage for a single user."""
+    cond = and_(
+        NodeUserUsage.user_id == dbuser.id,
+        NodeUserUsage.created_at >= start,
+        NodeUserUsage.created_at <= end,
+    )
+    rows = (
+        db.query(NodeUserUsage)
+        .filter(cond)
+        .order_by(NodeUserUsage.created_at.asc())
+        .all()
+    )
+    span_hours = max(0.0, (end - start).total_seconds() / 3600.0)
+    granularity = "hour" if span_hours <= 72 else "day"
+    buckets = {}
+    for row in rows:
+        if not row.created_at:
+            continue
+        if granularity == "hour":
+            key = row.created_at.strftime("%Y-%m-%dT%H:00:00Z")
+        else:
+            key = row.created_at.strftime("%Y-%m-%d")
+        bucket = buckets.setdefault(key, {"timestamp": key, "used_traffic": 0})
+        bucket["used_traffic"] += int(row.used_traffic or 0)
+
+    points = [buckets[k] for k in sorted(buckets.keys())]
+    return {"granularity": granularity, "points": points}
+
+
 def reset_nodes_usage(db: Session) -> None:
     """Reset recorded node traffic history and system bandwidth totals (leaves per-user quotas intact)."""
     db.query(NodeUsage).delete(synchronize_session=False)

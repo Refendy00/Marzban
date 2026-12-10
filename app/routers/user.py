@@ -282,6 +282,18 @@ def get_user_usage(
     return {"usages": usages, "username": dbuser.username}
 
 
+@router.get("/user/{username}/usage/timeseries", responses={403: responses._403, 404: responses._404})
+def get_user_usage_timeseries(
+    dbuser: UserResponse = Depends(get_validated_user),
+    start: str = "",
+    end: str = "",
+    db: Session = Depends(get_db),
+):
+    """Get time-bucketed usage statistics for a single user."""
+    start, end = validate_dates(start, end)
+    return crud.get_user_usage_timeseries(db, dbuser, start, end)
+
+
 @router.post("/user/{username}/active-next", response_model=UserResponse, responses={403: responses._403, 404: responses._404})
 def active_next_plan(
     bg: BackgroundTasks,
