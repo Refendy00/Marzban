@@ -83,6 +83,11 @@ const refreshBtnProps = {
   },
 };
 
+const safeFormatBytes = (val: number) => {
+  if (!Number.isFinite(val) || val < 1) return "0 B";
+  return String(formatBytes(val));
+};
+
 const formatBucketLabel = (ts: string, granularity: "hour" | "day") => {
   const d = new Date(granularity === "day" ? `${ts}T00:00:00Z` : ts);
   if (Number.isNaN(d.getTime())) return ts;
@@ -239,14 +244,14 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
       },
       colors: ["#5865F2", "#10B981"],
       stroke: {
-        curve: "smooth",
+        curve: "straight",
         width: 2.5,
       },
       fill: {
         type: "gradient",
         gradient: {
           shadeIntensity: 1,
-          opacityFrom: isDark ? 0.35 : 0.28,
+          opacityFrom: isDark ? 0.32 : 0.24,
           opacityTo: 0.02,
           stops: [0, 95, 100],
         },
@@ -255,7 +260,7 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
         enabled: false,
       },
       markers: {
-        size: timeseries.points.length <= 12 ? 4 : 0,
+        size: timeseries.points.length <= 15 ? 4 : 0,
         strokeWidth: 2,
         hover: { size: 6 },
       },
@@ -265,6 +270,7 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
         padding: { left: 8, right: 12 },
       },
       xaxis: {
+        type: "category",
         categories: chartCategories,
         axisBorder: { show: false },
         axisTicks: { show: false },
@@ -278,18 +284,20 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
         },
       },
       yaxis: {
+        min: 0,
+        forceNiceScale: true,
         labels: {
           style: {
             colors: isDark ? "#8E95A9" : "#687086",
             fontSize: "11px",
           },
-          formatter: (val: number) => String(formatBytes(Math.max(0, val))),
+          formatter: (val: number) => safeFormatBytes(val),
         },
       },
       tooltip: {
         theme: isDark ? "dark" : "light",
         y: {
-          formatter: (val: number) => String(formatBytes(Math.max(0, val))),
+          formatter: (val: number) => safeFormatBytes(val),
         },
       },
       legend: {
@@ -513,7 +521,7 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
             alignItems="start"
           >
             {/* Left: Area Trend Chart */}
-            <Box {...cardProps} p={5}>
+            <Box {...cardProps} p={5} minW={0} overflow="hidden">
               <Flex justify="space-between" align="center" mb={2} gap={2} flexWrap="wrap">
                 <HStack spacing={2}>
                   <MaterialIcon name="show_chart" size={18} />
@@ -555,13 +563,15 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
                   </Text>
                 </Flex>
               ) : (
-                <Box w="full" pt={1}>
+                <Box w="full" minW={0} pt={1}>
                   <Suspense fallback={<CircularProgress isIndeterminate />}>
                     <ReactApexChart
+                      key={`usage-chart-${timeseries.granularity}-${timeseries.points.length}-${isDark ? "d" : "l"}`}
                       options={chartOptions}
                       series={chartSeries}
                       type="area"
-                      height="320px"
+                      width="100%"
+                      height={320}
                     />
                   </Suspense>
                 </Box>
@@ -569,7 +579,7 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
             </Box>
 
             {/* Right: Node Breakdown */}
-            <Box {...cardProps} p={5}>
+            <Box {...cardProps} p={5} minW={0}>
               <Flex justify="space-between" align="center" mb={3.5}>
                 <HStack spacing={2}>
                   <MaterialIcon name="dns" size={18} />
