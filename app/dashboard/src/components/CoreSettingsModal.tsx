@@ -251,6 +251,39 @@ const logTagColor = (line: string) => {
   return "#9AA3B8";
 };
 
+const parseLogTimestamp = (line: string): number | null => {
+  // 1. ISO 8601 with timezone (e.g. 2026-12-10T12:26:10.300288+00:00 or ...Z)
+  const isoMatch = line.match(
+    /\b(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))\b/
+  );
+  if (isoMatch) {
+    const ms = Date.parse(isoMatch[1]);
+    if (!Number.isNaN(ms)) return ms;
+  }
+
+  // 2. Nginx access.log format: [10/Dec/2026:19:26:06 +0700]
+  const nginxMatch = line.match(
+    /\[(\d{2})\/([A-Za-z]{3})\/(\d{4}):(\d{2}:\d{2}:\d{2})\s+([+-]\d{4})\]/
+  );
+  if (nginxMatch) {
+    const [, day, mon, year, time, tz] = nginxMatch;
+    const ms = Date.parse(`${day} ${mon} ${year} ${time} ${tz}`);
+    if (!Number.isNaN(ms)) return ms;
+  }
+
+  // 3. Slash or space datetime: 2026/12/10 19:26:01 or 2026-12-10 19:26:01
+  const slashMatch = line.match(
+    /\b(\d{4})[/-](\d{2})[/-](\d{2})\s+(\d{2}:\d{2}:\d{2}(?:\.\d+)?)\b/
+  );
+  if (slashMatch) {
+    const [, y, m, d, time] = slashMatch;
+    const ms = Date.parse(`${y}-${m}-${d}T${time}`);
+    if (!Number.isNaN(ms)) return ms;
+  }
+
+  return null;
+};
+
 export const CoreSettingsModal: FC = () => {
   const toast = useToast();
   const { isEditingCore } = useDashboard();
@@ -382,19 +415,39 @@ export const CoreSettingsModal: FC = () => {
     const sources: Exclude<LogSource, "all">[] =
       logSource === "all" ? ["xray", "ssh", "panel", "nginx"] : [logSource];
     const query = logSearch.trim().toLowerCase();
-    return sources.flatMap((source) => {
+    const entries: { text: string; ts: number; order: number }[] = [];
+    let order = 0;
+
+    for (const source of sources) {
       const marker = clearedMarkers[source];
       const markerIndex = marker ? logs[source].lines.lastIndexOf(marker) : -1;
       const lines =
         markerIndex >= 0
           ? logs[source].lines.slice(markerIndex + 1)
           : logs[source].lines;
-      const labelled = lines.map((line) => `[${source}] ${line}`);
-      if (logs[source].error) labelled.push(`[${source}] ${logs[source].error}`);
-      return query
-        ? labelled.filter((line) => line.toLowerCase().includes(query))
-        : labelled;
-    });
+
+      let lastTs = 0;
+      for (const raw of lines) {
+        const parsed = parseLogTimestamp(raw);
+        if (parsed !== null) lastTs = parsed;
+        const text = `[${source}] ${raw}`;
+        if (!query || text.toLowerCase().includes(query)) {
+          entries.push({ text, ts: lastTs, order: order++ });
+        }
+      }
+      if (logs[source].error) {
+        const text = `[${source}] ${logs[source].error}`;
+        if (!query || text.toLowerCase().includes(query)) {
+          entries.push({ text, ts: Date.now(), order: order++ });
+        }
+      }
+    }
+
+    if (logSource === "all") {
+      entries.sort((a, b) => (a.ts !== b.ts ? a.ts - b.ts : a.order - b.order));
+    }
+
+    return entries.map((e) => e.text);
   }, [logs, logSource, logSearch, clearedMarkers]);
 
   useEffect(() => {
