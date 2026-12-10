@@ -48,19 +48,20 @@ export const Sidebar: FC<SidebarProps> = ({
     onResetAllUsage,
   } = useDashboard();
 
-  const [openGroups, setOpenGroups] = useState<Record<GroupKey, boolean>>({
-    servers: true,
-    network: true,
-    system: false,
-  });
+  const [openGroup, setOpenGroup] = useState<GroupKey | null>(null);
+  const openGroups: Record<GroupKey, boolean> = {
+    servers: openGroup === "servers",
+    network: openGroup === "network",
+    system: openGroup === "system",
+  };
 
   const toggleGroup = (key: GroupKey) => {
     if (collapsed) {
       onToggleCollapse();
-      setOpenGroups((prev) => ({ ...prev, [key]: true }));
+      setOpenGroup(key);
       return;
     }
-    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+    setOpenGroup((prev) => (prev === key ? null : key));
   };
 
   const runAction = (fn: () => void) => {
@@ -142,7 +143,24 @@ export const Sidebar: FC<SidebarProps> = ({
           _dark={{ borderColor: "#262C3D" }}
           flexShrink={0}
         >
-          <Flex align="center" gap={2.5} minW={0}>
+          <Flex
+            as="button"
+            type="button"
+            align="center"
+            gap={2.5}
+            minW={0}
+            textAlign="left"
+            cursor="pointer"
+            borderRadius="8px"
+            transition="opacity 120ms ease"
+            _hover={{ opacity: 0.85 }}
+            onClick={() => {
+              onCloseMobile();
+              setOpenGroup(null);
+              openOnlyPage("users");
+              window.location.href = "/dashboard/";
+            }}
+          >
             <Flex
               w="34px"
               h="34px"
@@ -314,7 +332,12 @@ export const Sidebar: FC<SidebarProps> = ({
                     }
                   : undefined
               }
-              onClick={() => runAction(() => openOnlyPage("users"))}
+              onClick={() =>
+                runAction(() => {
+                  setOpenGroup(null);
+                  openOnlyPage("users");
+                })
+              }
             >
               <Box
                 display="inline-flex"
@@ -688,7 +711,24 @@ export const Sidebar: FC<SidebarProps> = ({
               justify="space-between"
               gap={2}
             >
-              <Flex align="center" gap={2.5} minW={0}>
+              <Flex
+            as="button"
+            type="button"
+            align="center"
+            gap={2.5}
+            minW={0}
+            textAlign="left"
+            cursor="pointer"
+            borderRadius="8px"
+            transition="opacity 120ms ease"
+            _hover={{ opacity: 0.85 }}
+            onClick={() => {
+              onCloseMobile();
+              setOpenGroup(null);
+              openOnlyPage("users");
+              window.location.href = "/dashboard/";
+            }}
+          >
                 <Flex
                   w="32px"
                   h="32px"
