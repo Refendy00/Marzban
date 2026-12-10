@@ -6,6 +6,7 @@ import { DomainDialog } from "components/DomainDialog";
 import { Filters } from "components/Filters";
 import { Footer } from "components/Footer";
 import { Header } from "components/Header";
+import { MonitorDialog } from "components/MonitorDialog";
 import { NodesDialog } from "components/NodesModal";
 import { NodesUsage } from "components/NodesUsage";
 import { QRCodeDialog } from "components/QRCodeDialog";
@@ -36,6 +37,7 @@ export const Dashboard: FC = () => {
   const {
     isShowingSSHServer,
     isShowingXrayServer,
+    isShowingMonitor,
     isShowingDomain,
     isEditingNodes,
     isShowingNodesUsage,
@@ -47,6 +49,7 @@ export const Dashboard: FC = () => {
   const isUsersView =
     !isShowingSSHServer &&
     !isShowingXrayServer &&
+    !isShowingMonitor &&
     !isShowingDomain &&
     !isEditingNodes &&
     !isShowingNodesUsage &&
@@ -106,6 +109,7 @@ export const Dashboard: FC = () => {
           )}
           <SSHServerDialog />
           <XrayServerDialog />
+          <MonitorDialog />
           <DomainDialog />
           <NodesDialog />
           <NodesUsage />

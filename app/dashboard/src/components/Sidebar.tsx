@@ -39,6 +39,7 @@ export const Sidebar: FC<SidebarProps> = ({
   const {
     isShowingSSHServer,
     isShowingXrayServer,
+    isShowingMonitor,
     isShowingDomain,
     isEditingNodes,
     isShowingNodesUsage,
@@ -73,6 +74,7 @@ export const Sidebar: FC<SidebarProps> = ({
   const isUsersActive =
     !isShowingSSHServer &&
     !isShowingXrayServer &&
+    !isShowingMonitor &&
     !isShowingDomain &&
     !isEditingNodes &&
     !isShowingNodesUsage &&
@@ -417,6 +419,16 @@ export const Sidebar: FC<SidebarProps> = ({
                       </Flex>
                       <Box w="7px" h="7px" borderRadius="full" bg="#4EDEA3" />
                     </Box>
+                    <Box
+                      {...subItemBase}
+                      bg={isShowingMonitor ? "rgba(88, 101, 242, 0.16)" : undefined}
+                      onClick={() => runAction(() => openOnlyPage("monitor"))}
+                    >
+                      <Flex align="center" gap={2.5}>
+                        <MaterialIcon name="monitoring" size={17} />
+                        <span>Monitor</span>
+                      </Flex>
+                    </Box>
                   </VStack>
                 )}
               </Box>
@@ -607,6 +619,14 @@ export const Sidebar: FC<SidebarProps> = ({
                   onClick={() => runAction(() => openOnlyPage("xray"))}
                 >
                   <MaterialIcon name="hub" size={19} />
+                </Box>
+              </Tooltip>
+              <Tooltip label="Monitor" placement="right">
+                <Box
+                  {...railBtnProps}
+                  onClick={() => runAction(() => openOnlyPage("monitor"))}
+                >
+                  <MaterialIcon name="monitoring" size={19} />
                 </Box>
               </Tooltip>
               <Tooltip label={t("header.domain", { defaultValue: "Domain & SSL" })} placement="right">

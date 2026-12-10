@@ -49,6 +49,7 @@ type DashboardStateType = {
   isShowingNodesUsage: boolean;
   isShowingSSHServer: boolean;
   isShowingXrayServer: boolean;
+  isShowingMonitor: boolean;
   isShowingDomain: boolean;
   isShowingBackup: boolean;
   isShowingTelegram: boolean;
@@ -74,13 +75,14 @@ type DashboardStateType = {
   onShowingNodesUsage: (isShowingNodesUsage: boolean) => void;
   onShowingSSHServer: (isShowingSSHServer: boolean) => void;
   onShowingXrayServer: (isShowingXrayServer: boolean) => void;
+  onShowingMonitor: (isShowingMonitor: boolean) => void;
   onShowingDomain: (isShowingDomain: boolean) => void;
   onShowingBackup: (isShowingBackup: boolean) => void;
   onShowingTelegram: (isShowingTelegram: boolean) => void;
   resetDataUsage: (user: User) => Promise<void>;
   revokeSubscription: (user: User) => Promise<void>;
   quickRenewUser: (user: User, days: number) => Promise<void>;
-  openOnlyPage: (page: "users" | "ssh" | "xray" | "domain" | "nodes" | "nodes-usage" | "core" | "backup" | "telegram") => void;
+  openOnlyPage: (page: "users" | "ssh" | "xray" | "monitor" | "domain" | "nodes" | "nodes-usage" | "core" | "backup" | "telegram") => void;
 };
 
 const fetchUsers = (query: FilterType): Promise<User[]> => {
@@ -130,6 +132,7 @@ export const useDashboard = create(
     isShowingNodesUsage: false,
     isShowingSSHServer: false,
     isShowingXrayServer: false,
+    isShowingMonitor: false,
     isShowingDomain: false,
     isShowingBackup: false,
     isShowingTelegram: false,
@@ -216,6 +219,9 @@ export const useDashboard = create(
     onShowingXrayServer: (isShowingXrayServer: boolean) => {
       set({ isShowingXrayServer });
     },
+    onShowingMonitor: (isShowingMonitor: boolean) => {
+      set({ isShowingMonitor });
+    },
     onShowingDomain: (isShowingDomain: boolean) => {
       set({ isShowingDomain });
     },
@@ -229,6 +235,7 @@ export const useDashboard = create(
       set({
         isShowingSSHServer: page === "ssh",
         isShowingXrayServer: page === "xray",
+        isShowingMonitor: page === "monitor",
         isShowingDomain: page === "domain",
         isEditingNodes: page === "nodes",
         isShowingNodesUsage: page === "nodes-usage",
