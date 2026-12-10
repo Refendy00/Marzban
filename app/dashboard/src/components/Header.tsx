@@ -104,7 +104,7 @@ export const Header: FC<HeaderProps> = ({ onOpenMobileMenu }) => {
     if (isEditingCore) return { section: isEn ? "System" : "Sistem", title: t("core.title") };
     if (isShowingBackup) return { section: isEn ? "System" : "Sistem", title: t("header.backup", { defaultValue: "Backup" }) };
     if (isShowingTelegram) return { section: isEn ? "System" : "Sistem", title: t("header.telegram", { defaultValue: "Telegram" }) };
-    return { section: isEn ? "Main Menu" : "Menu Utama", title: t("users") };
+    return { section: isEn ? "Main Menu" : "Menu Utama", title: "Dashboard" };
   })();
 
   return (

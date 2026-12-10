@@ -282,9 +282,9 @@ export const Sidebar: FC<SidebarProps> = ({
             </Text>
           )}
 
-          {/* Primary: Users */}
+          {/* Primary: Dashboard */}
           <Tooltip
-            label={t("users")}
+            label="Dashboard"
             placement="right"
             isDisabled={!isRail}
           >
@@ -345,9 +345,9 @@ export const Sidebar: FC<SidebarProps> = ({
                 color={isUsersActive ? "#5865F2" : "inherit"}
                 _dark={{ color: isUsersActive ? "#BEC2FF" : "inherit" }}
               >
-                <MaterialIcon name="group" size={19} />
+                <MaterialIcon name="dashboard" size={19} />
               </Box>
-              {!isRail && <Text isTruncated>{t("users")}</Text>}
+              {!isRail && <Text isTruncated>Dashboard</Text>}
             </Box>
           </Tooltip>
 
