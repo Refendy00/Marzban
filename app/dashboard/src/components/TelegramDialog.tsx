@@ -271,8 +271,8 @@ export const TelegramDialog: FC = () => {
     <PagePanel isOpen={isShowingTelegram}>
       {/* Header */}
       <Flex
-        px={6}
-        py={4}
+        px={{ base: 3.5, md: 6 }}
+        py={{ base: 3.5, md: 4 }}
         align="center"
         justify="space-between"
         gap={3}
@@ -324,7 +324,7 @@ export const TelegramDialog: FC = () => {
         </Button>
       </Flex>
 
-      <PagePanelBody px={6} py={5}>
+      <PagePanelBody px={{ base: 3.5, md: 6 }} py={{ base: 4, md: 5 }}>
         {loading && !status ? (
           <Flex justify="center" py={12}>
             <Spinner />
@@ -501,16 +501,17 @@ export const TelegramDialog: FC = () => {
             {/* Bottom Action Bar */}
             <Flex
               {...cardProps}
-              px={5}
+              px={{ base: 3.5, md: 5 }}
               py={3.5}
               justify="space-between"
               align={{ base: "stretch", md: "center" }}
               direction={{ base: "column", md: "row" }}
               gap={3}
             >
-              <HStack spacing={2.5} flexWrap="wrap">
+              <Flex gap={2} flexWrap="wrap">
                 <Button
                   {...secondaryBtnProps}
+                  flex={{ base: "1", sm: "initial" }}
                   leftIcon={<MaterialIcon name="mark_chat_read" size={16} />}
                   onClick={() =>
                     run(
@@ -525,6 +526,7 @@ export const TelegramDialog: FC = () => {
                 </Button>
                 <Button
                   {...secondaryBtnProps}
+                  flex={{ base: "1", sm: "initial" }}
                   leftIcon={<MaterialIcon name="backup" size={16} />}
                   onClick={() =>
                     run(
@@ -537,7 +539,7 @@ export const TelegramDialog: FC = () => {
                 >
                   {L("Kirim Backup Terbaru", "Send Latest Backup")}
                 </Button>
-              </HStack>
+              </Flex>
 
               <Button
                 h="36px"

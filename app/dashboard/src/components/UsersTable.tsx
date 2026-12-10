@@ -56,7 +56,7 @@ const UsageCompactText: FC<{ used: number; total: number | null }> = ({
   const isUnlimited = total === 0 || total === null;
   return (
     <Text
-      fontSize="12px"
+      fontSize={{ base: "11.5px", sm: "12px" }}
       lineHeight="16px"
       fontWeight="500"
       color="#4A5065"
@@ -386,7 +386,9 @@ export const UsersTable: FC<UsersTableProps> = () => {
             <Box as="tr">
               <Box
                 {...thBaseProps}
-                px={3.5}
+                pl={{ base: 2.5, sm: 3.5 }}
+                pr={{ base: 1, sm: 2 }}
+                fontSize={{ base: "10px", sm: "11px" }}
                 cursor="pointer"
                 onClick={() => handleSort("username")}
               >
@@ -396,17 +398,28 @@ export const UsersTable: FC<UsersTableProps> = () => {
                 </HStack>
               </Box>
 
-              <Box {...thBaseProps} px={2} textAlign="center">
+              <Box
+                {...thBaseProps}
+                px={{ base: 1, sm: 2 }}
+                fontSize={{ base: "10px", sm: "11px" }}
+                textAlign="center"
+              >
                 <span>{t("mode", { defaultValue: "Mode" })}</span>
               </Box>
 
-              <Box {...thBaseProps} px={2} textAlign="center">
+              <Box
+                {...thBaseProps}
+                px={{ base: 1, sm: 2 }}
+                fontSize={{ base: "10px", sm: "11px" }}
+                textAlign="center"
+              >
                 {StatusFilterMenu}
               </Box>
 
               <Box
                 {...thBaseProps}
-                px={2}
+                px={{ base: 1, sm: 2 }}
+                fontSize={{ base: "10px", sm: "11px" }}
                 textAlign="right"
                 cursor="pointer"
                 onClick={() => handleSort("used_traffic")}
@@ -417,7 +430,12 @@ export const UsersTable: FC<UsersTableProps> = () => {
                 </HStack>
               </Box>
 
-              <Box {...thBaseProps} w="32px" px={2} />
+              <Box
+                {...thBaseProps}
+                w={{ base: "22px", sm: "32px" }}
+                pl={0.5}
+                pr={{ base: 1.5, sm: 2 }}
+              />
             </Box>
           </Box>
 
@@ -444,15 +462,16 @@ export const UsersTable: FC<UsersTableProps> = () => {
                   >
                     <Box
                       as="td"
-                      px={3.5}
-                      py={3.5}
-                      maxW={{ base: "110px", sm: "180px" }}
+                      pl={{ base: 2.5, sm: 3.5 }}
+                      pr={{ base: 1, sm: 2 }}
+                      py={{ base: 3, sm: 3.5 }}
+                      maxW={{ base: "96px", sm: "180px" }}
                     >
-                      <HStack spacing={2.5}>
+                      <HStack spacing={{ base: 1.5, sm: 2.5 }}>
                         <OnlineBadge lastOnline={user.online_at} />
                         <Text
                           as="span"
-                          fontSize="14px"
+                          fontSize={{ base: "13px", sm: "14px" }}
                           fontWeight="500"
                           color="#141824"
                           _dark={{ color: "#DFE2F1" }}
@@ -463,11 +482,23 @@ export const UsersTable: FC<UsersTableProps> = () => {
                       </HStack>
                     </Box>
 
-                    <Box as="td" px={2} py={3.5} whiteSpace="nowrap" textAlign="center">
+                    <Box
+                      as="td"
+                      px={{ base: 1, sm: 2 }}
+                      py={{ base: 3, sm: 3.5 }}
+                      whiteSpace="nowrap"
+                      textAlign="center"
+                    >
                       <ModeBadges user={user} compact />
                     </Box>
 
-                    <Box as="td" px={2} py={3.5} whiteSpace="nowrap" textAlign="center">
+                    <Box
+                      as="td"
+                      px={{ base: 1, sm: 2 }}
+                      py={{ base: 3, sm: 3.5 }}
+                      whiteSpace="nowrap"
+                      textAlign="center"
+                    >
                       <StatusBadge
                         compact
                         showDetail={false}
@@ -476,7 +507,13 @@ export const UsersTable: FC<UsersTableProps> = () => {
                       />
                     </Box>
 
-                    <Box as="td" px={2} py={3.5} whiteSpace="nowrap" textAlign="right">
+                    <Box
+                      as="td"
+                      px={{ base: 1, sm: 2 }}
+                      py={{ base: 3, sm: 3.5 }}
+                      whiteSpace="nowrap"
+                      textAlign="right"
+                    >
                       <UsageCompactText
                         used={user.used_traffic}
                         total={user.data_limit}
@@ -485,8 +522,9 @@ export const UsersTable: FC<UsersTableProps> = () => {
 
                     <Box
                       as="td"
-                      px={2}
-                      py={3.5}
+                      pl={0.5}
+                      pr={{ base: 1.5, sm: 2 }}
+                      py={{ base: 3, sm: 3.5 }}
                       textAlign="right"
                       color="#6E748A"
                       _dark={{ color: "#8F8FA0" }}

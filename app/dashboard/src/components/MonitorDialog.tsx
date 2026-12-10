@@ -385,8 +385,8 @@ export const MonitorDialog: FC = () => {
     <PagePanel isOpen={isShowingMonitor}>
       {/* Header */}
       <Flex
-        px={6}
-        py={4}
+        px={{ base: 3.5, md: 6 }}
+        py={{ base: 3.5, md: 4 }}
         align="center"
         justify="space-between"
         gap={3}
@@ -455,7 +455,7 @@ export const MonitorDialog: FC = () => {
         </HStack>
       </Flex>
 
-      <PagePanelBody px={6} py={5}>
+      <PagePanelBody px={{ base: 3.5, md: 6 }} py={{ base: 4, md: 5 }}>
         {loading && !data ? (
           <Flex justify="center" py={14}>
             <Spinner />
@@ -1231,7 +1231,7 @@ export const MonitorDialog: FC = () => {
                   {L("Port & Jalur Aktif", "Active Ports & Endpoints")}
                 </Text>
 
-                <HStack spacing={2} flexWrap="wrap">
+                <Flex gap={2} flexWrap="wrap">
                   {[
                     { label: "HTTPS :443", ok: nginxOnline },
                     { label: "HTTP :80", ok: nginxOnline },
@@ -1278,7 +1278,7 @@ export const MonitorDialog: FC = () => {
                       <Text as="span">{pill.label}</Text>
                     </HStack>
                   ))}
-                </HStack>
+                </Flex>
               </Flex>
             </VStack>
           </VStack>

@@ -320,8 +320,8 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
     <PagePanel isOpen={isShowingNodesUsage}>
       {/* Header */}
       <Flex
-        px={6}
-        py={4}
+        px={{ base: 3.5, md: 6 }}
+        py={{ base: 3.5, md: 4 }}
         align="center"
         justify="space-between"
         gap={3}
@@ -396,7 +396,7 @@ export const NodesUsage: FC<NodesUsageProps> = () => {
         </HStack>
       </Flex>
 
-      <PagePanelBody px={6} py={5}>
+      <PagePanelBody px={{ base: 3.5, md: 6 }} py={{ base: 4, md: 5 }}>
         <VStack align="stretch" spacing={4}>
           {/* 3 Compact Stat Cards */}
           <SimpleGrid columns={{ base: 1, md: 3 }} spacing={3}>

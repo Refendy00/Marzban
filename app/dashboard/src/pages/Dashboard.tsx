@@ -96,9 +96,9 @@ export const Dashboard: FC = () => {
           flex="1"
           direction="column"
           w="full"
-          px={{ base: 4, lg: 6 }}
-          py={5}
-          gap={5}
+          px={{ base: 2, sm: 3, lg: 6 }}
+          py={{ base: 3, lg: 5 }}
+          gap={{ base: 3.5, lg: 5 }}
         >
           {isUsersView && (
             <>

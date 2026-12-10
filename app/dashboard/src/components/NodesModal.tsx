@@ -546,8 +546,8 @@ export const NodesDialog: FC = () => {
       <PagePanel isOpen={isEditingNodes}>
         {/* Header */}
         <Flex
-          px={6}
-          py={4}
+          px={{ base: 3.5, md: 6 }}
+          py={{ base: 3.5, md: 4 }}
           align="center"
           justify="space-between"
           gap={3}
@@ -595,7 +595,7 @@ export const NodesDialog: FC = () => {
           </Button>
         </Flex>
 
-        <PagePanelBody px={6} py={5}>
+        <PagePanelBody px={{ base: 3.5, md: 6 }} py={{ base: 4, md: 5 }}>
           <VStack align="stretch" spacing={4}>
             <Text fontSize="13px" color="#687086" _dark={{ color: "#9AA3B8" }}>
               {L(

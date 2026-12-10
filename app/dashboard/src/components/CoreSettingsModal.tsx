@@ -632,8 +632,8 @@ export const CoreSettingsModal: FC = () => {
     <PagePanel isOpen={isEditingCore}>
       {/* Header */}
       <Flex
-        px={6}
-        py={4}
+        px={{ base: 3.5, md: 6 }}
+        py={{ base: 3.5, md: 4 }}
         align="center"
         justify="space-between"
         gap={3}
@@ -688,15 +688,16 @@ export const CoreSettingsModal: FC = () => {
           )}
         </HStack>
 
-        <HStack spacing={2.5} flexWrap="wrap">
+        <Flex gap={2} flexWrap="wrap" align="center" w={{ base: "full", lg: "auto" }}>
           {/* Segmented Tab Switcher */}
-          <HStack
-            spacing={1}
+          <Flex
+            gap={1}
             p="3px"
             borderRadius="10px"
             bg="#EEF1F8"
             border="1px solid #D5DAE6"
             _dark={{ bg: "#12151E", borderColor: "#32384A" }}
+            w={{ base: "full", sm: "auto" }}
           >
             {(
               [
@@ -707,9 +708,10 @@ export const CoreSettingsModal: FC = () => {
             ).map((item) => (
               <Button
                 key={item.id}
+                flex={{ base: "1", sm: "initial" }}
                 size="sm"
                 h="30px"
-                px={3}
+                px={{ base: 2, sm: 3 }}
                 fontSize="12.5px"
                 fontWeight="600"
                 borderRadius="7px"
@@ -730,10 +732,11 @@ export const CoreSettingsModal: FC = () => {
                 {item.label}
               </Button>
             ))}
-          </HStack>
+          </Flex>
 
           <Button
             {...secondaryBtnProps}
+            flex={{ base: "1", sm: "initial" }}
             h="36px"
             px={3.5}
             fontSize="13px"
@@ -746,16 +749,17 @@ export const CoreSettingsModal: FC = () => {
 
           <Button
             {...refreshBtnProps}
+            flex={{ base: "1", sm: "initial" }}
             leftIcon={<MaterialIcon name="refresh" size={16} />}
             isLoading={overviewLoading}
             onClick={handleRefresh}
           >
             Refresh
           </Button>
-        </HStack>
+        </Flex>
       </Flex>
 
-      <PagePanelBody px={6} py={5}>
+      <PagePanelBody px={{ base: 3.5, md: 6 }} py={{ base: 4, md: 5 }}>
         {tab === "overview" ? (
           <VStack align="stretch" spacing={4}>
             {overviewLoading && !overview.system ? (

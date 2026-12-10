@@ -522,8 +522,8 @@ export const DomainDialog: FC = () => {
     <PagePanel isOpen={isShowingDomain}>
       {/* Page Header */}
       <Flex
-        px={6}
-        py={4}
+        px={{ base: 3.5, md: 6 }}
+        py={{ base: 3.5, md: 4 }}
         align="center"
         justify="space-between"
         gap={3}
@@ -568,19 +568,21 @@ export const DomainDialog: FC = () => {
           )}
         </HStack>
 
-        <HStack spacing={2.5} flexWrap="wrap">
-          <HStack
-            spacing={1}
+        <Flex gap={2} flexWrap="wrap" align="center" w={{ base: "full", md: "auto" }}>
+          <Flex
+            gap={1}
             p="3px"
             borderRadius="10px"
             bg="#EEF1F8"
             border="1px solid #D5DAE6"
             _dark={{ bg: "#12151E", borderColor: "#32384A" }}
+            flex={{ base: "1", sm: "initial" }}
           >
             <Button
+              flex={{ base: "1", sm: "initial" }}
               size="sm"
               h="30px"
-              px={3}
+              px={{ base: 2.5, sm: 3 }}
               fontSize="12.5px"
               fontWeight="600"
               borderRadius="7px"
@@ -601,9 +603,10 @@ export const DomainDialog: FC = () => {
               Domain Manager
             </Button>
             <Button
+              flex={{ base: "1", sm: "initial" }}
               size="sm"
               h="30px"
-              px={3}
+              px={{ base: 2.5, sm: 3 }}
               fontSize="12.5px"
               fontWeight="600"
               borderRadius="7px"
@@ -638,7 +641,7 @@ export const DomainDialog: FC = () => {
                 </Box>
               )}
             </Button>
-          </HStack>
+          </Flex>
 
           <Button
             {...refreshBtnProps}
@@ -648,10 +651,10 @@ export const DomainDialog: FC = () => {
           >
             Refresh
           </Button>
-        </HStack>
+        </Flex>
       </Flex>
 
-      <PagePanelBody px={6} py={5}>
+      <PagePanelBody px={{ base: 3.5, md: 6 }} py={{ base: 4, md: 5 }}>
         {tab === "manager" ? (
           <VStack align="stretch" spacing={4}>
             <Text fontSize="13px" color="#687086" _dark={{ color: "#9AA3B8" }}>

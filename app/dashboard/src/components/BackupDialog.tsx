@@ -228,8 +228,8 @@ export const BackupDialog: FC = () => {
     <PagePanel isOpen={isShowingBackup}>
       {/* Header */}
       <Flex
-        px={6}
-        py={4}
+        px={{ base: 3.5, md: 6 }}
+        py={{ base: 3.5, md: 4 }}
         align="center"
         justify="space-between"
         gap={3}
@@ -267,9 +267,10 @@ export const BackupDialog: FC = () => {
           </Box>
         </HStack>
 
-        <HStack spacing={2.5} flexWrap="wrap">
+        <Flex gap={2} flexWrap="wrap" align="center" w={{ base: "full", md: "auto" }}>
           <Button
             {...secondaryBtnProps}
+            flex={{ base: "1", sm: "initial" }}
             h="36px"
             px={3.5}
             fontSize="13px"
@@ -280,6 +281,7 @@ export const BackupDialog: FC = () => {
             {L("Restore dari File", "Restore from File")}
           </Button>
           <Button
+            flex={{ base: "1", sm: "initial" }}
             h="36px"
             px={4}
             fontSize="13px"
@@ -316,10 +318,10 @@ export const BackupDialog: FC = () => {
             hidden
             onChange={(event) => uploadRestore(event.target.files?.[0])}
           />
-        </HStack>
+        </Flex>
       </Flex>
 
-      <PagePanelBody px={6} py={5}>
+      <PagePanelBody px={{ base: 3.5, md: 6 }} py={{ base: 4, md: 5 }}>
         <VStack align="stretch" spacing={4}>
           {/* 3 Uniform Compact Stat Cards */}
           <SimpleGrid columns={{ base: 1, md: 3 }} spacing={3}>
@@ -439,10 +441,10 @@ export const BackupDialog: FC = () => {
 
           {/* Privacy Notice */}
           <Flex
-            px={4}
+            px={3.5}
             py={3}
             borderRadius="10px"
-            align="center"
+            align="flex-start"
             gap={2.5}
             bg="#FFF7ED"
             border="1px solid #FDBA74"
@@ -453,7 +455,9 @@ export const BackupDialog: FC = () => {
               color: "#FDBA74",
             }}
           >
-            <MaterialIcon name="lock" size={18} />
+            <Box flexShrink={0} mt="2px">
+              <MaterialIcon name="lock" size={18} />
+            </Box>
             <Text fontSize="12.5px">
               {L(
                 "Arsip backup berisi database panel, konfigurasi Xray, dan password SSH — simpan file hasil unduhan di tempat yang aman dan pribadi.",
@@ -463,7 +467,7 @@ export const BackupDialog: FC = () => {
           </Flex>
 
           {/* Backup List Card */}
-          <Box {...cardProps} p={5}>
+          <Box {...cardProps} p={{ base: 3.5, md: 5 }}>
             <Flex justify="space-between" align="center" mb={3.5} gap={2} flexWrap="wrap">
               <HStack spacing={2}>
                 <MaterialIcon name="storage" size={18} />
@@ -537,9 +541,10 @@ export const BackupDialog: FC = () => {
                       </Box>
                     </HStack>
 
-                    <HStack spacing={2} flexShrink={0} justify="flex-end" flexWrap="wrap">
+                    <Flex gap={2} flexShrink={0} justify={{ base: "flex-start", md: "flex-end" }} flexWrap="wrap">
                       <Button
                         {...secondaryBtnProps}
+                        flex={{ base: "1", sm: "initial" }}
                         h="30px"
                         px={2.5}
                         fontSize="12px"
@@ -551,6 +556,7 @@ export const BackupDialog: FC = () => {
                       </Button>
                       <Button
                         {...secondaryBtnProps}
+                        flex={{ base: "1", sm: "initial" }}
                         h="30px"
                         px={2.5}
                         fontSize="12px"
@@ -561,6 +567,7 @@ export const BackupDialog: FC = () => {
                         Restore
                       </Button>
                       <Button
+                        flex={{ base: "1", sm: "initial" }}
                         h="30px"
                         px={2.5}
                         fontSize="12px"
@@ -592,7 +599,7 @@ export const BackupDialog: FC = () => {
                       >
                         {L("Hapus", "Delete")}
                       </Button>
-                    </HStack>
+                    </Flex>
                   </Flex>
                 ))}
               </VStack>

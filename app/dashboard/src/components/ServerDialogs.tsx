@@ -371,11 +371,12 @@ const ModalTopHeader: FC<{
   rightActions?: ReactNode;
 }> = ({ icon, title, statusPill, onClose, rightActions }) => (
   <Flex
-    px={6}
-    py={4}
+    px={{ base: 3.5, md: 6 }}
+    py={{ base: 3.5, md: 4 }}
     align="center"
     justify="space-between"
-    gap={4}
+    gap={3}
+    flexWrap="wrap"
     borderBottom="1px solid #D5DAE6"
     _dark={{ borderColor: "#262C3D" }}
   >
@@ -393,7 +394,7 @@ const ModalTopHeader: FC<{
       >
         <MaterialIcon name={icon} size={20} />
       </Flex>
-      <HStack spacing={2.5}>
+      <HStack spacing={2.5} flexWrap="wrap">
         <Text
           fontFamily="heading"
           fontSize="18px"
@@ -401,6 +402,7 @@ const ModalTopHeader: FC<{
           fontWeight="600"
           color="#141824"
           _dark={{ color: "#DFE2F1" }}
+          whiteSpace="nowrap"
         >
           {title}
         </Text>
@@ -409,7 +411,9 @@ const ModalTopHeader: FC<{
     </HStack>
 
     {rightActions ? (
-      <HStack spacing={2}>{rightActions}</HStack>
+      <Flex gap={2} flexWrap="wrap" align="center" w={{ base: "full", sm: "auto" }}>
+        {rightActions}
+      </Flex>
     ) : onClose ? (
       <Box
         as="button"
@@ -596,7 +600,7 @@ export const SSHServerDialog: FC = () => {
         }
       />
 
-      <PagePanelBody p={6}>
+      <PagePanelBody px={{ base: 3.5, md: 6 }} py={{ base: 4, md: 6 }}>
         {loading && !data ? (
           <Flex justify="center" py={12}>
             <Spinner color="#5865F2" />
@@ -1890,7 +1894,7 @@ export const XrayServerDialog: FC = () => {
           }
         />
 
-        <PagePanelBody p={6}>
+        <PagePanelBody px={{ base: 3.5, md: 6 }} py={{ base: 4, md: 6 }}>
           {loading && !data ? (
             <Flex justify="center" py={12}>
               <Spinner color="#5865F2" />
